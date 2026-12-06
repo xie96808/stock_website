@@ -28,9 +28,24 @@
     <meta name="twitter:title" content="早知道当初不炒了">
     <meta name="twitter:description" content="用真实 A 股数据，重走每一次错过的行情">
     <meta name="twitter:image" content="https://stockgame.xieyw.top/images/og-mascot-day.jpg">
-    <!-- R6: ECharts loaded async via js/echarts-loader.js (idle prefetch + ensure on chart screens). -->
-    <!-- Preload matches the local-first echarts-loader inject (same-origin classic script; CDNs are fallback only). -->
-    <link rel="preload" href="js/vendor/echarts.min.js" as="script">
+    <!-- R6: ECharts is fetched on idle / first chart (js/echarts-loader.js). Do not preload the ~1MB file:
+         on a cold Android WebView it competed with CSS and left the home asset card blank for seconds. -->
+    <!-- style.css @imports these. Preload so they start with the HTML instead of one round trip after style.css. -->
+    <link rel="preload" href="css/base.css" as="style">
+    <link rel="preload" href="css/start.css" as="style">
+    <link rel="preload" href="css/home-arcade.css" as="style">
+    <link rel="preload" href="css/play-modes-sheet.css" as="style">
+    <link rel="preload" href="css/tutorial.css" as="style">
+    <link rel="preload" href="css/ghost-duel-pick.css" as="style">
+    <link rel="preload" href="css/game.css" as="style">
+    <link rel="preload" href="css/result.css" as="style">
+    <link rel="preload" href="css/academy.css" as="style">
+    <link rel="preload" href="css/hindsight.css" as="style">
+    <link rel="preload" href="css/fill-mode.css" as="style">
+    <link rel="preload" href="css/puzzle-chapter.css" as="style">
+    <link rel="preload" href="css/pvp.css" as="style">
+    <link rel="preload" href="css/mobile.css" as="style">
+    <link rel="preload" href="css/controls.css" as="style">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/auth.css">
     <link rel="stylesheet" href="css/jiu-coin.css">
@@ -171,15 +186,15 @@
                                     <div class="c lab" style="left:calc(var(--u)*6);top:calc(var(--u)*22)">总资产<svg viewBox="0 0 34 25" style="width:calc(var(--u)*34);height:calc(var(--u)*25);margin-left:calc(var(--u)*13)" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M1.6 12.5C5.5 5.2 10.8 1.6 17 1.6s11.5 3.6 15.4 10.9C28.5 19.8 23.2 23.4 17 23.4S5.5 19.8 1.6 12.5z"/><circle cx="17" cy="12.5" r="5.4"/></svg></div>
                                     <div class="c lab" style="left:calc(var(--u)*245);top:calc(var(--u)*22)">浮动盈亏</div>
                                     <div class="c lab" style="left:calc(var(--u)*483.5);top:calc(var(--u)*22)">当日参考盈亏<svg viewBox="0 0 27 27" style="width:calc(var(--u)*27);height:calc(var(--u)*27);margin-left:calc(var(--u)*11)" fill="none" stroke="currentColor" stroke-width="2.1"><circle cx="13.5" cy="13.5" r="12.3"/><path d="M13.5 11.2v8.6" stroke-linecap="round"/><circle cx="13.5" cy="7.4" r="1.5" fill="currentColor" stroke="none"/></svg></div>
-                                    <div class="c vw" style="left:calc(var(--u)*6);top:calc(var(--u)*74);width:calc(var(--u)*232)"><span class="val num" data-num="total"></span></div>
-                                    <div class="c vw" style="left:calc(var(--u)*245);top:calc(var(--u)*74);width:calc(var(--u)*232)"><span class="val num" data-num="float"></span></div>
-                                    <div class="c vw" style="left:calc(var(--u)*483.5);top:calc(var(--u)*74);width:calc(var(--u)*270)"><span class="val num" data-num="day"></span><span class="pct num" data-num="dayPct"></span></div>
+                                    <div class="c vw" style="left:calc(var(--u)*6);top:calc(var(--u)*74);width:calc(var(--u)*232)"><span class="val num" data-num="total">3,586,742.63</span></div>
+                                    <div class="c vw" style="left:calc(var(--u)*245);top:calc(var(--u)*74);width:calc(var(--u)*232)"><span class="val num is-up" data-num="float">+1,046,318.54</span></div>
+                                    <div class="c vw" style="left:calc(var(--u)*483.5);top:calc(var(--u)*74);width:calc(var(--u)*270)"><span class="val num is-up" data-num="day">+266,027.91</span><span class="pct num is-up" data-num="dayPct">+8.01%</span></div>
                                     <div class="c lab" style="left:calc(var(--u)*6);top:calc(var(--u)*175)">总市值</div>
                                     <div class="c lab" style="left:calc(var(--u)*245);top:calc(var(--u)*175)">可用<span class="bp-chip">逆回购<i></i></span></div>
                                     <div class="c lab" style="left:calc(var(--u)*483.5);top:calc(var(--u)*175)">可取<span class="bp-chip">转账<i></i></span></div>
-                                    <div class="c vw" style="left:calc(var(--u)*6);top:calc(var(--u)*229);width:calc(var(--u)*232)"><span class="val num" data-num="mv"></span></div>
-                                    <div class="c vw" style="left:calc(var(--u)*245);top:calc(var(--u)*229);width:calc(var(--u)*232)"><span class="val num" data-num="avail"></span></div>
-                                    <div class="c vw" style="left:calc(var(--u)*483.5);top:calc(var(--u)*229);width:calc(var(--u)*270)"><span class="val num" data-num="draw"></span></div>
+                                    <div class="c vw" style="left:calc(var(--u)*6);top:calc(var(--u)*229);width:calc(var(--u)*232)"><span class="val num" data-num="mv">3,214,906.18</span></div>
+                                    <div class="c vw" style="left:calc(var(--u)*245);top:calc(var(--u)*229);width:calc(var(--u)*232)"><span class="val num" data-num="avail">371,836.45</span></div>
+                                    <div class="c vw" style="left:calc(var(--u)*483.5);top:calc(var(--u)*229);width:calc(var(--u)*270)"><span class="val num" data-num="draw">352,617.08</span></div>
                                     <span class="dot" style="left:calc(var(--u)*344);background:#fa1430"></span>
                                     <span class="dot" style="left:calc(var(--u)*370);background:#e0e0e0"></span>
                                 </div>
@@ -288,7 +303,7 @@
                             <button type="button" class="pm-sheet-close" id="playModesClose" aria-label="关闭">×</button>
                         </header>
                         <div class="pm-sheet-body" id="playModesBody">
-                            <div class="pm-skel" id="playModesSkel" aria-hidden="true">
+                            <div class="pm-skel" id="playModesSkel" aria-hidden="true" hidden>
                                 <div class="pm-skel-row"></div>
                                 <div class="pm-skel-row"></div>
                                 <div class="pm-skel-row"></div>
@@ -299,13 +314,13 @@
                                 <button type="button" class="pm-retry" id="playModesRetry">重试</button>
                             </p>
                             <!-- Shared .lane cards + .lane--compact modifier (sheet only) -->
-                            <div class="lanes sim-hub-lanes play-modes-lanes" id="playModesList" aria-busy="true">
+                            <div class="lanes sim-hub-lanes play-modes-lanes" id="playModesList" aria-busy="false">
                                 <div class="lane lane--compact daily-challenge-lane" id="dailyChallengeCard" hidden role="button" tabindex="0" onclick="onDailyChallengeCardClick()">
                                     <span class="mark daily-challenge-mark">日</span>
                                     <span class="lane-fold" aria-hidden="true"><b>同</b></span>
                                     <span class="copy">
                                         <strong>今日挑战</strong>
-                                        <p class="lane-note daily-challenge-card-state" id="dailyChallengeCardState">加载中…</p>
+                                        <p class="lane-note daily-challenge-card-state" id="dailyChallengeCardState">全员同题 · 每天 1 次</p>
                                         <span class="lane-board-row"><button type="button" class="lane-board-mini" id="dailyChallengeBoardBtn" hidden onclick="onDailyChallengeBoardClick(event)">查看日榜</button></span>
                                     </span>
                                     <span class="lane-actions">

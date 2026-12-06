@@ -20,6 +20,8 @@ import {
 export const DAILY_CHALLENGE_COST_UI = 50;
 
 const MARKETING_LINE = '用完全相同的个股进行游戏！考验你的操作';
+/** Shown until /daily-challenge returns. Not 「加载中…」 — that read as a stuck spinner. */
+export const DAILY_CARD_PENDING = '全员同题 · 每天 1 次';
 
 const CONFIRM_BODY =
   '你将正式进入今日的挑战。所有玩家将会针对同一个股、同一时间段进行操作。每日排行前三的玩家将会获得丰厚的奖励！特别提醒：每日挑战每天只能进行一次。请珍惜你的机会！';
@@ -142,6 +144,9 @@ export async function refreshDailyChallengeCard() {
   if (boardBtn) boardBtn.hidden = false;
   const stateEl = document.getElementById('dailyChallengeCardState');
   const ctaEl = document.getElementById('dailyChallengeCardCta');
+  if (stateEl && (!stateEl.textContent.trim() || stateEl.textContent.trim() === '加载中…')) {
+    stateEl.textContent = DAILY_CARD_PENDING;
+  }
   try {
     statusCache = (await dailyApi('/daily-challenge')).data;
   } catch (e) {

@@ -82,16 +82,49 @@ export function requestTutorialReplay() {
   }
 }
 
-function consumeForce() {
+function peekForce() {
   try {
-    if (sessionStorage.getItem(SS_FORCE) === "1") {
-      sessionStorage.removeItem(SS_FORCE);
-      return true;
-    }
+    return sessionStorage.getItem(SS_FORCE) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function consumeForceFlag() {
+  try {
+    sessionStorage.removeItem(SS_FORCE);
   } catch {
     /* ignore */
   }
-  return false;
+}
+
+/**
+ * Whether the classic spotlight should open.
+ * Guests count (they play the free classic game). A forced replay still opens
+ * on resume, and the force flag is only consumed after the overlay actually starts.
+ */
+export function shouldOfferTutorial({
+  force = false,
+  isResume = false,
+  gameKind = "classic",
+  status = "",
+  hasUser = false,
+  done = false,
+} = {}) {
+  if (isResume && !force) return false;
+  const kind = gameKind || "classic";
+  if (kind !== "classic" && !force) return false;
+  const audience = !!hasUser && (status === "authenticated" || status === "guest");
+  if (!audience && !force) return false;
+  if (done && !force) return false;
+  return true;
+}
+
+/** Where a 「再看新手教程」 tap should land. Never requires a new paid game. */
+export function tutorialReplayPlan({ inGame = false, canResume = false } = {}) {
+  if (inGame) return "now";
+  if (canResume) return "resume";
+  return "practice";
 }
 
 export function isTutorialBlocking() {
@@ -337,14 +370,20 @@ function finish(markDone) {
  * @param {{ force?: boolean, isResume?: boolean, gameKind?: string }} opts
  */
 export function maybeOfferClassicTutorial(opts = {}) {
-  const force = !!opts.force || consumeForce();
-  if (opts.isResume && !force) return false;
-  const kind = opts.gameKind || "classic";
-  if (kind !== "classic" && !force) return false;
+  const force = !!opts.force || peekForce();
   const auth = getAuthState();
-  if (!auth?.user || auth.status !== "authenticated") return false;
-  if (isDone() && !force) return false;
-  return startTutorial({ force: true });
+  const offer = shouldOfferTutorial({
+    force,
+    isResume: !!opts.isResume,
+    gameKind: opts.gameKind || "classic",
+    status: auth?.status || "",
+    hasUser: !!auth?.user,
+    done: isDone(),
+  });
+  if (!offer) return false;
+  const started = startTutorial();
+  if (started && force) consumeForceFlag();
+  return started;
 }
 
 export function startTutorial() {
@@ -369,16 +408,75 @@ export function startTutorial() {
   return true;
 }
 
-/** Mode-picker / settings: schedule replay or run now if in game. */
+function canResumeForTutorial() {
+  const banner = document.getElementById("resumeGameBanner");
+  if (banner && !banner.hidden) return true;
+  try {
+    const hint = localStorage.getItem("stockgame.resumeHint.v1");
+    if (hint && JSON.parse(hint).gameId) return true;
+  } catch {
+    /* ignore */
+  }
+  try {
+    const draft = localStorage.getItem("stockgame.cloudDraft.v1");
+    if (draft && JSON.parse(draft).gameId) return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+/**
+ * Replay now: in the current game, by continuing the in-progress one,
+ * or in a local practice round that does not spend 韭币.
+ */
 export function onReplayTutorialClick() {
   requestTutorialReplay();
-  const game = document.getElementById("gameScreen");
-  if (game && game.classList.contains("active")) {
-    startTutorial();
+  const inGame = !!document.getElementById("gameScreen")?.classList.contains("active");
+  const plan = tutorialReplayPlan({ inGame, canResume: !inGame && canResumeForTutorial() });
+  if (plan === "now" && startTutorial()) {
+    consumeForceFlag();
     showToast("已重新打开新手教程", "success");
     return;
   }
-  showToast("下次「开一局」进入对局时会再看一遍", "success");
+  void openTutorialReplay(plan === "now" ? "resume" : plan);
+}
+
+async function openTutorialReplay(plan) {
+  try {
+    const { hidePlayModesPanel } = await import("./home-ia.js");
+    hidePlayModesPanel();
+  } catch {
+    /* sheet may already be gone */
+  }
+  try {
+    if (history.state && history.state.pmSheet) history.back();
+  } catch {
+    /* ignore */
+  }
+  if (plan === "resume") {
+    try {
+      const { resumeActiveFromHome } = await import("./resume-banner.js");
+      if (resumeActiveFromHome()) {
+        showToast("接着这局看新手教程", "success");
+        return;
+      }
+    } catch {
+      /* fall through to the free practice round */
+    }
+  }
+  showToast("打开教学局看教程，不扣韭币", "success");
+  try {
+    const [{ startGame }, { ensureStocksLoaded }, { gameState }] = await Promise.all([
+      import("./game.js"),
+      import("./pack-store.js"),
+      import("./state.js"),
+    ]);
+    await ensureStocksLoaded(gameState);
+    await startGame({ practiceOnly: true });
+  } catch {
+    showToast("教程没打开，再点一次「再看新手教程」", "error");
+  }
 }
 
 export function initTutorialUi() {

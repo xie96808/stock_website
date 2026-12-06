@@ -208,10 +208,15 @@ export async function startGame(options = {}) {
         persistCurrentCloudDraft();
     }
 
-    // Newbie spotlight: only fresh classic opens (not resume), logged-in, not yet done.
+    // Spotlight: fresh classic (including a guest's free game). Resume stays quiet
+    // unless the player asked to watch the tutorial again.
     try {
         maybeOfferClassicTutorial({
-            isResume: !!(resumeActions && resumeActions.length),
+            isResume: !!(
+                (resumeActions && resumeActions.length) ||
+                serverApplied ||
+                cloudResume
+            ),
             gameKind: seeded.gameKind || seeded.cloud?.gameKind || 'classic',
         });
     } catch (e) {

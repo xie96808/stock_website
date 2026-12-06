@@ -143,15 +143,24 @@
   line-height: 1;
 }
 
-.announcements-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 14px;
+/* Scroll lives above the close button. flex-basis auto keeps a short list visible;
+   min-height 0 lets a long list shrink inside the dialog's max-height and scroll. */
+.announcements-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
   -webkit-overflow-scrolling: touch;
+  margin-bottom: 0;
+}
+
+.announcements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 0;
+  padding-bottom: 8px;
+  min-height: 0;
+  overflow: visible;
 }
 
 .announcements-item {
@@ -186,10 +195,7 @@
   color: var(--mute, #7a7064);
   text-align: center;
   padding: 18px 8px;
-  margin: 0 0 12px;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: auto;
+  margin: 0;
 }
 
 .announcements-actions {
@@ -197,9 +203,12 @@
   flex-wrap: wrap;
   gap: 10px;
   justify-content: flex-end;
-  flex-shrink: 0;
-  padding-top: 4px;
-  background: var(--paper, #f7f1e6);
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 2;
+  margin-top: 0;
+  padding-top: 12px;
+  background: var(--paper, #f3ead8);
 }
 
 .announcements-primary,

@@ -12,6 +12,8 @@ import {
   loadCloudGameDraft,
   clearCloudGameDraft,
 } from "./cloud-draft.js";
+import { saveResumeHint, clearResumeHint } from "./resume-hint.js";
+import { RESUMABLE_KINDS } from "./resume-meta.js";
 import {
   buildCloudFinishBody,
   sessionPatchFromCloudFinish,
@@ -178,6 +180,7 @@ export async function finishCloudGame() {
         import("./invite.js").then((m) => m.onInviteReward(data.inviteReward)).catch(() => {});
       }
       clearCloudGameDraft(gameId);
+      clearResumeHint(gameId);
       updateSaveStatusUi();
       if (!isPuzzle) {
         import("./leaderboard.js")
@@ -234,6 +237,7 @@ export async function abandonCloudGame(gameId) {
   if (!selectPlayer(auth) || !gameId) return null;
   await api(`/games/${gameId}/abandon`, { method: "POST" });
   clearCloudGameDraft(gameId);
+  clearResumeHint(gameId);
   return gameId;
 }
 
@@ -252,7 +256,7 @@ export function persistCurrentCloudDraft() {
   if (!gameState.cloudMode || !gameState.cloudGameId) return false;
   const player = selectPlayer(getAuthState());
   if (!player?.id) return false;
-  return saveCloudGameDraft({
+  const wrote = saveCloudGameDraft({
     gameId: gameState.cloudGameId,
     userId: player.id,
     fillMode: gameState.fillMode,
@@ -261,6 +265,20 @@ export function persistCurrentCloudDraft() {
     datasetVersion: gameState.datasetVersion,
     coalesce: true,
   });
+  const kind = gameState.gameKind || "classic";
+  if (RESUMABLE_KINDS.includes(kind)) {
+    saveResumeHint({
+      userId: player.id,
+      gameId: gameState.cloudGameId,
+      gameKind: kind,
+      fillMode: gameState.fillMode,
+      gameDays: gameState.gameDays || 30,
+      protocolVersion: gameState.protocolVersion,
+      actionsLength: Array.isArray(gameState.actions) ? gameState.actions.length : 0,
+      ready: false,
+    });
+  }
+  return wrote;
 }
 
 function newIdempotencyKeyLocal() {

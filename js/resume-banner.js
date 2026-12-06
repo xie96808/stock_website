@@ -7,6 +7,14 @@ import { api, getAuthState, showToast, selectPlayer, selectIsGuest } from './aut
 import { ctlConfirm } from './controls.js';
 import { loadCloudGameDraft, abandonCloudGame } from './game-sync.js';
 import { isResumableActive, resumeDay, resumeMetaText } from './resume-meta.js';
+import {
+  loadResumeHint,
+  saveResumeHint,
+  hintDayInfo,
+  hintToActive,
+  markResumeHintStale,
+  draftFallbackAllowed,
+} from './resume-hint.js';
 
 let current = null; // active DTO currently shown
 let token = 0; // latest refresh wins
@@ -53,6 +61,67 @@ function paint(active, dayInfo) {
   } catch { /* ignore */ }
 }
 
+/** Paint the banner from localStorage before the network round trip. No-op if one is already showing. */
+function paintLocalResume(uid) {
+  const el = $('resumeGameBanner');
+  if (!uid || !el || !el.hidden || gameScreenBusy()) return false;
+  const hint = loadResumeHint(uid);
+  if (hint) {
+    paint(hintToActive(hint), hintDayInfo(hint));
+    return true;
+  }
+  if (!draftFallbackAllowed()) return false;
+  const draft = loadCloudGameDraft({ userId: uid });
+  if (!draft || !draft.gameId) return false;
+  const n = Array.isArray(draft.actions) ? draft.actions.length : 0;
+  // Mode is unknown until /games/active returns — don't label it 经典练习.
+  paint(
+    { gameId: draft.gameId, status: 'active', gameKind: 'pending', fillMode: draft.fillMode, gameDays: 30 },
+    { day: Math.min(n + 1, 30), total: 30, ready: false },
+  );
+  return true;
+}
+
+function rememberActive(uid, active, dayInfo) {
+  if (!uid || !active) return;
+  saveResumeHint({
+    userId: uid,
+    gameId: active.gameId,
+    gameKind: active.gameKind || 'classic',
+    fillMode: active.fillMode,
+    gameDays: active.gameDays || (dayInfo && dayInfo.total) || 30,
+    protocolVersion: active.protocolVersion,
+    actionsLength: dayInfo ? (dayInfo.ready ? dayInfo.total : Math.max(0, dayInfo.day - 1)) : null,
+    ready: !!(dayInfo && dayInfo.ready),
+  });
+}
+
+/** True when this account has something the home button can continue without waiting. */
+export function hasLocalResume() {
+  const uid = userId();
+  if (!uid) return false;
+  const el = $('resumeGameBanner');
+  if (el && !el.hidden && current && current.gameId) return true;
+  if (loadResumeHint(uid)) return true;
+  if (draftFallbackAllowed() && loadCloudGameDraft({ userId: uid })) return true;
+  return false;
+}
+
+/**
+ * Continue the in-progress game from home (banner or local hint).
+ * Does not start a new game and does not spend 韭币.
+ */
+export function resumeActiveFromHome() {
+  const uid = userId();
+  if (!uid || gameScreenBusy()) return false;
+  if (!current || !$('resumeGameBanner') || $('resumeGameBanner').hidden) {
+    if (!paintLocalResume(uid)) return false;
+  }
+  if (!current || !current.gameId) return false;
+  void onContinue();
+  return true;
+}
+
 function setBusy(on, label) {
   busy = on;
   const c = $('resumeGameContinueBtn');
@@ -73,14 +142,15 @@ export async function refreshResumeBanner() {
     else if (gameScreenBusy()) { el.hidden = true; }
     return;
   }
+  paintLocalResume(uid);
   if (busy) return;
   const my = ++token;
   try {
     const { data } = await api('/games/active');
     if (my !== token || userId() !== uid || gameScreenBusy()) return;
     if (!isResumableActive(data)) {
-      current = null;
-      el.hidden = true;
+      markResumeHintStale();
+      hideResumeBanner();
       return;
     }
     let state = null;
@@ -91,11 +161,13 @@ export async function refreshResumeBanner() {
     }
     if (my !== token || userId() !== uid || gameScreenBusy()) return;
     const draft = loadCloudGameDraft({ gameId: data.gameId, userId: uid });
-    paint(data, resumeDay({
+    const dayInfo = resumeDay({
       state,
       draftActions: draft && draft.actions,
       total: data.gameDays,
-    }));
+    });
+    rememberActive(uid, data, dayInfo);
+    paint(data, dayInfo);
   } catch {
     // Offline / server error: keep whatever is shown, never invent a banner.
   }
@@ -185,7 +257,10 @@ export function initResumeBanner() {
       lastUid = uid;
       hideResumeBanner(); // never show another user's session
     }
-    if (userId()) scheduleRefresh();
+    if (userId()) {
+      paintLocalResume(userId());
+      scheduleRefresh();
+    }
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') scheduleRefresh();

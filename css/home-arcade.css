@@ -491,11 +491,29 @@ html.is-doc-hidden .ha-go-visual::after {
 .ha-go small {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   font-size: 13px;
   font-weight: 700;
   opacity: 0.92;
   margin-top: 4px;
+  max-width: 100%;
+  padding: 0 8px;
+  line-height: 1.25;
+  text-align: center;
+}
+/* Author display beats the [hidden] UA rule; keep an explicit hide. */
+.ha-go small[hidden] {
+  display: none !important;
+}
+.ha-go[data-resume="1"] b {
+  font-size: 26px;
+  letter-spacing: 0.08em;
+}
+.ha-go[data-resume="1"] small {
+  font-size: 12px;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 .ha-go .coin-amt {
   display: inline-flex;
