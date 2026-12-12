@@ -16,6 +16,7 @@ export const Route = {
   PVP_ROOM: "pvp-room",
   PVP_RESULT: "pvp-result",
   PVP_HISTORY: "pvp-history",
+  INTRADAY: "intraday",
 };
 
 /** Hash fragment (no #/) → route. Unknown hashes are ignored. */
@@ -47,6 +48,7 @@ const ROUTE_TO_HASH = {
 /** Screens that use the `.active` CSS protocol (display toggled via class). */
 const ACTIVE_SCREEN_IDS = {
   [Route.GAME]: "gameScreen",
+  [Route.INTRADAY]: "intradayScreen",
   [Route.RESULT]: "resultScreen",
   [Route.ACADEMY]: "academyScreen",
   [Route.HINDSIGHT]: "hindsightScreen",
@@ -189,6 +191,7 @@ export function prepareScreen(route) {
     case Route.MY_GAMES:
     case Route.PUZZLE:
     case Route.GAME:
+    case Route.INTRADAY:
     case Route.RESULT:
     case Route.PVP_LOBBY:
     case Route.PVP_ROOM:

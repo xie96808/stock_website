@@ -28,6 +28,7 @@ export const SETTINGS_REGISTRY = {
   puzzleWeeklyEnabled: bool("残局同题周榜", "feature", "需先开启残局章节"),
   oneshotModeEnabled: bool("一把梭", "feature"),
   survivalModeEnabled: bool("爆仓生存", "feature"),
+  intradayModeEnabled: bool("分时做 T", "feature", "20 韭币开一局；真实 1 分钟线，不进龙虎榜"),
   ghostDuelEnabled: bool("幽灵对局", "feature"),
   luckyWheelEnabled: bool("幸运转盘（替代每日领取）", "feature", "开启后「每日领取」接口返回 410；先在「转盘」页检查奖池再开"),
   loginStreakEnabled: bool("连续登录奖励", "feature", "7 天循环、手动领取；第 7 天另送 1 次转盘（需开启幸运转盘）"),

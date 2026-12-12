@@ -1,0 +1,214 @@
+/* 分时做 T. Scoped so the daily-practice controls stay as they are. */
+
+.start-screen .intraday-mode-lane[hidden],
+.start-screen #moreModesCard[hidden] { display: none !important; }
+
+.pm-compact-host .lane.lane--compact.intraday-mode-lane {
+  --pm-tint: color-mix(in srgb, #2f6f9f 16%, transparent);
+}
+.pm-compact-host .lane.lane--compact.intraday-mode-lane > .lane-fold {
+  --fold-bg: rgb(47, 111, 159);
+  --fold-fg: #f3ead8;
+}
+
+#moreModesSheet .more-modes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#moreModesSheet .ctl-sheet-panel { display: flex; flex-direction: column; gap: 10px; }
+#moreModesSheet [hidden] { display: none !important; }
+
+#intradayScreen .sg-backbar[hidden] { display: none !important; }
+#intradayPlay[hidden],
+#intradaySettle[hidden] { display: none !important; }
+
+#intradayScreen.is-playing {
+  padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+}
+
+#intradayScreen .intraday-clock-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 2px 0 8px;
+}
+#intradayScreen .intraday-clock {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  color: var(--ink);
+}
+#intradayScreen .intraday-live {
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+#intradayScreen .intraday-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-bottom: 8px;
+}
+#intradayScreen .intraday-k {
+  font-size: 0.74rem;
+  color: var(--ink-soft);
+  letter-spacing: 0.08em;
+}
+#intradayScreen .intraday-pnl {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 1.28rem;
+  font-weight: 800;
+  line-height: 1;
+}
+#intradayScreen .intraday-pnl.positive,
+#intradayScreen .intraday-px-n.positive { color: var(--gain-color); }
+#intradayScreen .intraday-pnl.negative,
+#intradayScreen .intraday-px-n.negative { color: var(--loss-color); }
+#intradayScreen .intraday-pnl.neutral,
+#intradayScreen .intraday-px-n.neutral { color: var(--ink); }
+#intradayScreen .intraday-px {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+#intradayScreen .intraday-px-n {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-weight: 700;
+}
+#intradayScreen #intradayProgress { transition: width 80ms linear; }
+
+#intradayScreen .intraday-chart,
+#intradayScreen .intraday-settle-chart {
+  width: 100%;
+  height: 280px;
+  min-height: 240px;
+}
+/* Leave the volume band (bottom ~20%) above the fixed buy/sell bar. */
+#intradayScreen.is-playing .intraday-chart {
+  height: calc(100dvh - 490px);
+  min-height: 260px;
+  max-height: 420px;
+}
+
+#intradayScreen .action-zone {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 35;
+  margin: 0;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-items: stretch;
+  background: var(--card);
+  border-top: 1.6px solid var(--line);
+  box-shadow: 0 -2px 0 var(--line);
+}
+#intradayScreen .action-zone .rl-hint-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: -4px 0 -4px;
+}
+#intradayScreen .action-zone .rl-hint-row .action-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0 0 28px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+}
+#intradayScreen.is-hints-open .action-zone .rl-hint-row .action-hint { white-space: normal; }
+#intradayScreen .intraday-hint-more {
+  display: none;
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--mute);
+  line-height: 1.45;
+}
+#intradayScreen.is-hints-open .intraday-hint-more { display: block; }
+#intradayScreen .rl-info {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: italic 700 0.8rem/1 Georgia, "Times New Roman", serif;
+  cursor: pointer;
+}
+#intradayScreen .rl-info::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 20px;
+  height: 20px;
+  border: 1.6px solid var(--line);
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  background: var(--card);
+}
+#intradayScreen .rl-info > span { grid-area: 1 / 1; position: relative; }
+#intradayScreen.is-hints-open .rl-info::before { background: var(--ink); }
+#intradayScreen.is-hints-open .rl-info { color: var(--card); }
+#intradayScreen .action-zone .action-btn.ctl {
+  max-width: none;
+  width: 100%;
+}
+
+#intradayScreen .intraday-kicker {
+  margin: 0 0 4px;
+  color: var(--mute);
+  letter-spacing: 0.16em;
+  font-size: 0.78rem;
+}
+#intradayScreen .intraday-reveal {
+  margin: 0;
+  font-family: var(--kaiti, serif);
+  font-size: 1.35rem;
+  letter-spacing: 0.06em;
+}
+#intradayScreen .intraday-reveal-date {
+  margin: 4px 0 12px;
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+#intradayScreen .intraday-settle-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+#intradayScreen .intraday-settle-cards .metric-foot {
+  margin-top: 0;
+  margin-bottom: 4px;
+}
+#intradayScreen .intraday-settle-actions.result-actions {
+  grid-template-columns: 1fr;
+  max-width: none;
+  margin: 4px 0 12px;
+}
+#intradayScreen .intraday-settle-actions .play-again-btn.ctl.result-act,
+#intradayScreen .intraday-settle-actions .play-again-btn.ctl.result-act--primary {
+  grid-column: auto;
+  width: 100% !important;
+  height: 48px !important;
+  font-size: 1rem;
+}
+
+.game-mode-badge[data-kind="intraday"] {
+  color: var(--ink);
+  border-color: color-mix(in srgb, #2f6f9f 55%, var(--line));
+  background: color-mix(in srgb, #2f6f9f 12%, var(--card));
+}

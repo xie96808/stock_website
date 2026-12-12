@@ -41,6 +41,8 @@ export function backSpecFor(key, ctx = {}) {
         case 'pvp-result':
         case 'pvp-history':
             return { parent: { id: 'pvp-lobby', label: '对战大厅' }, home: true };
+        case 'intraday':
+        case 'intraday-result':
         case 'result':
         case 'game': {
             const parent = ctx.gameKind === 'puzzle' ? { id: 'puzzle-levels', label: '残局列表' } : SHEET;
@@ -137,6 +139,10 @@ async function leaveToHome(key) {
         case 'game':
             if (typeof w.leaveGameScreen === 'function') w.leaveGameScreen();
             return w.showHome();
+        case 'intraday':
+        case 'intraday-result':
+            if (typeof w.leaveIntraday === 'function') w.leaveIntraday();
+            return w.showHome();
         case 'result':
             return w.resetGame();
         default:
@@ -190,9 +196,9 @@ function mk(tag, cls, text, attrs = {}) {
 function renderBar(bar) {
     const key = bar.dataset.sgBack;
     if (!key) return;
-    if (key === 'game') {
-        const btn = mk('button', 'sg-back', '← 退出对局', { type: 'button', id: 'gameExitBtn' });
-        btn.addEventListener('click', () => openGameExitSheet());
+    if (key === 'game' || key === 'intraday') {
+        const btn = mk('button', 'sg-back', '← 退出对局', { type: 'button', id: key === 'game' ? 'gameExitBtn' : 'intradayExitBtn' });
+        btn.addEventListener('click', () => openGameExitSheet(key === 'intraday' ? { kind: 'intraday' } : {}));
         bar.replaceChildren(btn);
         return;
     }
@@ -227,7 +233,8 @@ export function refreshBackBar(key) {
 // ---------------------------------------------------------------- game exit sheet
 
 /** Pure: copy for the exit sheet. */
-export function exitSheetCopy({ cloudMode = false } = {}) {
+export function exitSheetCopy({ cloudMode = false, intraday = false } = {}) {
+    if (intraday) return '已扣的韭币不退。离开后这一局不会保留。';
     return cloudMode
         ? '进度已保存在云端，之后可以在首页点「继续对局」回来。'
         : '当前没有云端存档，离开后这一局不会保留。';
@@ -251,19 +258,23 @@ function ensureExitSheet() {
     return root;
 }
 
-export async function openGameExitSheet() {
+export async function openGameExitSheet(opts = {}) {
+    const intraday = opts.kind === 'intraday';
     const { openCtlSheet, closeCtlSheet } = await import('./controls.js');
     const root = ensureExitSheet();
     let cloudMode = false;
-    try { cloudMode = !!getSession()?.cloudMode; } catch { /* ignore */ }
-    const spec = backSpecFor('game', { gameKind: currentGameKind() });
-    root.querySelector('#sgExitBody').textContent = exitSheetCopy({ cloudMode });
+    if (!intraday) {
+        try { cloudMode = !!getSession()?.cloudMode; } catch { /* ignore */ }
+    }
+    const pageKey = intraday ? 'intraday' : 'game';
+    const spec = backSpecFor(pageKey, { gameKind: intraday ? undefined : currentGameKind() });
+    root.querySelector('#sgExitBody').textContent = exitSheetCopy({ cloudMode, intraday });
     root.querySelector('#sgExitParent .ctl-label').textContent = `返回${spec.parent.label}`;
     const close = () => closeCtlSheet(root);
     const bind = (id, fn) => { const b = root.querySelector(id); b.onclick = fn; };
     bind('#sgExitContinue', close);
-    bind('#sgExitParent', () => { close(); goTo('game', spec.parent.id); });
-    bind('#sgExitHome', () => { close(); goTo('game', 'home'); });
+    bind('#sgExitParent', () => { close(); goTo(pageKey, spec.parent.id); });
+    bind('#sgExitHome', () => { close(); goTo(pageKey, 'home'); });
     root.onclick = (e) => { if (e.target === root) close(); };
     root.onkeydown = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
     openCtlSheet(root, { focusSelector: '#sgExitContinue' });

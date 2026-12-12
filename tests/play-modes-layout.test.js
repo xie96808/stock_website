@@ -4,22 +4,27 @@ import { readFileSync } from "node:fs";
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
 
-test("play-modes sheet groups rarely-used modes into a tile row and the links into a button row", () => {
+test("classic and intraday are full-width cards; the three side modes sit in 更多", () => {
   const html = read("../index.html");
   const css = read("../css/play-modes-sheet.css");
   const list = html.slice(html.indexOf('id="playModesList"'), html.indexOf('id="playModesFoot"'));
-  const tiles = list.slice(list.indexOf('id="playModesTiles"'), list.indexOf('id="playModesLinks"'));
   const links = list.slice(list.indexOf('id="playModesLinks"'));
   for (const id of ["oneshotModeCard", "survivalModeCard", "puzzleChapterCard"]) {
-    assert.ok(tiles.includes(`id="${id}"`), `${id} sits in the tile row`);
+    assert.equal(list.includes(`id="${id}"`), false, `${id} is not on the main sheet`);
   }
   for (const id of ["myGamesModeCard", "leaderboardModeCard"]) {
     assert.ok(links.includes(`id="${id}"`), `${id} sits in the link row`);
   }
-  // the two everyday modes stay full-width cards, ahead of the groups
-  assert.ok(list.indexOf('id="dailyChallengeCard"') < list.indexOf('id="playModesTiles"'));
-  assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="playModesTiles"'));
-  // a row whose cards are all feature-flagged off takes no space
+  assert.ok(list.indexOf('id="dailyChallengeCard"') < list.indexOf('id="classicModeCard"'));
+  assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="intradayModeCard"'));
+  assert.ok(list.indexOf('id="intradayModeCard"') < list.indexOf('id="moreModesCard"'));
+  assert.ok(list.indexOf('id="moreModesCard"') < list.indexOf('id="playModesLinks"'));
+  assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold[\s\S]*?intraday-mode-cta">开始</);
+  const more = html.slice(html.indexOf('id="moreModesSheet"'), html.indexOf('id="puzzleChapters"'));
+  const puzzle = more.indexOf('id="puzzleChapterCard"');
+  const oneshot = more.indexOf('id="oneshotModeCard"');
+  const survival = more.indexOf('id="survivalModeCard"');
+  assert.ok(puzzle >= 0 && puzzle < oneshot && oneshot < survival);
   assert.match(css, /\.pm-tiles:not\(:has\(> :not\(\[hidden\]\)\)\)/);
 });
 

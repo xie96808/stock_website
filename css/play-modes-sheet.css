@@ -169,7 +169,7 @@ html.pm-sheet-open body {
    paper image and carries the mode tint inside the frame only.
    ============================================================ */
 
-.start-screen #playModes .lane.lane--compact {
+.pm-compact-host .lane.lane--compact {
   --pm-card-h: 68px;
   --pm-paper: rgb(239, 230, 212);
   --pm-tint: transparent;
@@ -187,8 +187,8 @@ html.pm-sheet-open body {
   isolation: isolate;
   background: transparent !important;
 }
-.start-screen #playModes .lane.lane--compact .lane-ribbon-clip { display: none !important; }
-.start-screen #playModes .lane.lane--compact::before {
+.pm-compact-host .lane.lane--compact .lane-ribbon-clip { display: none !important; }
+.pm-compact-host .lane.lane--compact::before {
   content: "";
   position: absolute;
   inset: 8px;
@@ -199,27 +199,27 @@ html.pm-sheet-open body {
     linear-gradient(135deg, var(--pm-tint) 0%, transparent 70%),
     var(--pm-paper);
 }
-.start-screen #playModes .lane.lane--compact::after { background-image: none !important; }
-.start-screen #playModes .lane.lane--compact.daily-challenge-lane { --pm-tint: color-mix(in srgb, var(--challenge) 16%, transparent); }
-.start-screen #playModes .lane.lane--compact.classic-mode-lane { --pm-tint: color-mix(in srgb, var(--mode-classic, #2a2418) 12%, transparent); }
-.start-screen #playModes .lane.lane--compact.oneshot-mode-lane { --pm-tint: color-mix(in srgb, var(--mode-oneshot) 18%, transparent); }
-.start-screen #playModes .lane.lane--compact.survival-mode-lane { --pm-tint: color-mix(in srgb, var(--mode-survival) 15%, transparent); }
+.pm-compact-host .lane.lane--compact::after { background-image: none !important; }
+.pm-compact-host .lane.lane--compact.daily-challenge-lane { --pm-tint: color-mix(in srgb, var(--challenge) 16%, transparent); }
+.pm-compact-host .lane.lane--compact.classic-mode-lane { --pm-tint: color-mix(in srgb, var(--mode-classic, #2a2418) 12%, transparent); }
+.pm-compact-host .lane.lane--compact.oneshot-mode-lane { --pm-tint: color-mix(in srgb, var(--mode-oneshot) 18%, transparent); }
+.pm-compact-host .lane.lane--compact.survival-mode-lane { --pm-tint: color-mix(in srgb, var(--mode-survival) 15%, transparent); }
 
 /* Dark: no P4 paper image — solid rounded card, tint inset inside border */
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact {
+[data-theme="dark"] .pm-compact-host .lane.lane--compact {
   --pm-paper: var(--card, #242018);
   background: var(--card, #242018) !important;
   border: 1.6px solid var(--line);
   border-radius: 16px 20px 15px 19px;
   box-shadow: 2px 2px 0 var(--line);
 }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact::before { inset: 2px; border-radius: 13px 17px 12px 16px; }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.daily-challenge-lane { border-color: color-mix(in srgb, var(--challenge) 78%, var(--line)); }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.classic-mode-lane { border-color: color-mix(in srgb, var(--mode-classic) 72%, var(--line)); }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.oneshot-mode-lane { border-color: color-mix(in srgb, var(--mode-oneshot) 78%, var(--line)); }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.survival-mode-lane { border-color: color-mix(in srgb, var(--mode-survival) 78%, var(--line)); }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact::before { inset: 2px; border-radius: 13px 17px 12px 16px; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.daily-challenge-lane { border-color: color-mix(in srgb, var(--challenge) 78%, var(--line)); }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.classic-mode-lane { border-color: color-mix(in srgb, var(--mode-classic) 72%, var(--line)); }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.oneshot-mode-lane { border-color: color-mix(in srgb, var(--mode-oneshot) 78%, var(--line)); }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.survival-mode-lane { border-color: color-mix(in srgb, var(--mode-survival) 78%, var(--line)); }
 
-.start-screen #playModes .lane.lane--compact > * { position: relative; z-index: 1; }
+.pm-compact-host .lane.lane--compact > * { position: relative; z-index: 1; }
 
 /* Folded corner (start cards only): a 1-character tab at the card's top-right.
    The glyph sits in the corner outside the 开始 button's rounded corner (the
@@ -227,7 +227,7 @@ html.pm-sheet-open body {
    button does not move. At 30px the tab's diagonal clears the button's
    rounded corner by ≈3–4px (≈2.4px at 360@130%), so the two never merge. The fill matches the mode's 开始 colour; the text uses the
    button's own contrast pair. */
-.start-screen #playModes .lane.lane--compact > .lane-fold {
+.pm-compact-host .lane.lane--compact > .lane-fold {
   --fold: 30px;
   --fold-bg: var(--ink);
   --fold-fg: #f3ead8;
@@ -244,7 +244,7 @@ html.pm-sheet-open body {
     var(--fold-edge) calc(50% - 1px) calc(50% + 0.6px),
     transparent calc(50% + 0.6px));
 }
-.start-screen #playModes .lane.lane--compact > .lane-fold b {
+.pm-compact-host .lane.lane--compact > .lane-fold b {
   position: absolute;
   top: 2px;
   right: 2px;
@@ -260,32 +260,32 @@ html.pm-sheet-open body {
   color: var(--fold-fg);
   -webkit-font-smoothing: antialiased;
 }
-.start-screen #playModes .lane.lane--compact.daily-challenge-lane > .lane-fold { --fold-bg: rgb(61, 90, 128); }
-.start-screen #playModes .lane.lane--compact.classic-mode-lane > .lane-fold { --fold-bg: rgb(58, 53, 48); }
-.start-screen #playModes .lane.lane--compact.oneshot-mode-lane > .lane-fold { --fold-bg: rgb(184, 134, 11); --fold-fg: #1c1810; }
-.start-screen #playModes .lane.lane--compact.survival-mode-lane > .lane-fold { --fold-bg: rgb(190, 62, 62); }
+.pm-compact-host .lane.lane--compact.daily-challenge-lane > .lane-fold { --fold-bg: rgb(61, 90, 128); }
+.pm-compact-host .lane.lane--compact.classic-mode-lane > .lane-fold { --fold-bg: rgb(58, 53, 48); }
+.pm-compact-host .lane.lane--compact.oneshot-mode-lane > .lane-fold { --fold-bg: rgb(184, 134, 11); --fold-fg: #1c1810; }
+.pm-compact-host .lane.lane--compact.survival-mode-lane > .lane-fold { --fold-bg: rgb(190, 62, 62); }
 /* Dark: the tab sits inside the 1.6px border and follows the card's rounded corner */
 /* Dark: the card's 20px top-right radius would clip the tab, so start cards
    get a nearly square top-right corner (the folded corner) */
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact:has(> .lane-fold) { border-top-right-radius: 5px; }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact:has(> .lane-fold)::before { border-top-right-radius: 4px; }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact > .lane-fold {
+[data-theme="dark"] .pm-compact-host .lane.lane--compact:has(> .lane-fold) { border-top-right-radius: 5px; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact:has(> .lane-fold)::before { border-top-right-radius: 4px; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact > .lane-fold {
   --fold-edge: rgba(0, 0, 0, 0.55);
   border-top-right-radius: 3px;
 }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.daily-challenge-lane > .lane-fold { --fold-bg: rgb(107, 143, 181); --fold-fg: #10161e; }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.classic-mode-lane > .lane-fold { --fold-bg: rgb(200, 188, 168); --fold-fg: #1c1a16; }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.oneshot-mode-lane > .lane-fold { --fold-bg: rgb(212, 168, 75); --fold-fg: #1c1810; }
-[data-theme="dark"] .start-screen #playModes .lane.lane--compact.survival-mode-lane > .lane-fold { --fold-bg: rgb(224, 112, 112); --fold-fg: #1c1212; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.daily-challenge-lane > .lane-fold { --fold-bg: rgb(107, 143, 181); --fold-fg: #10161e; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.classic-mode-lane > .lane-fold { --fold-bg: rgb(200, 188, 168); --fold-fg: #1c1a16; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.oneshot-mode-lane > .lane-fold { --fold-bg: rgb(212, 168, 75); --fold-fg: #1c1810; }
+[data-theme="dark"] .pm-compact-host .lane.lane--compact.survival-mode-lane > .lane-fold { --fold-bg: rgb(224, 112, 112); --fold-fg: #1c1212; }
 
-.start-screen #playModes .lane.lane--compact .mark {
+.pm-compact-host .lane.lane--compact .mark {
   grid-area: mark;
   align-self: center;
   width: 32px;
   height: 32px;
   font-size: 15px;
 }
-.start-screen #playModes .lane.lane--compact .copy {
+.pm-compact-host .lane.lane--compact .copy {
   grid-area: copy;
   align-self: center;
   min-width: 0;
@@ -294,9 +294,9 @@ html.pm-sheet-open body {
   justify-content: center;
   gap: 3px;
 }
-.start-screen #playModes .lane.lane--compact .copy small { display: none; }
-.start-screen #playModes .lane.lane--compact .copy strong,
-.start-screen #playModes .lane.lane--compact .copy .lane-note {
+.pm-compact-host .lane.lane--compact .copy small { display: none; }
+.pm-compact-host .lane.lane--compact .copy strong,
+.pm-compact-host .lane.lane--compact .copy .lane-note {
   display: block;
   min-width: 0;
   margin: 0;
@@ -304,20 +304,20 @@ html.pm-sheet-open body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.start-screen #playModes .lane.lane--compact .copy strong {
+.pm-compact-host .lane.lane--compact .copy strong {
   font-size: 1rem;
   letter-spacing: 0.1em;
   line-height: 1.25;
 }
-.start-screen #playModes .lane.lane--compact .copy .lane-note {
+.pm-compact-host .lane.lane--compact .copy .lane-note {
   font-size: 0.74rem;
   line-height: 1.3;
   color: var(--ink-soft, var(--mute));
 }
-.start-screen #playModes .lane.lane--compact .copy .lane-note[hidden] { display: none !important; }
+.pm-compact-host .lane.lane--compact .copy .lane-note[hidden] { display: none !important; }
 
 /* Cost (left) + coloured 「开始」 (≥44px) */
-.start-screen #playModes .lane.lane--compact .lane-actions {
+.pm-compact-host .lane.lane--compact .lane-actions {
   grid-area: actions;
   display: inline-flex;
   align-items: center;
@@ -327,7 +327,7 @@ html.pm-sheet-open body {
   margin: 0;
   padding: 0;
 }
-.start-screen #playModes .lane.lane--compact .lane-cost {
+.pm-compact-host .lane.lane--compact .lane-cost {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -341,13 +341,13 @@ html.pm-sheet-open body {
   color: var(--ink);
   white-space: nowrap;
 }
-.start-screen #playModes .lane.lane--compact .lane-cost .coin-slot,
-.start-screen #playModes .lane.lane--compact .lane-cost .coin-slot img {
+.pm-compact-host .lane.lane--compact .lane-cost .coin-slot,
+.pm-compact-host .lane.lane--compact .lane-cost .coin-slot img {
   display: block;
   width: 14px;
   height: 14px;
 }
-.start-screen #playModes .lane.lane--compact .cta:not(.lane-chevron) {
+.pm-compact-host .lane.lane--compact .cta:not(.lane-chevron) {
   min-width: 56px;
   width: auto;
   height: 44px;
@@ -359,24 +359,24 @@ html.pm-sheet-open body {
   white-space: nowrap;
   transition: transform 80ms ease, box-shadow 80ms ease, filter 80ms ease;
 }
-.start-screen #playModes .lane.lane--compact:active .cta:not(.lane-chevron) {
+.pm-compact-host .lane.lane--compact:active .cta:not(.lane-chevron) {
   transform: translate(1px, 1px) scale(0.97);
   filter: brightness(0.96);
 }
 
 /* 今日挑战: title + subtitle + its own 查看日榜 row (taller by one row) */
-.start-screen #playModes .lane.lane--compact.daily-challenge-lane {
+.pm-compact-host .lane.lane--compact.daily-challenge-lane {
   height: auto;
   padding-top: 12px;
   padding-bottom: 12px;
   cursor: pointer;
 }
-.start-screen #playModes .lane.lane--compact.daily-challenge-lane.is-disabled { cursor: default; }
-.start-screen #playModes .lane.lane--compact .lane-board-row {
+.pm-compact-host .lane.lane--compact.daily-challenge-lane.is-disabled { cursor: default; }
+.pm-compact-host .lane.lane--compact .lane-board-row {
   display: flex;
   margin-top: 3px;
 }
-.start-screen #playModes .lane.lane--compact .lane-board-mini {
+.pm-compact-host .lane.lane--compact .lane-board-mini {
   flex: 0 0 auto;
   margin: 0;
   padding: 2px 9px;
@@ -397,17 +397,17 @@ html.pm-sheet-open body {
   appearance: none;
   transition: transform 80ms ease, box-shadow 80ms ease;
 }
-.start-screen #playModes .lane.lane--compact .lane-board-mini:active {
+.pm-compact-host .lane.lane--compact .lane-board-mini:active {
   transform: translate(1px, 1px);
   box-shadow: 0 0 0 var(--line);
 }
-.start-screen #playModes .lane.lane--compact .lane-board-mini[hidden] { display: none !important; }
+.pm-compact-host .lane.lane--compact .lane-board-mini[hidden] { display: none !important; }
 
 /* Quiet chevrons (残局 / 战绩 / 榜) — same 68px as mode cards */
-.start-screen #playModes .lane.lane--compact.lane--compact-link {
+.pm-compact-host .lane.lane--compact.lane--compact-link {
   padding-right: 6px;
 }
-.start-screen #playModes .lane.lane--compact.lane--compact-link .cta.lane-chevron {
+.pm-compact-host .lane.lane--compact.lane--compact-link .cta.lane-chevron {
   grid-area: actions;
   align-self: center;
   margin: 0;
@@ -430,9 +430,9 @@ html.pm-sheet-open body {
   display: grid;
   place-items: center;
 }
-.start-screen #playModes .lane.lane--compact.lane--compact-link .cta::after { display: none; }
-.start-screen #playModes .lane.lane--compact.lane--compact-link:hover .cta,
-.start-screen #playModes .lane.lane--compact.lane--compact-link:active .cta {
+.pm-compact-host .lane.lane--compact.lane--compact-link .cta::after { display: none; }
+.pm-compact-host .lane.lane--compact.lane--compact-link:hover .cta,
+.pm-compact-host .lane.lane--compact.lane--compact-link:active .cta {
   opacity: 0.75;
   filter: none;
   transform: none;
@@ -440,11 +440,11 @@ html.pm-sheet-open body {
 
 /* Narrow (e.g. 360 @130% ≈ 277 CSS px): tighten, never wrap */
 @media (max-width: 340px) {
-  .start-screen #playModes .lane.lane--compact { column-gap: 7px; padding-left: 8px; padding-right: 10px; }
-  .start-screen #playModes .lane.lane--compact .mark { width: 28px; height: 28px; font-size: 13px; }
-  .start-screen #playModes .lane.lane--compact .copy strong { letter-spacing: 0.04em; }
-  .start-screen #playModes .lane.lane--compact .cta:not(.lane-chevron) { min-width: 48px; padding: 0 9px; letter-spacing: 0.06em; }
-  .start-screen #playModes .lane.lane--compact .lane-actions { gap: 4px; }
+  .pm-compact-host .lane.lane--compact { column-gap: 7px; padding-left: 8px; padding-right: 10px; }
+  .pm-compact-host .lane.lane--compact .mark { width: 28px; height: 28px; font-size: 13px; }
+  .pm-compact-host .lane.lane--compact .copy strong { letter-spacing: 0.04em; }
+  .pm-compact-host .lane.lane--compact .cta:not(.lane-chevron) { min-width: 48px; padding: 0 9px; letter-spacing: 0.06em; }
+  .pm-compact-host .lane.lane--compact .lane-actions { gap: 4px; }
 }
 
 .pm-skel {
@@ -545,7 +545,7 @@ html.pm-sheet-open body {
 #playModes .pm-links:not(:has(> :not([hidden]))) { display: none; }
 
 /* —— 小方块 —— */
-.start-screen #playModes .pm-tiles .lane.lane--compact {
+.pm-compact-host .pm-tiles .lane.lane--compact {
   --pm-card-h: auto;
   height: auto;
   min-height: 78px;
@@ -557,37 +557,37 @@ html.pm-sheet-open body {
   align-items: start;
   text-align: left;
 }
-.start-screen #playModes .pm-tiles .lane.lane--compact > .lane-fold { display: none; }
-.start-screen #playModes .pm-tiles .lane.lane--compact .mark { justify-self: start; width: 26px; height: 26px; font-size: 13px; }
-.start-screen #playModes .pm-tiles .lane.lane--compact .lane-actions { align-self: center; }
-.start-screen #playModes .pm-tiles .lane.lane--compact .lane-cost { font-size: 0.82rem; }
-.start-screen #playModes .pm-tiles .lane.lane--compact .cta:not(.lane-chevron) { display: none; }
-.start-screen #playModes .pm-tiles .lane.lane--compact.lane--compact-link { padding-right: 15px; }
-.start-screen #playModes .pm-tiles .lane.lane--compact.lane--compact-link .cta.lane-chevron {
+.pm-compact-host .pm-tiles .lane.lane--compact > .lane-fold { display: none; }
+.pm-compact-host .pm-tiles .lane.lane--compact .mark { justify-self: start; width: 26px; height: 26px; font-size: 13px; }
+.pm-compact-host .pm-tiles .lane.lane--compact .lane-actions { align-self: center; }
+.pm-compact-host .pm-tiles .lane.lane--compact .lane-cost { font-size: 0.82rem; }
+.pm-compact-host .pm-tiles .lane.lane--compact .cta:not(.lane-chevron) { display: none; }
+.pm-compact-host .pm-tiles .lane.lane--compact.lane--compact-link { padding-right: 15px; }
+.pm-compact-host .pm-tiles .lane.lane--compact.lane--compact-link .cta.lane-chevron {
   grid-area: actions;
   width: 20px; min-width: 20px; height: 26px; min-height: 26px; font-size: 1.1rem;
 }
-.start-screen #playModes .pm-tiles .lane.lane--compact .copy { grid-area: copy; align-self: start; gap: 2px; }
-.start-screen #playModes .pm-tiles .lane.lane--compact .copy strong { font-size: 0.92rem; letter-spacing: 0.05em; }
+.pm-compact-host .pm-tiles .lane.lane--compact .copy { grid-area: copy; align-self: start; gap: 2px; }
+.pm-compact-host .pm-tiles .lane.lane--compact .copy strong { font-size: 0.92rem; letter-spacing: 0.05em; }
 /* 小方块不显示副标题（一把梭规则 / 残局进度），只留名字 */
-.start-screen #playModes .pm-tiles .lane.lane--compact .copy .lane-note { display: none; }
+.pm-compact-host .pm-tiles .lane.lane--compact .copy .lane-note { display: none; }
 
 /* —— 窄按钮 —— */
-.start-screen #playModes .pm-links .lane.lane--compact {
+.pm-compact-host .pm-links .lane.lane--compact {
   --pm-card-h: 54px;
   column-gap: 8px;
   padding: 0 4px 0 12px;
 }
-.start-screen #playModes .pm-links .lane.lane--compact .mark { width: 26px; height: 26px; font-size: 13px; }
-.start-screen #playModes .pm-links .lane.lane--compact .copy .lane-note { display: none; }
-.start-screen #playModes .pm-links .lane.lane--compact .copy strong { font-size: 0.92rem; letter-spacing: 0.06em; }
-.start-screen #playModes .pm-links .lane.lane--compact.lane--compact-link .cta.lane-chevron { width: 28px; min-width: 28px; }
+.pm-compact-host .pm-links .lane.lane--compact .mark { width: 26px; height: 26px; font-size: 13px; }
+.pm-compact-host .pm-links .lane.lane--compact .copy .lane-note { display: none; }
+.pm-compact-host .pm-links .lane.lane--compact .copy strong { font-size: 0.92rem; letter-spacing: 0.06em; }
+.pm-compact-host .pm-links .lane.lane--compact.lane--compact-link .cta.lane-chevron { width: 28px; min-width: 28px; }
 
 @media (max-width: 360px) {
-  .start-screen #playModes .pm-tiles .lane.lane--compact { padding: 12px 9px 10px 11px; }
-  .start-screen #playModes .pm-tiles .lane.lane--compact.lane--compact-link { padding-right: 9px; }
-  .start-screen #playModes .pm-tiles .lane.lane--compact .copy strong,
-  .start-screen #playModes .pm-links .lane.lane--compact .copy strong { letter-spacing: 0; }
-  .start-screen #playModes .pm-links .lane.lane--compact { column-gap: 6px; padding-left: 9px; }
-  .start-screen #playModes .pm-links .lane.lane--compact.lane--compact-link .cta.lane-chevron { width: 18px; min-width: 18px; }
+  .pm-compact-host .pm-tiles .lane.lane--compact { padding: 12px 9px 10px 11px; }
+  .pm-compact-host .pm-tiles .lane.lane--compact.lane--compact-link { padding-right: 9px; }
+  .pm-compact-host .pm-tiles .lane.lane--compact .copy strong,
+  .pm-compact-host .pm-links .lane.lane--compact .copy strong { letter-spacing: 0; }
+  .pm-compact-host .pm-links .lane.lane--compact { column-gap: 6px; padding-left: 9px; }
+  .pm-compact-host .pm-links .lane.lane--compact.lane--compact-link .cta.lane-chevron { width: 18px; min-width: 18px; }
 }

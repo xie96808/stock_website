@@ -165,6 +165,7 @@ export function gamesConfigPayload() {
       puzzleWeekly: !!config.puzzleWeeklyEnabled,
       oneshotMode: !!config.oneshotModeEnabled,
       survivalMode: !!config.survivalModeEnabled,
+      intradayMode: !!config.intradayModeEnabled,
       ghostDuel: !!config.ghostDuelEnabled,
       loginStreak: !!config.loginStreakEnabled,
       inviteRewards: !!config.inviteRewardsEnabled,
