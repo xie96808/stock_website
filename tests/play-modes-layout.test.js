@@ -19,7 +19,7 @@ test("classic and intraday are full-width cards; the three side modes sit in 更
   assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="intradayModeCard"'));
   assert.ok(list.indexOf('id="intradayModeCard"') < list.indexOf('id="moreModesCard"'));
   assert.ok(list.indexOf('id="moreModesCard"') < list.indexOf('id="playModesLinks"'));
-  assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold[\s\S]*?intraday-mode-cta">开始</);
+  assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold[\s\S]*?intraday-mode-cta">下注</);
   const more = html.slice(html.indexOf('id="moreModesSheet"'), html.indexOf('id="puzzleChapters"'));
   const puzzle = more.indexOf('id="puzzleChapterCard"');
   const oneshot = more.indexOf('id="oneshotModeCard"');

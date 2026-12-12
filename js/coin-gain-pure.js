@@ -22,7 +22,7 @@ export const GAIN_SOURCES = Object.freeze({
   guest: '游客体验礼包',
   puzzleFirst: '残局首通二星',
   puzzleThree: '残局三星奖励',
-  stake: '韭币局盈利',
+  stake: '韭币局（日 K）盈利',
   pvp: '对战奖励',
   quiz: '知识学习奖励',
   wheel: '幸运转盘',
@@ -190,7 +190,7 @@ export function stakeGain(stake, gameKey) {
   if (!stake || stake.status !== 'settled') return null;
   const net = num(stake.net);
   if (!(net > 0)) return null;
-  return { amount: net, source: 'stake', sub: '韭币局盈利 · 本金已退回', key: `stake:${gameKey || stake.id || 'game'}` };
+  return { amount: net, source: 'stake', sub: '韭币局（日 K）盈利 · 本金已退回', key: `stake:${gameKey || stake.id || 'game'}` };
 }
 
 /** Fresh PvP result: only a win pays. Draws / cancelled matches are refunds, never a card. */

@@ -140,7 +140,7 @@ export function endGame() {
             assistEl.textContent = view.busted ? '玩法：活过三十日 · 爆仓日' : '玩法：活过三十日 · 活穿';
         } else if (view.gameKind === 'stake') {
             assistEl.hidden = false;
-            assistEl.textContent = '玩法：韭币局';
+            assistEl.textContent = '玩法：韭币局（日 K）';
         } else if (view.gameKind === 'daily') {
             assistEl.hidden = false;
             assistEl.textContent = '玩法：今日挑战';

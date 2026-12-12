@@ -20,6 +20,8 @@ const SHANGHAI_OFFSET_MS = 8 * 3600 * 1000;
 const WEEK_NET_REASONS = [
   "stake_escrow",
   "stake_payout",
+  "intraday_escrow",
+  "intraday_payout",
   "pvp_entry",
   "pvp_reward",
   "pvp_refund",
