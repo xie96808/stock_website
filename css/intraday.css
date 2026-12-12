@@ -254,8 +254,7 @@
 #intradayScreen .intraday-grade .grade-medal__letter { font-size: 2.1rem; }
 #intradayScreen .intraday-grade-copy { min-width: 0; }
 #intradayScreen .intraday-grade .grade-title { font-size: 1.15rem; }
-#intradayScreen .intraday-grade .grade-verdict,
-#intradayScreen .intraday-grade-scale {
+#intradayScreen .intraday-grade .grade-verdict {
   margin: 4px 0 0;
   font-size: 0.8rem;
   line-height: 1.45;

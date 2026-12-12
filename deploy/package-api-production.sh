@@ -34,6 +34,17 @@ if [[ "${SKIP_NODE_MODULES:-0}" != "1" ]]; then
 fi
 tar -C shared -cf - . | tar -C "$STAGING/bundle/shared" -xf -
 
+# 韭币局（分时） minute bars. The API working directory is /srv/stock-website/api,
+# so this copy becomes /srv/stock-website/api/data/intraday (src/lib → ../../data/intraday).
+# The static tree at /srv/stock-website/current is a separate deploy and is not on that path.
+# server/data is gitignored and excluded from the tar above; copy the tracked repo files explicitly.
+if [[ ! -f data/intraday/index.json || ! -d data/intraday/b ]]; then
+  echo "missing data/intraday (need index.json and b/)" >&2
+  exit 1
+fi
+mkdir -p "$STAGING/bundle/server/data/intraday"
+cp -a data/intraday/. "$STAGING/bundle/server/data/intraday/"
+
 # Memory plan P1: binary columnar twin of data/stocks_data.json, shipped with the
 # API (outside the public web root). The API uses it only when its recorded sha256
 # matches the JSON at STOCKGAME_DATASET_PATH; otherwise it parses the JSON as before.

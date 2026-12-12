@@ -171,6 +171,8 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   assert.match(screen, /再来一局/);
   assert.equal(screen.includes("再来一局 · 20"), false);
   assert.match(screen, /id="intradayGradeLetter"/);
+  assert.equal(screen.includes("三十分之一"), false);
+  assert.equal(screen.includes("intradayGradeScale"), false);
   assert.match(screen, /当天分时与买卖点总结/);
   assert.match(screen, /id="intradaySuggest"/);
   assert.match(screen, /id="intradayIndicator"[\s\S]*?<option value="" selected>关闭<\/option>/);

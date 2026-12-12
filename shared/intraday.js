@@ -25,7 +25,6 @@ export const INTRADAY_MAX_SHARES = 2;
  * 分时只有 1 个交易日，门槛按 1/30 缩放，不把 30 日的百分比直接套到一天上。
  */
 export const INTRADAY_GRADE_SCALE = 30;
-export const INTRADAY_GRADE_SCALE_NOTE = "按一个交易日评级，门槛是日 K 约 30 日标准的三十分之一。";
 
 export const TRADE_REJECT = Object.freeze({
   full: "最多同时持有两份",

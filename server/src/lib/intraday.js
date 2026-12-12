@@ -24,14 +24,39 @@ import {
 } from "../../../shared/intraday.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_DATA_DIR = path.resolve(__dirname, "../../../data/intraday");
+/**
+ * Minute files shipped inside the API package.
+ * `src/lib` → `../../data/intraday` is `/srv/stock-website/api/data/intraday`
+ * after deploy-api-release.sh rsyncs `server/` onto the API working directory.
+ * `../../../data/intraday` would be `/srv/stock-website/data/intraday`, which is not deployed.
+ */
+export function intradayPackagedDataDir() {
+  return path.resolve(__dirname, "../../data/intraday");
+}
+
+/** Repo checkout copy. Used only when this process is not running from a packaged API tree. */
+function intradayCheckoutDataDir() {
+  return path.resolve(__dirname, "../../../data/intraday");
+}
+
+function dirHasIndex(dir) {
+  try {
+    return fs.existsSync(path.join(dir, "index.json"));
+  } catch {
+    return false;
+  }
+}
+
 /** Open sessions older than this forfeit instead of paying. Playback is ~30s. */
 export const INTRADAY_SETTLE_WINDOW_MS = 10 * 60 * 1000;
 
 let indexCache = { dir: "", mtime: 0, index: null };
 
 export function intradayDataDir() {
-  return process.env.INTRADAY_DATA_DIR || DEFAULT_DATA_DIR;
+  if (process.env.INTRADAY_DATA_DIR) return process.env.INTRADAY_DATA_DIR;
+  const packaged = intradayPackagedDataDir();
+  if (dirHasIndex(packaged)) return packaged;
+  return intradayCheckoutDataDir();
 }
 
 export function parseIntradayStake(raw) {

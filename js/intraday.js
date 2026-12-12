@@ -7,7 +7,6 @@
 
 import {
   INTRADAY_BAR_COUNT,
-  INTRADAY_GRADE_SCALE_NOTE,
   INTRADAY_TIMES,
   TRADE_REJECT,
   applyTrade,
@@ -354,8 +353,6 @@ function paintGrade(tReturn) {
   if (title) title.textContent = grade.title;
   const verdict = $("intradayGradeVerdict");
   if (verdict) verdict.textContent = grade.verdict;
-  const scale = $("intradayGradeScale");
-  if (scale) scale.textContent = INTRADAY_GRADE_SCALE_NOTE;
 }
 
 function paintCoins() {
