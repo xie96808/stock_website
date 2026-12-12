@@ -68,8 +68,10 @@ function ensureDom() {
             <h2 id="announcementsTitle">系统公告</h2>
             <button type="button" class="announcements-info" id="announcementsInfo" aria-label="查看往期公告" title="往期公告" hidden><span aria-hidden="true">i</span></button>
           </div>
-          <div class="announcements-list" id="announcementsList"></div>
-          <p class="announcements-empty" id="announcementsEmpty" hidden>暂无公告</p>
+          <div class="announcements-scroll" id="announcementsScroll">
+            <div class="announcements-list" id="announcementsList"></div>
+            <p class="announcements-empty" id="announcementsEmpty" hidden>暂无公告</p>
+          </div>
           <div class="announcements-actions">
             <button type="button" class="announcements-secondary ctl ctl-secondary" id="announcementsDismissToday" data-ctl-kind="secondary" data-state="default"><span class="ctl-label">今日关闭</span></button>
             <button type="button" class="announcements-primary ctl ctl-primary" id="announcementsClose" data-ctl-kind="primary" data-state="default"><span class="ctl-label">关闭公告</span></button>

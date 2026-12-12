@@ -5,6 +5,7 @@ import { homeGuestState, GUEST_GO } from "./guest-play-pure.js";
 import { refreshDailyChallengeFlag, isDailyChallengeEnabled } from "./daily-challenge.js";
 import { pvpEnabled } from "./pvp/transport.js";
 import { stakeEnabled, stakeEnabledSync } from "./coin-stake.js";
+import { homePrimaryCta } from "./resume-meta.js";
 
 const PANEL = {
   total: "3,586,742.63",
@@ -276,28 +277,36 @@ async function refreshHomePvp() {
   ticket.hidden = !on;
 }
 
-/** Sync 开一局 label with resume banner visibility. */
+/** Sync 开一局 label with the in-progress game (mode / fill / day), not a default stake line. */
 export function syncHomeGoLabel() {
   const b = goBtn();
   if (!b) return;
   const banner = $("resumeGameBanner");
-  const resume = banner && !banner.hidden;
+  const resume = !!(banner && !banner.hidden);
   const title = b.querySelector("[data-ha-go-title]");
   const sub = b.querySelector("[data-ha-go-sub]");
   // 游客先玩: a visitor who is not a registered user sees the guest promise instead of a price.
   const auth = getAuthState();
   const guestMode = resume ? null : homeGuestState({ enabled: guestPlayEnabledSync(), status: auth.status, guest: auth.guest });
-  const goTitle = resume ? "继续对局" : guestMode ? GUEST_GO[guestMode].title : "开一局";
-  if (title) title.textContent = goTitle;
+  const metaEl = $("resumeGameBannerMeta");
+  const copy = homePrimaryCta({
+    resume,
+    meta: resume && metaEl ? metaEl.textContent : "",
+    guest: guestMode ? GUEST_GO[guestMode] : null,
+    stake: stakeEnabledSync() === true,
+  });
+  if (title) title.textContent = copy.title;
   if (sub) {
-    sub.hidden = !!resume;
     if (sub.dataset.classicHtml == null) sub.dataset.classicHtml = sub.innerHTML;
-    if (guestMode) sub.textContent = GUEST_GO[guestMode].sub;
-    // 韭币局 live: the button's promise changes from "20 coins" to "stake your own".
-    else if (stakeEnabledSync()) sub.textContent = "韭币局 · 自选 10–500 韭币";
-    else sub.innerHTML = sub.dataset.classicHtml;
+    if (copy.html) {
+      sub.hidden = false;
+      sub.innerHTML = sub.dataset.classicHtml;
+    } else {
+      sub.hidden = !copy.sub;
+      sub.textContent = copy.sub || "";
+    }
   }
-  b.setAttribute("aria-label", goTitle);
+  b.setAttribute("aria-label", copy.sub ? `${copy.title}，${copy.sub}` : copy.title);
   b.dataset.resume = resume ? "1" : "0";
   b.dataset.guest = guestMode || "";
 }

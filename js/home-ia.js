@@ -23,6 +23,7 @@ import {
 } from "./screen-router.js";
 import { primeStakeFlag } from "./coin-stake.js";
 import { primeGuestPlayFlag } from "./guest-play.js";
+import { readPlayModesCache, writePlayModesCache } from "./play-modes-cache.js";
 
 function playModesEl() {
   return document.getElementById("playModes");
@@ -82,11 +83,13 @@ function closePlayModesSheet() {
 function setPlayModesLoading(isLoading) {
   const list = document.getElementById("playModesList");
   const skel = document.getElementById("playModesSkel");
+  // Keep the real cards on screen. An empty skeleton row set was all the sheet
+  // showed until /config returned, which on a slow link felt like a blank dialog.
   if (list) {
+    list.hidden = false;
     list.setAttribute("aria-busy", isLoading ? "true" : "false");
-    list.hidden = !!isLoading;
   }
-  if (skel) skel.hidden = !isLoading;
+  if (skel) skel.hidden = true;
 }
 
 function setPlayModesError(show) {
@@ -133,9 +136,46 @@ function bindClassicFold() {
   });
 }
 
-async function refreshPlayModesFlags() {
+let memoryFeatures = null;
+
+function cachedPlayModesFeatures() {
+  return memoryFeatures || readPlayModesCache();
+}
+
+/** Show every mode card we already know. Classic is always visible. */
+function applyPlayModeFeatures(features) {
+  setPlayModesLoading(false);
   setPlayModesError(false);
-  setPlayModesLoading(true);
+  revealClassicMode();
+  if (!features) return;
+  memoryFeatures = features;
+  primeStakeFlag(features);
+  primeGuestPlayFlag(features);
+  import("./coin-board.js").then((m) => { m.primeCoinBoardFlag(features); return m.wireCoinBoardEntry(); }).catch(() => {});
+  bindClassicFold();
+  applyStakeLayout(!!features.coinStake);
+  primeDailyChallengeFlag(features);
+  primePuzzleChapterFlag(features);
+  const daily = document.getElementById("dailyChallengeCard");
+  if (daily) daily.hidden = !features.dailyChallenge;
+  const oneshot = document.getElementById("oneshotModeCard");
+  if (oneshot) oneshot.hidden = !features.oneshotMode;
+  const survival = document.getElementById("survivalModeCard");
+  if (survival) survival.hidden = !features.survivalMode;
+  const puzzle = document.getElementById("puzzleChapterCard");
+  if (puzzle) puzzle.hidden = !features.puzzleChapter;
+}
+
+async function refreshPlayModesFlags() {
+  const known = cachedPlayModesFeatures();
+  if (known) applyPlayModeFeatures(known);
+  else {
+    // Classic does not need /config. Show it at once; other cards stay hidden
+    // until the flag read (or the last-known cache) arrives.
+    setPlayModesError(false);
+    setPlayModesLoading(true);
+    revealClassicMode();
+  }
 
   let features = null;
   try {
@@ -147,6 +187,10 @@ async function refreshPlayModesFlags() {
     features = json?.data?.features || null;
     if (!res.ok || !features) throw new Error("config");
   } catch {
+    if (known) {
+      setPlayModesLoading(false);
+      return false;
+    }
     setPlayModesLoading(false);
     setPlayModesError(true);
     revealClassicMode();
@@ -161,31 +205,12 @@ async function refreshPlayModesFlags() {
     return false;
   }
 
-  setPlayModesLoading(false);
-  revealClassicMode();
-  primeStakeFlag(features);
-  primeGuestPlayFlag(features);
-  import("./coin-board.js").then((m) => { m.primeCoinBoardFlag(features); return m.wireCoinBoardEntry(); }).catch(() => {});
-  bindClassicFold();
-  applyStakeLayout(!!features.coinStake);
+  writePlayModesCache(features);
+  applyPlayModeFeatures(features);
 
-  // One /config read decides every card, so the list paints once in its final
-  // order. Before, 今日挑战 / 一把梭 / 生存 / 残局 popped in one by one over ~5s
-  // (each behind another /config + status call) and 经典练习 slid down ~130px
-  // under the player's finger. Card bodies keep their own 「加载中…」 copy until
-  // their status call below returns.
-  primeDailyChallengeFlag(features);
-  primePuzzleChapterFlag(features);
-  const daily = document.getElementById("dailyChallengeCard");
-  if (daily) daily.hidden = !features.dailyChallenge;
-  const oneshot = document.getElementById("oneshotModeCard");
-  if (oneshot) oneshot.hidden = !features.oneshotMode;
-  const survival = document.getElementById("survivalModeCard");
-  if (survival) survival.hidden = !features.survivalMode;
-  const puzzle = document.getElementById("puzzleChapterCard");
-  if (puzzle) puzzle.hidden = !features.puzzleChapter;
-
-  await Promise.allSettled([
+  // Status lines refresh in the background. The cards themselves are already
+  // on screen, so a slow /daily-challenge no longer leaves an empty sheet.
+  void Promise.allSettled([
     refreshDailyChallengeCard(),
     refreshGhostDuelFlag(),
     refreshPuzzleChapterCard(),
@@ -455,3 +480,13 @@ if (typeof document !== "undefined" && document.documentElement) {
   document.addEventListener("visibilitychange", syncDocHidden);
   syncDocHidden();
 }
+
+/** Warm /config after first paint so 选择玩法 usually opens from cache. */
+function schedulePlayModesWarm() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (!document.getElementById("playModes")) return;
+  const run = () => { refreshPlayModesFlags().catch(() => {}); };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 1800 });
+  else window.setTimeout(run, 700);
+}
+schedulePlayModesWarm();

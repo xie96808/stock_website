@@ -12,6 +12,8 @@ export function isResumableActive(active) {
 
 export function resumeModeLabel(active) {
   const kind = (active && active.gameKind) || 'classic';
+  // 'pending': local draft knows a game exists but not its mode yet — don't guess 经典练习.
+  if (kind === 'pending') return '';
   if (kind === 'oneshot') return '一把梭';
   if (kind === 'survival') return '生存模式';
   if (kind === 'daily') return '今日挑战';
@@ -44,11 +46,31 @@ export function resumeDay({ state = null, draftActions = null, total = 30 } = {}
 
 /** Second line of the banner. Never includes stock name/code (identity stays hidden mid-game). */
 export function resumeMetaText(active, dayInfo) {
-  const parts = [resumeModeLabel(active)];
+  const parts = [];
+  const mode = resumeModeLabel(active);
+  if (mode) parts.push(mode);
   const fill = resumeFillLabel(active);
   if (fill) parts.push(fill);
   if (dayInfo) parts.push(`第 ${dayInfo.day}/${dayInfo.total} 天${dayInfo.ready ? ' · 待结算' : ''}`);
   return parts.join(' · ');
+}
+
+/**
+ * Home primary button. When a game is in progress, the subtitle is that game
+ * (mode / fill / day) — never the default 韭币局 stake line.
+ * `html: true` means keep the classic coin markup already in the button.
+ * @param {{ resume?: boolean, meta?: string, guest?: {title: string, sub: string}|null, stake?: boolean }} input
+ */
+export function homePrimaryCta({ resume = false, meta = '', guest = null, stake = false } = {}) {
+  if (resume) {
+    const sub = String(meta || '').trim();
+    return { title: '继续对局', sub: sub || '从上次进度接着打', html: false };
+  }
+  if (guest && guest.title) {
+    return { title: guest.title, sub: guest.sub || '', html: false };
+  }
+  if (stake) return { title: '开一局', sub: '韭币局 · 自选 10–500 韭币', html: false };
+  return { title: '开一局', sub: '', html: true };
 }
 
 /**
