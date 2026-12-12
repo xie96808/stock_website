@@ -17,7 +17,7 @@ export function resumeModeLabel(active) {
   if (kind === 'oneshot') return '一把梭';
   if (kind === 'survival') return '生存模式';
   if (kind === 'daily') return '今日挑战';
-  if (kind === 'stake') return '韭币局';
+  if (kind === 'stake') return '韭币局（日 K）';
   return '经典练习';
 }
 
@@ -69,7 +69,7 @@ export function homePrimaryCta({ resume = false, meta = '', guest = null, stake 
   if (guest && guest.title) {
     return { title: guest.title, sub: guest.sub || '', html: false };
   }
-  if (stake) return { title: '开一局', sub: '韭币局 · 自选 10–500 韭币', html: false };
+  if (stake) return { title: '开一局', sub: '韭币局（日 K） · 自选 10–500 韭币', html: false };
   return { title: '开一局', sub: '', html: true };
 }
 

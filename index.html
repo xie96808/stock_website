@@ -333,7 +333,7 @@
                                     <span class="mark stake-mode-mark">注</span>
                                     <span class="lane-fold" aria-hidden="true"><b>局</b></span>
                                     <span class="copy">
-                                        <strong>韭币局</strong>
+                                        <strong>韭币局（日 K）</strong>
                                         <p class="lane-note">自选 10–500 韭币 · 赚亏都算你的</p>
                                     </span>
                                     <span class="lane-actions">
@@ -353,16 +353,15 @@
                                         <span class="cta cta-fill classic-mode-cta">开始</span>
                                     </span>
                                 </button>
-                                <button type="button" class="lane lane--compact intraday-mode-lane" id="intradayModeCard" hidden onclick="startIntradayGame()">
+                                <button type="button" class="lane lane--compact intraday-mode-lane" id="intradayModeCard" hidden onclick="openIntradayStake()">
                                     <span class="mark intraday-mode-mark">T</span>
                                     <span class="lane-fold" aria-hidden="true"><b>时</b></span>
                                     <span class="copy">
-                                        <strong>分时做 T</strong>
-                                        <p class="lane-note">一分钟线 · 当天可卖</p>
+                                        <strong>韭币局（分时）</strong>
+                                        <p class="lane-note">自选 10–500 韭币 · 当天可卖</p>
                                     </span>
                                     <span class="lane-actions">
-                                        <span class="lane-cost" aria-label="消耗 20 韭币"><span class="lane-cost-n">20</span><span class="coin-slot" aria-hidden="true"><img src="assets/icon-unify/coin-glyph-16.png" srcset="assets/icon-unify/coin-glyph-16.png 1x, assets/icon-unify/coin-glyph-16@2x.png 2x" width="14" height="14" alt="" decoding="async"></span></span>
-                                        <span class="cta cta-fill intraday-mode-cta">开始</span>
+                                        <span class="cta cta-fill intraday-mode-cta">下注</span>
                                     </span>
                                 </button>
                                 <button type="button" class="lane lane--compact lane--compact-link" id="moreModesCard" hidden onclick="openMoreModes()">
@@ -1120,7 +1119,30 @@
 
         </section>
 
-        <!-- 分时做 T -->
+        <div class="ctl-overlay ctl-sheet" id="intradayStakeSheet" hidden>
+            <div class="ctl-panel ctl-sheet-panel ctl-paper" role="dialog" aria-modal="true" aria-labelledby="intradayStakeTitle">
+                <div class="pm-sheet-head">
+                    <h2 class="pm-sheet-title" id="intradayStakeTitle">韭币局（分时）</h2>
+                    <button type="button" class="pm-sheet-close" id="intradayStakeClose" aria-label="关闭">×</button>
+                </div>
+                <p class="intraday-stake-note">自选 10–500 韭币，开局先扣下。盈利抽 10%，亏了从本金里扣。中途离开，投入不退。</p>
+                <div class="intraday-stake-row">
+                    <button type="button" id="intradayStakeMinus" aria-label="减少 10">−</button>
+                    <input id="intradayStakeInput" inputmode="numeric" aria-label="投入韭币" min="10" max="500" value="50">
+                    <button type="button" id="intradayStakePlus" aria-label="增加 10">＋</button>
+                </div>
+                <div class="intraday-stake-presets" id="intradayStakePresets">
+                    <button type="button" data-v="50">50</button>
+                    <button type="button" data-v="100">100</button>
+                    <button type="button" data-v="200">200</button>
+                    <button type="button" data-v="500">500</button>
+                </div>
+                <p class="intraday-stake-bal" id="intradayStakeBalance"></p>
+                <button type="button" class="ctl ctl-primary" id="intradayStakeConfirm" data-ctl-kind="primary" data-state="default"><span class="ctl-label">下注 50</span></button>
+            </div>
+        </div>
+
+        <!-- 韭币局（分时） -->
         <section class="game-screen" id="intradayScreen">
             <div class="sg-backbar" data-sg-back="intraday" id="intradayPlayBack"></div>
             <div class="sg-backbar" data-sg-back="intraday-result" id="intradaySettleBack" hidden></div>
@@ -1128,7 +1150,7 @@
             <div id="intradayPlay">
                 <div class="game-progress-shell">
                     <div class="game-progress-head">
-                        <span class="game-mode-badge" data-kind="intraday">分时做 T</span>
+                        <span class="game-mode-badge" data-kind="intraday">韭币局（分时）</span>
                         <span class="stage-subtitle">股票代码: ******</span>
                     </div>
                     <div class="intraday-clock-row">
@@ -1149,7 +1171,17 @@
                         <div>
                             <h3 class="stage-title">分时走势</h3>
                         </div>
+                        <label class="intraday-ind">指标
+                            <select id="intradayIndicator" aria-label="分时指标">
+                                <option value="" selected>关闭</option>
+                                <option value="avg">分时均价</option>
+                                <option value="macd">MACD</option>
+                                <option value="rsi">RSI</option>
+                                <option value="boll">BOLL</option>
+                            </select>
+                        </label>
                     </div>
+                    <p class="intraday-ind-note" id="intradayIndicatorNote" hidden></p>
                     <div class="chart-stage">
                         <div class="intraday-chart" id="intradayChart"></div>
                     </div>
@@ -1162,7 +1194,7 @@
                         <span class="action-hint" id="intradayHint">每次一整份 · 持仓 1 份 · 现金可再买 1 份</span>
                         <button type="button" class="rl-info" id="intradayHintToggle" aria-label="操作提示" aria-expanded="false"><span>i</span></button>
                     </span>
-                    <span class="intraday-hint-more" id="intradayHintMore">点是这一分钟收盘价。买卖按当时这个点成交。</span>
+                    <span class="intraday-hint-more" id="intradayHintMore">线往这一分钟的收盘价走。买卖按这一分钟的收盘价成交。</span>
                 </div>
             </div>
 
@@ -1170,6 +1202,17 @@
                 <p class="intraday-kicker">本局结束</p>
                 <h2 class="intraday-reveal" id="intradayRevealName">——</h2>
                 <p class="intraday-reveal-date" id="intradayRevealDate">——</p>
+                <div class="intraday-grade">
+                    <div class="grade-medal grade-B" id="intradayGradeMedal">
+                        <div class="grade-medal__letter" id="intradayGradeLetter">B</div>
+                        <div class="grade-medal__ring"></div>
+                    </div>
+                    <div class="intraday-grade-copy">
+                        <div class="grade-title" id="intradayGradeTitle">稳健操盘手</div>
+                        <div class="grade-verdict" id="intradayGradeVerdict"></div>
+                        <p class="intraday-grade-scale" id="intradayGradeScale"></p>
+                    </div>
+                </div>
                 <div class="intraday-settle-cards">
                     <div class="metric-card pnl-card neutral" id="intradayTCard">
                         <div class="metric-label">你的做 T 收益</div>
@@ -1187,16 +1230,30 @@
                         <div class="metric-value neutral" id="intradayAlphaReturn">+0.00%</div>
                     </div>
                 </div>
+                <div class="intraday-coin" id="intradayCoin" hidden></div>
+                <p class="intraday-coin-msg" id="intradayCoinMsg" hidden></p>
+                <button type="button" class="ctl ctl-secondary intraday-settle-retry" id="intradaySettleRetry" hidden><span class="ctl-label">重试结算</span></button>
                 <div class="result-actions intraday-settle-actions">
-                    <button type="button" class="play-again-btn result-act result-act--primary ctl ctl-primary" data-ctl-kind="primary" data-state="default" id="intradayAgain"><span class="ctl-label">再来一局 · 20 韭币</span></button>
+                    <button type="button" class="play-again-btn result-act result-act--primary ctl ctl-primary" data-ctl-kind="primary" data-state="default" id="intradayAgain"><span class="ctl-label">再来一局</span></button>
                     <button type="button" class="play-again-btn result-act ctl ctl-secondary" data-ctl-kind="secondary" data-state="default" id="intradayBackModes"><span class="ctl-label">返回选择玩法</span></button>
                 </div>
                 <div class="market-stage">
                     <div class="market-stage-header">
                         <div>
-                            <h3 class="stage-title">当天分时与买卖点</h3>
+                            <h3 class="stage-title">当天分时与买卖点总结</h3>
                         </div>
+                        <label class="intraday-ind">指标
+                            <select id="intradaySettleIndicator" aria-label="分时指标">
+                                <option value="" selected>关闭</option>
+                                <option value="avg">分时均价</option>
+                                <option value="macd">MACD</option>
+                                <option value="rsi">RSI</option>
+                                <option value="boll">BOLL</option>
+                            </select>
+                        </label>
                     </div>
+                    <p class="intraday-suggest" id="intradaySuggest"></p>
+                    <p class="intraday-ind-note" id="intradaySettleIndicatorNote" hidden></p>
                     <div class="chart-stage">
                         <div class="intraday-settle-chart" id="intradaySettleChart"></div>
                     </div>

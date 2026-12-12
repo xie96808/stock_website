@@ -4,19 +4,27 @@ import { readFileSync } from "node:fs";
 import {
   INTRADAY_BAR_COUNT,
   INTRADAY_BAR_MS,
-  INTRADAY_CREATE_COST,
+  INTRADAY_BARS_PER_SECOND,
+  INTRADAY_GRADE_SCALE,
   INTRADAY_TIMES,
   TRADE_REJECT,
   applyTrade,
   barIndexAt,
+  calcIntradayGrade,
   createPosition,
   formatReturnPct,
+  intradayCoinSettlement,
+  intradayReturnPpm,
+  intradaySellAdvice,
   pickIntradaySession,
+  playbackFrame,
   playShouldSettle,
   positionHint,
   settleIntraday,
 } from "../shared/intraday.js";
-import { buildIntradayOption, formatAxisPrice } from "../js/intraday-chart.js";
+import { stakeSettlement } from "../shared/stake.js";
+import { buildIntradayOption, formatAxisPrice, intradayFrameGeometry } from "../js/intraday-chart.js";
+import { bollinger, macd, rsi, vwapApprox } from "../js/intraday-indicators.js";
 import { CLEAN_PRICE_BOTTOM, CLEAN_VOLUME_TOP } from "../js/kline-option.js";
 import { planStart, START_PLAN, GUEST_AUTH_REASON } from "../js/guest-play-pure.js";
 import { exitSheetCopy, backSpecFor } from "../js/nav-back.js";
@@ -33,16 +41,22 @@ test("a full session is 238 prints and skips the auction gaps", () => {
   assert.equal(INTRADAY_TIMES.at(-1), "15:00");
   assert.equal(INTRADAY_TIMES[119], "11:30");
   assert.equal(INTRADAY_TIMES[120], "13:01");
-  assert.equal(INTRADAY_BAR_MS, 250);
+  assert.equal(INTRADAY_BARS_PER_SECOND, 8);
+  assert.equal(INTRADAY_BAR_MS, 125);
 });
 
-test("playback shows each bar for 250ms and settles after the last one", () => {
+test("playback shows each bar for 125ms and the line can sit between closes", () => {
   assert.equal(barIndexAt(0), 0);
-  assert.equal(barIndexAt(249), 0);
-  assert.equal(barIndexAt(250), 1);
-  assert.equal(barIndexAt(237 * 250), 237);
-  assert.equal(playShouldSettle(237 * 250), false);
-  assert.equal(playShouldSettle(238 * 250), true);
+  assert.equal(barIndexAt(124), 0);
+  assert.equal(barIndexAt(125), 1);
+  assert.equal(barIndexAt(237 * 125), 237);
+  assert.equal(playShouldSettle(237 * 125), false);
+  assert.equal(playShouldSettle(238 * 125), true);
+  const mid = playbackFrame(62);
+  assert.equal(mid.index, 0);
+  assert.ok(mid.progress > 0 && mid.progress < 1);
+  assert.equal(mid.settled, false);
+  assert.equal(playbackFrame(238 * 125).settled, true);
 });
 
 test("one lot is fixed at the previous close; a higher price cannot buy", () => {
@@ -102,7 +116,6 @@ test("the day is drawn first, then a stock that is complete that day", () => {
   const calls = [0, 0.6];
   const picked = pickIntradaySession(index, () => calls.shift());
   assert.deepEqual(picked, { code: "B", date: "2026-12-02", prevCloseCents: 200, name: "乙" });
-  assert.equal(INTRADAY_CREATE_COST, 20);
 });
 
 test("hint matches the starting lot, and guests cannot open this mode", () => {
@@ -145,8 +158,9 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   const list = html.slice(html.indexOf('id="playModesList"'), html.indexOf('id="playModesFoot"'));
   assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="intradayModeCard"'));
   assert.equal(list.includes('id="playModesTiles"'), false);
-  assert.match(html, /id="intradayModeCard"[\s\S]*?lane-cost-n">20</);
-  assert.match(html, /id="intradayModeCard"[\s\S]*?<strong>分时做 T<\/strong>/);
+  assert.equal(/id="intradayModeCard"[\s\S]*?lane-cost-n">20</.test(html.slice(html.indexOf('id="intradayModeCard"'), html.indexOf('id="moreModesCard"'))), false);
+  assert.match(html, /id="stakeModeCard"[\s\S]*?<strong>韭币局（日 K）<\/strong>/);
+  assert.match(html, /id="intradayModeCard"[\s\S]*?<strong>韭币局（分时）<\/strong>/);
   assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold/);
   const screen = html.slice(html.indexOf('id="intradayScreen"'), html.indexOf('id="resultScreen"'));
   assert.match(screen, /退出对局|data-sg-back="intraday"/);
@@ -154,8 +168,127 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   assert.match(screen, /id="intradaySellBtn"[\s\S]*卖出/);
   assert.equal(screen.includes("观望"), false);
   assert.equal(screen.includes("快进"), false);
-  assert.match(screen, /再来一局 · 20 韭币/);
+  assert.match(screen, /再来一局/);
+  assert.equal(screen.includes("再来一局 · 20"), false);
+  assert.match(screen, /id="intradayGradeLetter"/);
+  assert.match(screen, /当天分时与买卖点总结/);
+  assert.match(screen, /id="intradaySuggest"/);
+  assert.match(screen, /id="intradayIndicator"[\s\S]*?<option value="" selected>关闭<\/option>/);
+  assert.match(html, /id="intradayStakeSheet"/);
   assert.equal(exitSheetCopy({ intraday: true }).includes("不退"), true);
   assert.equal(backSpecFor("intraday").parent.label, "玩法选择");
   assert.equal(backSpecFor("intraday-result").parent.label, "玩法选择");
+});
+
+const COLORS = { up: "#e05252", down: "#3db86a", ink: "#111", mute: "#888", line: "#ddd", paper: "#fff", series: "#2f6f9f", accent: "#a24b2d" };
+
+test("buy and sell marks stay on the line while it is still playing", () => {
+  const bars = Array.from({ length: 238 }, (_, i) => [1000 + (i % 5), 100 + i]);
+  const trades = [
+    { side: "buy", index: 1, priceCents: 1001 },
+    { side: "sell", index: 2, priceCents: 1002 },
+  ];
+  const playing = buildIntradayOption({
+    bars, index: 2, progress: 2.4, prevCloseCents: 1000, trades, showNow: true, colors: COLORS,
+  });
+  const names = playing.series[0].markPoint.data.map((d) => d.name).sort();
+  assert.deepEqual(names, ["买", "卖"]);
+  const dot = playing.series.find((s) => s.name === "现价");
+  assert.equal(dot.data.length, 1);
+  const settled = buildIntradayOption({
+    bars, index: 237, progress: 238, prevCloseCents: 1000, trades, showNow: false, colors: COLORS,
+  });
+  assert.deepEqual(settled.series[0].markPoint.data.map((d) => d.name).sort(), ["买", "卖"]);
+  assert.equal(settled.series.find((s) => s.name === "现价").data.length, 0);
+});
+
+test("the flowing line and indicators do not draw minutes that have not finished", () => {
+  const bars = Array.from({ length: 238 }, (_, i) => [1000 + i, 10 + (i % 7)]);
+  const frame = intradayFrameGeometry(bars, 1000, 5.2);
+  assert.equal(frame.tradeIndex, 5);
+  assert.equal(frame.revealed, 5);
+  assert.ok(Math.max(...frame.points.map((p) => p[0])) <= 5.2);
+  const option = buildIntradayOption({
+    bars, progress: 5.2, prevCloseCents: 1000, indicator: "macd", showNow: true, colors: COLORS,
+  });
+  const dif = option.series.find((s) => s.name === "DIF");
+  assert.equal(dif.data.length, 5);
+  const vol = option.series.find((s) => s.name === "成交量").data;
+  assert.equal(vol[4].value, bars[4][1]);
+  assert.ok(vol[5].value < bars[5][1]);
+  assert.equal(vol[6], null);
+  const closed = buildIntradayOption({
+    bars, index: 4, prevCloseCents: 1000, showNow: true, colors: COLORS,
+  });
+  const extra = closed.series.map((s) => s.name).filter((n) => !["价格", "成交量", "现价"].includes(n));
+  assert.deepEqual(extra, []);
+});
+
+test("close/volume indicators are causal", () => {
+  const closes = Array.from({ length: 40 }, (_, i) => 10 + Math.sin(i / 3));
+  const vols = Array.from({ length: 40 }, (_, i) => 100 + i);
+  for (const fn of [
+    (c, v) => vwapApprox(c, v),
+    (c) => rsi(c),
+    (c) => macd(c).dif,
+    (c) => bollinger(c).mid,
+  ]) {
+    const full = fn(closes, vols);
+    const part = fn(closes.slice(0, 18), vols.slice(0, 18));
+    assert.equal(part.length, 18);
+    for (let i = 0; i < part.length; i += 1) {
+      if (part[i] == null) assert.equal(full[i], null);
+      else assert.ok(Math.abs(part[i] - full[i]) < 1e-9);
+    }
+  }
+});
+
+test("one-day grades are the 30-day floors divided by 30", () => {
+  assert.equal(INTRADAY_GRADE_SCALE, 30);
+  assert.equal(calcIntradayGrade(0.12 / 30).letter, "S");
+  assert.equal(calcIntradayGrade(0.12 / 30).title, "交易之神");
+  assert.equal(calcIntradayGrade(0.05 / 30).letter, "A");
+  assert.equal(calcIntradayGrade(0.05 / 30).title, "技术流玩家");
+  assert.equal(calcIntradayGrade(0.01 / 30).letter, "B");
+  assert.equal(calcIntradayGrade(0.01 / 30).title, "稳健操盘手");
+  assert.equal(calcIntradayGrade(0).letter, "C");
+  assert.equal(calcIntradayGrade(0).title, "韭菜培育中");
+  assert.equal(calcIntradayGrade(-0.05 / 30).letter, "C");
+  assert.equal(calcIntradayGrade(-0.05 / 30 - 0.0001).letter, "D");
+  assert.equal(calcIntradayGrade(-0.01).title, "慈善韭菜");
+});
+
+test("coin payout uses the 做 T return, not the alpha versus holding", () => {
+  const held = settleIntraday(createPosition(1000), 1100);
+  assert.equal(held.tReturn, 0.05);
+  assert.equal(held.alpha, 0);
+  const coin = intradayCoinSettlement(100, held.tReturn);
+  assert.deepEqual(coin, stakeSettlement(100, intradayReturnPpm(held.tReturn)));
+  assert.equal(coin.payout, 105);
+  assert.equal(stakeSettlement(100, intradayReturnPpm(held.alpha)).payout, 100);
+});
+
+test("the sell note names the best minute under the one-lot rules", () => {
+  const times = ["09:31", "09:32", "09:33"];
+  const swing = intradaySellAdvice({
+    bars: [[1100, 1], [900, 1], [1000, 1]],
+    prevCloseCents: 1000,
+    trades: [{ side: "sell", index: 2, priceCents: 1000 }],
+    times,
+  });
+  assert.equal(swing.plan.kind, "sell-buy");
+  assert.equal(swing.plan.sell, 0);
+  assert.equal(swing.plan.buy, 1);
+  assert.match(swing.text, /09:31/);
+  assert.match(swing.text, /09:32/);
+  assert.match(swing.text, /09:33 卖出/);
+  const flat = intradaySellAdvice({
+    bars: [[1000, 1], [1000, 1], [1000, 1]],
+    prevCloseCents: 1000,
+    trades: [],
+    times,
+  });
+  assert.equal(flat.plan.kind, "hold");
+  assert.match(flat.text, /拿着底仓/);
+  assert.match(flat.text, /你也没有卖/);
 });

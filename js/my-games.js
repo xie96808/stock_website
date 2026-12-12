@@ -18,7 +18,7 @@ const GAME_KIND_LABELS = {
   survival: "生存模式",
   daily: "今日挑战",
   puzzle: "残局",
-  stake: "韭币局",
+  stake: "韭币局（日 K）",
 };
 export function gameKindLabel(kind) {
   return GAME_KIND_LABELS[kind] || GAME_KIND_LABELS.classic;

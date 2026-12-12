@@ -1,5 +1,5 @@
 /**
- * 分时做 T — pure rules (no DOM, no clock).
+ * 韭币局（分时）— pure rules (no DOM, no clock).
  *
  * 一份 = 同一只股票的 1 股。开局持有 1 份，现金等于前一交易日收盘价（正好再买一份的定额）。
  * 买卖各一整份，成交价是当时这一分钟的收盘价。当天买入的一份当天可以卖（T+0）。
@@ -9,13 +9,23 @@
  *   做 T：收盘时现金 + 剩余股数 × 15:00 收盘，相对开局总资产。
  *   不做 T：现金不动，底仓拿到收盘，同一分母。
  *   相对一直拿着：两者之差。正数表示做 T 比死拿多赚。
+ *
+ * 韭币盈亏用做 T 收益率（不是相对死拿的差）走 shared/stake.js 的 stakeSettlement。
  */
 
-export const INTRADAY_CREATE_COST = 20;
+import { stakeSettlement } from "./stake.js";
+
 export const INTRADAY_BAR_COUNT = 238;
-export const INTRADAY_BARS_PER_SECOND = 4;
+/** 8 one-minute bars per second → 238 bars in 29.75s. Was 4 bars/s. */
+export const INTRADAY_BARS_PER_SECOND = 8;
 export const INTRADAY_BAR_MS = 1000 / INTRADAY_BARS_PER_SECOND;
 export const INTRADAY_MAX_SHARES = 2;
+/**
+ * 日 K 的 S/A/B/C 收益门槛是按约 30 个交易日定的（S 要到约 +12%）。
+ * 分时只有 1 个交易日，门槛按 1/30 缩放，不把 30 日的百分比直接套到一天上。
+ */
+export const INTRADAY_GRADE_SCALE = 30;
+export const INTRADAY_GRADE_SCALE_NOTE = "按一个交易日评级，门槛是日 K 约 30 日标准的三十分之一。";
 
 export const TRADE_REJECT = Object.freeze({
   full: "最多同时持有两份",
@@ -53,9 +63,21 @@ export function barIndexAt(elapsedMs, barCount = INTRADAY_BAR_COUNT, barMs = INT
   return Math.min(barCount - 1, Math.floor(elapsedMs / barMs));
 }
 
-/** True once every bar has been on screen for a full tick (238 × 250ms). */
+/** True once every bar has been on screen for a full tick (238 × 125ms). */
 export function playShouldSettle(elapsedMs, barCount = INTRADAY_BAR_COUNT, barMs = INTRADAY_BAR_MS) {
   return elapsedMs >= barCount * barMs;
+}
+
+/**
+ * Continuous playback position. `index` is the minute whose close is the fill
+ * (the vertex the line is drawing toward). `progress` is fractional bars.
+ */
+export function playbackFrame(elapsedMs, barCount = INTRADAY_BAR_COUNT, barMs = INTRADAY_BAR_MS) {
+  const safe = Number.isFinite(elapsedMs) ? Math.max(0, elapsedMs) : 0;
+  const settled = playShouldSettle(safe, barCount, barMs);
+  const progress = settled ? barCount : safe / barMs;
+  const index = settled ? barCount - 1 : Math.min(barCount - 1, Math.floor(progress));
+  return { progress, index, settled };
 }
 
 export function createPosition(prevCloseCents) {
@@ -200,4 +222,142 @@ export function pickIntradaySession(index, rng = Math.random) {
 export function centsToYuan(cents) {
   if (!Number.isInteger(cents)) return "--";
   return (cents / 100).toFixed(2);
+}
+
+/** Parts-per-million for stakeSettlement. The ratio is the settled 做 T return, not alpha. */
+export function intradayReturnPpm(tReturn) {
+  if (!Number.isFinite(tReturn)) return 0;
+  return Math.round(tReturn * 1_000_000);
+}
+
+/** Same coins the server pays: stakeSettlement(stake, round(tReturn × 1e6)). */
+export function intradayCoinSettlement(stake, tReturn) {
+  return stakeSettlement(stake, intradayReturnPpm(tReturn));
+}
+
+/**
+ * Letter grade for one intraday session. Return floors are the daily-K floors
+ * divided by INTRADAY_GRADE_SCALE (30). There is no 买卖评分 on this mode, so
+ * the return floor is the whole grade — the daily score tie-break is not copied.
+ * @param {number} tReturn settled 做 T return as a ratio (0.004 = +0.40%)
+ */
+export function calcIntradayGrade(tReturn) {
+  const ret = Number(tReturn);
+  const s = 0.12 / INTRADAY_GRADE_SCALE;
+  const a = 0.05 / INTRADAY_GRADE_SCALE;
+  const b = 0.01 / INTRADAY_GRADE_SCALE;
+  const c = -0.05 / INTRADAY_GRADE_SCALE;
+  if (Number.isFinite(ret) && ret >= s) {
+    return {
+      letter: "S",
+      title: "交易之神",
+      cls: "grade-S",
+      verdict: "完美操作，这一天的买卖几乎踩在点子上。",
+    };
+  }
+  if (Number.isFinite(ret) && ret >= a) {
+    return {
+      letter: "A",
+      title: "技术流玩家",
+      cls: "grade-A",
+      verdict: "买卖时机较准，这一天的做 T 拿到了扎实的正收益。",
+    };
+  }
+  if (Number.isFinite(ret) && ret >= b) {
+    return {
+      letter: "B",
+      title: "稳健操盘手",
+      cls: "grade-B",
+      verdict: "整体还稳，有一点赚头。进出场可以再打磨。",
+    };
+  }
+  if (Number.isFinite(ret) && ret >= c) {
+    return {
+      letter: "C",
+      title: "韭菜培育中",
+      cls: "grade-C",
+      verdict: "这一天几乎打平或小幅回撤。复盘卖点比纠结这一局更重要。",
+    };
+  }
+  return {
+    letter: "D",
+    title: "慈善韭菜",
+    cls: "grade-D",
+    verdict: "亏损偏大。别担心，这只是模拟，现实里要三思。",
+  };
+}
+
+/**
+ * One plain-language sell suggestion.
+ * Looks at a single best round trip under the mode rules (1 lot to start, cash for
+ * one more lot, max two lots, T+0, fill = that minute's close). A longer chain of
+ * trades can be worth more; this stays with the one sell that is easiest to check.
+ * @param {{ bars: number[][], prevCloseCents: number, trades?: {side: string, index: number, priceCents?: number}[], times?: string[] }} input
+ */
+export function intradaySellAdvice(input) {
+  const bars = input.bars || [];
+  const prev = input.prevCloseCents;
+  const times = input.times || INTRADAY_TIMES;
+  const trades = Array.isArray(input.trades) ? input.trades : [];
+  const prices = bars.map((row) => (Array.isArray(row) ? row[0] : row));
+  const plan = bestSingleRoundTrip(prices, prev);
+  const yuan = (cents) => (Number.isInteger(cents) ? (cents / 100).toFixed(2) : "--");
+  const at = (index) => times[index] || `第 ${index + 1} 分钟`;
+  let theory;
+  if (plan.kind === "hold") {
+    theory = "理论上这一天拿着底仓就好。开局 1 份，现金正好够再买 1 份，最多两份，当天买的当天能卖，成交价是那一分钟的收盘。按这些规则把当天每分钟走一遍，买进或卖出都没有比拿到收盘更好。";
+  } else if (plan.kind === "sell-buy") {
+    theory = `理论上最好在 ${at(plan.sell)} 卖掉手里的一份（收盘 ${yuan(prices[plan.sell])}），再在 ${at(plan.buy)} 买回（收盘 ${yuan(prices[plan.buy])}）。开局就有 1 份可以卖，卖出后的现金够按更低的那一分钟收盘买回一整份，这两分钟的收盘差是当天最大的。`;
+  } else {
+    theory = `理论上最好先在 ${at(plan.buy)} 再买一份（收盘 ${yuan(prices[plan.buy])}，不高于昨收，现金够），再在 ${at(plan.sell)} 卖掉多出来的一份（收盘 ${yuan(prices[plan.sell])}）。当天买的当天就能卖，先买后卖的差价比先卖后买更大。`;
+  }
+  return { text: `${theory}${compareWithPlayer(trades, plan, prices, at, yuan)}`, plan };
+}
+
+function bestSingleRoundTrip(prices, prev) {
+  const hold = { kind: "hold", extra: 0, sell: -1, buy: -1 };
+  if (!Array.isArray(prices) || prices.length < 2 || !Number.isInteger(prev)) return hold;
+  let best = hold;
+  let runMin = prices[prices.length - 1];
+  let runMinAt = prices.length - 1;
+  for (let i = prices.length - 2; i >= 0; i -= 1) {
+    const sell = prices[i];
+    const buy = runMin;
+    if (Number.isInteger(sell) && Number.isInteger(buy) && buy <= prev + sell) {
+      const extra = sell - buy;
+      if (extra > best.extra) best = { kind: "sell-buy", extra, sell: i, buy: runMinAt };
+    }
+    if (Number.isInteger(prices[i]) && prices[i] < runMin) {
+      runMin = prices[i];
+      runMinAt = i;
+    }
+  }
+  let runMax = prices[prices.length - 1];
+  let runMaxAt = prices.length - 1;
+  for (let i = prices.length - 2; i >= 0; i -= 1) {
+    const buy = prices[i];
+    if (Number.isInteger(buy) && buy <= prev && Number.isInteger(runMax)) {
+      const extra = runMax - buy;
+      if (extra > best.extra) best = { kind: "buy-sell", extra, buy: i, sell: runMaxAt };
+    }
+    if (Number.isInteger(prices[i]) && prices[i] > runMax) {
+      runMax = prices[i];
+      runMaxAt = i;
+    }
+  }
+  return best;
+}
+
+function compareWithPlayer(trades, plan, prices, at, yuan) {
+  const sells = trades.filter((t) => t && t.side === "sell" && Number.isInteger(t.index));
+  const priceOf = (t) => (Number.isInteger(t.priceCents) ? t.priceCents : prices[t.index]);
+  if (plan.kind === "hold") {
+    if (!sells.length) return "你也没有卖，和这个判断一致。";
+    const s = sells[0];
+    return `你在 ${at(s.index)} 卖出，收盘 ${yuan(priceOf(s))}。按当天的分钟价，这笔并不比一直拿着更好。`;
+  }
+  if (!sells.length) return "你这局没有卖出。";
+  const s = sells[0];
+  if (s.index === plan.sell) return "你的卖出就在这一分钟。";
+  return `你在 ${at(s.index)} 卖出，收盘 ${yuan(priceOf(s))}。`;
 }

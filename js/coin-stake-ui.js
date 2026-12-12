@@ -77,7 +77,7 @@ export function paintStakeResult() {
     // Not settled yet (save in flight / retrying): say so instead of showing a wrong number.
     const amount = s.stake && s.stake.amount;
     box.innerHTML =
-      '<div class="stake-result-head">韭币局 · 结算中</div>' +
+      '<div class="stake-result-head">韭币局（日 K） · 结算中</div>' +
       '<p class="stake-result-wait">' + (amount ? '投入 ' + amount + ' 韭币，' : '') + '正在核对战绩，到账明细稍后显示。</p>';
     return;
   }

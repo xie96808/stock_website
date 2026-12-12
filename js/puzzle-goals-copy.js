@@ -126,12 +126,12 @@ export function formatPlayHudChrome(input = {}) {
       kind: 'stake',
       badge: '开一局',
       subtitle: input.stakeSubtitle || '',
-      mood: '韭币局 · 赚到的归你，亏的也是你的',
+      mood: '韭币局（日 K） · 赚到的归你，亏的也是你的',
       dayLead: '第',
       dayUnit: '天',
       remainLabel: '',
-      boardKicker: 'STAKE · 韭币局',
-      stageKicker: '韭币局 · K-LINE',
+      boardKicker: 'STAKE · 韭币局（日 K）',
+      stageKicker: '韭币局（日 K） · K-LINE',
       stageTitle: '实时走势',
     };
   }

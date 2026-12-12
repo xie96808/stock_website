@@ -234,7 +234,7 @@ export function refreshBackBar(key) {
 
 /** Pure: copy for the exit sheet. */
 export function exitSheetCopy({ cloudMode = false, intraday = false } = {}) {
-    if (intraday) return '已扣的韭币不退。离开后这一局不会保留。';
+    if (intraday) return '已投入的韭币不退。离开后这一局不会保留。';
     return cloudMode
         ? '进度已保存在云端，之后可以在首页点「继续对局」回来。'
         : '当前没有云端存档，离开后这一局不会保留。';

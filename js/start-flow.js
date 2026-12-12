@@ -86,7 +86,7 @@ export function attachDeferredStart(startGame, gameState) {
     if (choose) choose.hidden = false;
     if (loading) loading.hidden = true;
     if (conflict) conflict.hidden = true;
-    if (title) title.textContent = pendingGameKind === 'stake' ? '韭币局' : '选择成交方式';
+    if (title) title.textContent = pendingGameKind === 'stake' ? '韭币局（日 K）' : '选择成交方式';
     setProgress(0, '股票资源加载中…');
     const modal = modalEl();
     if (modal) modal.classList.remove('is-loading');
@@ -108,7 +108,7 @@ export function attachDeferredStart(startGame, gameState) {
 
   function kindLabel(kind) {
     if (kind === 'daily') return '今日挑战';
-    if (kind === 'stake') return '韭币局';
+    if (kind === 'stake') return '韭币局（日 K）';
     if (kind === 'oneshot') return '一把梭';
     if (kind === 'survival') return '生存模式';
     if (kind === 'puzzle') return '残局';
@@ -203,7 +203,7 @@ export function attachDeferredStart(startGame, gameState) {
     const on = swappable && (await stakeEnabled());
     btn.hidden = !on;
     if (on) {
-      btn.textContent = pendingGameKind === 'stake' ? '传统模式 · 固定 20 韭币开局 ▾' : '← 回到韭币局';
+      btn.textContent = pendingGameKind === 'stake' ? '传统模式 · 固定 20 韭币开局 ▾' : '← 回到韭币局（日 K）';
       btn.classList.toggle('is-back', pendingGameKind !== 'stake');
     }
   }
