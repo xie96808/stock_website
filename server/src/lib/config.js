@@ -128,6 +128,15 @@ export const config = {
   survivalModeEnabled:
     process.env.SURVIVAL_MODE_ENABLED === "1" || process.env.SURVIVAL_MODE_ENABLED === "true",
   /**
+   * 分时做 T. Default ON for the first version (20 韭币, real 1-minute bars, not on the leaderboard).
+   * Set INTRADAY_MODE_ENABLED=0 to hide the card and refuse new sessions.
+   */
+  intradayModeEnabled: (() => {
+    const raw = process.env.INTRADAY_MODE_ENABLED;
+    if (raw == null || raw === "") return true;
+    return raw === "1" || raw === "true";
+  })(),
+  /**
    * Phase C 幽灵对局. Default OFF.
    * When false, /daily-challenge/ghost* returns FEATURE_DISABLED and entry stays hidden.
    * Set GHOST_DUEL_ENABLED=1 to enable after Phase C deploy.
@@ -303,6 +312,7 @@ export const OVERRIDABLE_KEYS = [
   "puzzleWeeklyEnabled",
   "oneshotModeEnabled",
   "survivalModeEnabled",
+  "intradayModeEnabled",
   "ghostDuelEnabled",
   "luckyWheelEnabled",
   "loginStreakEnabled",

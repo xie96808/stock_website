@@ -162,6 +162,11 @@ function applyPlayModeFeatures(features) {
   if (oneshot) oneshot.hidden = !features.oneshotMode;
   const survival = document.getElementById("survivalModeCard");
   if (survival) survival.hidden = !features.survivalMode;
+  const intraday = document.getElementById("intradayModeCard");
+  if (intraday) intraday.hidden = !features.intradayMode;
+  if (features.intradayMode) {
+    import("./intraday.js").then((m) => m.prefetchIntradayIndex()).catch(() => {});
+  }
   const puzzle = document.getElementById("puzzleChapterCard");
   if (puzzle) puzzle.hidden = !features.puzzleChapter;
 }
@@ -202,6 +207,8 @@ async function refreshPlayModesFlags() {
     if (board) board.hidden = true;
     if (oneshot) oneshot.hidden = true;
     if (survival) survival.hidden = true;
+    const intraday = document.getElementById("intradayModeCard");
+    if (intraday) intraday.hidden = true;
     return false;
   }
 
