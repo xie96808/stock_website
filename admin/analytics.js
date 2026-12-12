@@ -31,7 +31,22 @@ const fmtInt = (n) => (n == null ? "—" : Number(n).toLocaleString("zh-CN"));
 const mmdd = (d) => (d ? String(d).slice(5) : "");
 const KIND = {
   classic: "经典练习", daily: "今日挑战", archive_practice: "历史练习", puzzle: "残局挑战",
-  oneshot: "一把梭", survival: "生存模式", ghost: "幽灵对局",
+  oneshot: "一把梭", survival: "生存模式", ghost: "幽灵对局", intraday: "分时做 T",
+};
+
+function fmtSignedPct(ratio) {
+  if (ratio == null || !Number.isFinite(Number(ratio))) return "—";
+  const rounded = Math.round(Number(ratio) * 10000) / 100;
+  const n = Object.is(rounded, -0) ? 0 : rounded;
+  const body = Math.abs(n).toFixed(2);
+  if (n < 0) return `-${body}%`;
+  return `+${body}%`;
+}
+
+const EMPTY_INTRADAY = {
+  started: 0, settled: 0, open: 0, costTotal: 0,
+  beatHold: 0, tieHold: 0, loseHold: 0, beatHoldRate: null,
+  avgTReturn: null, avgHoldReturn: null, avgAlpha: null, avgTradeCount: null,
 };
 
 /* ---------------------------------------------------------------- charts (inline SVG, no deps) */
@@ -125,7 +140,7 @@ function trends(d) {
     ${chartCard("每日人均使用时长", lineSvg(s.map((x) => ({ label: mmdd(x.day), value: x.avgSeconds == null ? null : Math.round(x.avgSeconds / 6) / 10, tip: `${x.day}：${x.avgSeconds == null ? "暂无数据" : fmtDur(x.avgSeconds)}` })), { color: "var(--ok)" }),
       timeAvg == null ? "采集刚开始，暂无数据" : `区间平均 <b>${fmtDur(timeAvg)}</b> / 活跃用户 / 天`, "分钟")}
     ${chartCard("每日开局数", barsSvg(s.map((x) => ({ label: mmdd(x.day), value: x.games, tip: `${x.day}：开局 ${x.games} · 对战 ${x.pvpMatches}` }))),
-      `区间合计 <b>${fmtInt(d.games.startedWindow)}</b> 局 · 对战 ${fmtInt(d.games.pvpMatchesWindow)} 局（含机器人）`, range)}
+      `区间合计 <b>${fmtInt(d.games.startedWindow)}</b> 局 · 分时做 T ${fmtInt(d.games.intraday?.started ?? 0)} 局 · 对战 ${fmtInt(d.games.pvpMatchesWindow)} 局（含机器人）`, range)}
   </div>`;
 }
 
@@ -188,7 +203,9 @@ function retention(d) {
 function gamesAndEconomy(d) {
   const kinds = d.games.byKind.map((k) => ({
     label: KIND[k.kind] || k.kind, value: k.started,
-    extra: k.started ? `完成 ${fmtPct(k.settled / k.started)}` : "",
+    extra: !k.started ? "" : k.kind === "intraday"
+      ? `已上报 ${fmtPct(k.settled / k.started)}`
+      : `完成 ${fmtPct(k.settled / k.started)}`,
   }));
   return `<h2>玩法与韭币</h2><div class="an-grid">
     <div class="an-chart"><h3>各玩法开局数 <small>近 ${d.days} 天</small></h3>${hbars(kinds, { fmt: (v) => `${fmtInt(v)} 局` })}
@@ -198,7 +215,23 @@ function gamesAndEconomy(d) {
       <div class="stat"><b>${fmtInt(d.economy.jiuCoinAvg)}</b><span>人均余额</span><em>&nbsp;</em></div>
       <div class="stat"><b>${fmtPct(d.users.leaderboardOptInRate)}</b><span>上榜意愿</span><em>${fmtInt(d.users.leaderboardOptIn)} 人开启</em></div>
     </div></div>
-  </div>`;
+  </div>${intradayPanel(d)}`;
+}
+
+function intradayPanel(d) {
+  const g = d.games.intraday || EMPTY_INTRADAY;
+  const trades = g.avgTradeCount == null ? "—" : Number(g.avgTradeCount).toFixed(1);
+  return `<h2>分时做 T</h2>
+    <div class="stats">
+      <div class="stat"><b>${fmtInt(g.started)}</b><span>开局</span><em>扣费 ${fmtInt(g.costTotal)} 韭币</em></div>
+      <div class="stat"><b>${fmtInt(g.settled)}</b><span>已上报结算</span><em>未上报 ${fmtInt(g.open)} · ${g.started ? fmtPct(g.settled / g.started) : "—"}</em></div>
+      <div class="stat"><b>${fmtPct(g.beatHoldRate)}</b><span>跑赢死拿</span><em>赢 ${fmtInt(g.beatHold)} · 平 ${fmtInt(g.tieHold)} · 输 ${fmtInt(g.loseHold)}</em></div>
+      <div class="stat"><b>${fmtSignedPct(g.avgTReturn)}</b><span>平均做 T 收益</span><em>相对开局总资产</em></div>
+      <div class="stat"><b>${fmtSignedPct(g.avgHoldReturn)}</b><span>平均死拿收益</span><em>同一分母</em></div>
+      <div class="stat"><b>${fmtSignedPct(g.avgAlpha)}</b><span>平均超额</span><em>做 T 减去死拿</em></div>
+      <div class="stat"><b>${esc(trades)}</b><span>平均成交次数</span><em>只算已上报的局</em></div>
+    </div>
+    <p class="note left">从这次监控上线之后新开的局才会计入。开局和扣费在扣韭币时写入；结算要等这一局在网页里走完，页面上报成交，服务器再按规则重算收益，不采用玩家端自己报的收益率。中途关掉的局只有开局、没有结算。上线前已经扣过的韭币不补记，也不补结算。分时做 T 不进龙虎榜。</p>`;
 }
 
 export function renderAnalytics(d) {

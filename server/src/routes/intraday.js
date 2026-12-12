@@ -3,7 +3,7 @@ import { requireUser } from "../middleware/request.js";
 import { ok, fail } from "../lib/http.js";
 import { config } from "../lib/config.js";
 import { checkCreateGameLimits, rateLimitFail } from "../lib/rateLimit.js";
-import { chargeIntradayCreate } from "../lib/intraday.js";
+import { chargeIntradayCreate, settleIntradaySession } from "../lib/intraday.js";
 
 const router = Router();
 
@@ -23,6 +23,14 @@ router.post("/intraday/sessions", requireUser, (req, res) => {
     return rateLimitFail(res, gameLimit.retryAfterSec, gameLimit.message);
   }
   const result = chargeIntradayCreate(req.user.id, createKey);
+  if (result.error) {
+    return fail(res, result.error.status, result.error.code, result.error.message, result.error.details);
+  }
+  return ok(res, result.data, result.status);
+});
+
+router.post("/intraday/sessions/:id/settlement", requireUser, (req, res) => {
+  const result = settleIntradaySession(req.user.id, req.params.id, req.body);
   if (result.error) {
     return fail(res, result.error.status, result.error.code, result.error.message, result.error.details);
   }
