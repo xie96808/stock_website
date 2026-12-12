@@ -4,6 +4,7 @@
  */
 
 import { INTRADAY_AXIS_LABELS, INTRADAY_TIMES } from "../shared/intraday.js";
+import { CLEAN_PRICE_BOTTOM, CLEAN_VOLUME_TOP } from "./kline-option.js";
 
 /** Axis ticks stay short. The HUD shows the exact price. */
 export function formatAxisPrice(value) {
@@ -27,17 +28,16 @@ function closesUpTo(bars, index) {
 }
 
 function volumeUpTo(bars, index, prevCents, up, down) {
-  const out = [];
   const last = Math.min(index, bars.length - 1);
-  for (let i = 0; i <= last; i += 1) {
-    const close = bars[i][0];
+  return bars.map((row, i) => {
+    if (i > last) return null;
+    const close = row[0];
     const prev = i === 0 ? prevCents : bars[i - 1][0];
-    out.push({
-      value: bars[i][1],
+    return {
+      value: row[1],
       itemStyle: { color: close >= prev ? up : down },
-    });
-  }
-  return out;
+    };
+  });
 }
 
 /**
@@ -81,7 +81,13 @@ export function buildIntradayOption(input) {
   const markLineData = [
     {
       yAxis: prev,
-      label: { formatter: "昨收", position: "middle", color: colors.mute, fontSize: 10 },
+      label: {
+        formatter: "昨收",
+        position: "insideEndTop",
+        distance: 4,
+        color: colors.mute,
+        fontSize: 11,
+      },
       lineStyle: { type: "dashed", color: colors.mute, width: 1 },
     },
   ];
@@ -98,14 +104,15 @@ export function buildIntradayOption(input) {
     backgroundColor: "transparent",
     axisPointer: { link: [{ xAxisIndex: [0, 1] }] },
     grid: [
-      { left: 58, right: 16, top: 18, height: "58%" },
-      { left: 58, right: 16, top: "78%", height: "14%" },
+      { left: 52, right: 12, top: 16, bottom: CLEAN_PRICE_BOTTOM },
+      { left: 52, right: 12, top: CLEAN_VOLUME_TOP, bottom: 8 },
     ],
-    title: [{
-      text: "成交量",
-      left: 4,
-      top: "74%",
-      textStyle: { fontSize: 10, color: colors.mute, fontWeight: "normal" },
+    graphic: [{
+      type: "text",
+      silent: true,
+      left: 56,
+      top: "80%",
+      style: { text: "成交量", fill: colors.mute, fontSize: 10 },
     }],
     tooltip: {
       trigger: "axis",
@@ -201,7 +208,7 @@ export function buildIntradayOption(input) {
         xAxisIndex: 1,
         yAxisIndex: 1,
         data: volumeUpTo(bars, index, prevCloseCents, colors.up, colors.down),
-        barMaxWidth: 6,
+        barMaxWidth: 10,
       },
     ],
   };

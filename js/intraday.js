@@ -423,6 +423,15 @@ export function initIntraday() {
   const back = $("intradayBackModes");
   if (buy) buy.addEventListener("click", () => onTrade("buy"));
   if (sell) sell.addEventListener("click", () => onTrade("sell"));
+  const hintToggle = $("intradayHintToggle");
+  if (hintToggle) {
+    hintToggle.addEventListener("click", () => {
+      const screen = $("intradayScreen");
+      const open = !(screen && screen.classList.contains("is-hints-open"));
+      if (screen) screen.classList.toggle("is-hints-open", open);
+      hintToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+  }
   if (again) again.addEventListener("click", () => { busy = false; startIntradayGame(); });
   if (back) {
     back.addEventListener("click", () => {

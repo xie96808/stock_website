@@ -1,20 +1,30 @@
-/* 分时做 T. Scoped to #intradayScreen and the extra tile row.
-   The first row of 一把梭 / 生存 / 残局 is untouched. */
+/* 分时做 T. Scoped so the daily-practice controls stay as they are. */
 
-#playModes .pm-tiles.pm-tiles-next {
-  grid-auto-flow: row;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+.start-screen .intraday-mode-lane[hidden],
+.start-screen #moreModesCard[hidden] { display: none !important; }
+
+.pm-compact-host .lane.lane--compact.intraday-mode-lane {
+  --pm-tint: color-mix(in srgb, #2f6f9f 16%, transparent);
 }
-#playModes .pm-tiles.pm-tiles-next > .lane {
-  grid-column: 1;
+.pm-compact-host .lane.lane--compact.intraday-mode-lane > .lane-fold {
+  --fold-bg: rgb(47, 111, 159);
+  --fold-fg: #f3ead8;
 }
+
+#moreModesSheet .more-modes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#moreModesSheet .ctl-sheet-panel { display: flex; flex-direction: column; gap: 10px; }
+#moreModesSheet [hidden] { display: none !important; }
 
 #intradayScreen .sg-backbar[hidden] { display: none !important; }
 #intradayPlay[hidden],
 #intradaySettle[hidden] { display: none !important; }
 
 #intradayScreen.is-playing {
-  padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(148px + env(safe-area-inset-bottom, 0px));
 }
 
 #intradayScreen .intraday-clock-row {
@@ -73,14 +83,14 @@
 #intradayScreen .intraday-chart,
 #intradayScreen .intraday-settle-chart {
   width: 100%;
-  height: min(46vh, 420px);
+  height: 280px;
   min-height: 240px;
 }
-#intradayScreen .intraday-chart-note {
-  margin: 6px 2px 0;
-  text-align: center;
-  color: var(--mute);
-  font-size: 0.74rem;
+/* Leave the volume band (bottom ~20%) above the fixed buy/sell bar. */
+#intradayScreen.is-playing .intraday-chart {
+  height: calc(100dvh - 490px);
+  min-height: 260px;
+  max-height: 420px;
 }
 
 #intradayScreen .action-zone {
@@ -99,12 +109,59 @@
   border-top: 1.6px solid var(--line);
   box-shadow: 0 -2px 0 var(--line);
 }
-#intradayScreen .action-zone .action-hint {
+#intradayScreen .action-zone .rl-hint-row {
+  display: flex;
   grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin: -4px 0 -4px;
+}
+#intradayScreen .action-zone .rl-hint-row .action-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0 0 28px;
   text-align: center;
-  padding: 0 4px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.72rem;
 }
+#intradayScreen.is-hints-open .action-zone .rl-hint-row .action-hint { white-space: normal; }
+#intradayScreen .intraday-hint-more {
+  display: none;
+  grid-column: 1 / -1;
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--mute);
+  line-height: 1.45;
+}
+#intradayScreen.is-hints-open .intraday-hint-more { display: block; }
+#intradayScreen .rl-info {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: italic 700 0.8rem/1 Georgia, "Times New Roman", serif;
+  cursor: pointer;
+}
+#intradayScreen .rl-info::before {
+  content: "";
+  grid-area: 1 / 1;
+  width: 20px;
+  height: 20px;
+  border: 1.6px solid var(--line);
+  border-radius: 50% 46% 52% 48% / 48% 52% 46% 50%;
+  background: var(--card);
+}
+#intradayScreen .rl-info > span { grid-area: 1 / 1; position: relative; }
+#intradayScreen.is-hints-open .rl-info::before { background: var(--ink); }
+#intradayScreen.is-hints-open .rl-info { color: var(--card); }
 #intradayScreen .action-zone .action-btn.ctl {
   max-width: none;
   width: 100%;
@@ -140,6 +197,7 @@
 #intradayScreen .intraday-settle-actions.result-actions {
   grid-template-columns: 1fr;
   max-width: none;
+  margin: 4px 0 12px;
 }
 #intradayScreen .intraday-settle-actions .play-again-btn.ctl.result-act,
 #intradayScreen .intraday-settle-actions .play-again-btn.ctl.result-act--primary {

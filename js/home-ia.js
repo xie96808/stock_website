@@ -24,6 +24,7 @@ import {
 import { primeStakeFlag } from "./coin-stake.js";
 import { primeGuestPlayFlag } from "./guest-play.js";
 import { readPlayModesCache, writePlayModesCache } from "./play-modes-cache.js";
+import { openCtlSheet, closeCtlSheet } from "./controls.js";
 
 function playModesEl() {
   return document.getElementById("playModes");
@@ -169,6 +170,29 @@ function applyPlayModeFeatures(features) {
   }
   const puzzle = document.getElementById("puzzleChapterCard");
   if (puzzle) puzzle.hidden = !features.puzzleChapter;
+  syncMoreModesCard();
+}
+
+function syncMoreModesCard() {
+  const more = document.getElementById("moreModesCard");
+  if (!more) return;
+  const any = ["puzzleChapterCard", "oneshotModeCard", "survivalModeCard"].some((id) => {
+    const el = document.getElementById(id);
+    return el && !el.hidden;
+  });
+  more.hidden = !any;
+}
+
+export function closeMoreModes() {
+  const sheet = document.getElementById("moreModesSheet");
+  if (!sheet || sheet.hidden) return;
+  closeCtlSheet(sheet);
+}
+
+export function openMoreModes() {
+  const sheet = document.getElementById("moreModesSheet");
+  if (!sheet) return;
+  openCtlSheet(sheet, { focusSelector: "#moreModesClose" });
 }
 
 async function refreshPlayModesFlags() {
@@ -209,6 +233,7 @@ async function refreshPlayModesFlags() {
     if (survival) survival.hidden = true;
     const intraday = document.getElementById("intradayModeCard");
     if (intraday) intraday.hidden = true;
+    syncMoreModesCard();
     return false;
   }
 
@@ -497,3 +522,16 @@ function schedulePlayModesWarm() {
   else window.setTimeout(run, 700);
 }
 schedulePlayModesWarm();
+
+if (typeof window !== "undefined") {
+  window.openMoreModes = openMoreModes;
+  window.closeMoreModes = closeMoreModes;
+  const moreSheet = document.getElementById("moreModesSheet");
+  if (moreSheet) {
+    moreSheet.addEventListener("click", (ev) => {
+      if (ev.target === moreSheet) closeMoreModes();
+      else if (ev.target.closest("#puzzleChapterCard, #oneshotModeCard, #survivalModeCard")) closeMoreModes();
+    });
+    document.getElementById("moreModesClose")?.addEventListener("click", () => closeMoreModes());
+  }
+}

@@ -17,6 +17,7 @@ import {
   settleIntraday,
 } from "../shared/intraday.js";
 import { buildIntradayOption, formatAxisPrice } from "../js/intraday-chart.js";
+import { CLEAN_PRICE_BOTTOM, CLEAN_VOLUME_TOP } from "../js/kline-option.js";
 import { planStart, START_PLAN, GUEST_AUTH_REASON } from "../js/guest-play-pure.js";
 import { exitSheetCopy, backSpecFor } from "../js/nav-back.js";
 
@@ -129,22 +130,24 @@ test("the chart option hides the name and the date", () => {
   assert.equal(dumped.includes("2026"), false);
   assert.equal(option.series[0].data.length, 3);
   assert.equal(option.series[1].name, "成交量");
+  assert.equal(option.series[1].data.length, 238);
+  assert.equal(option.grid[0].bottom, CLEAN_PRICE_BOTTOM);
+  assert.equal(option.grid[1].top, CLEAN_VOLUME_TOP);
+  assert.equal(option.series[0].markLine.data.some((d) => d.label && d.label.formatter === "昨收" && d.label.position === "insideEndTop"), true);
   assert.equal(option.series[0].markLine.data.some((d) => d.yAxis === 10), true);
   assert.equal(formatAxisPrice(12.8142), "12.81");
   assert.equal(formatAxisPrice(1481.78), "1482");
   assert.equal(option.yAxis[0].axisLabel.formatter(12.8142), "12.81");
 });
 
-test("the mode card sits on the next row and the play screen has no hold or fast-forward", () => {
+test("the mode card is a full-width row and the play screen has no hold or fast-forward", () => {
   const html = read("../index.html");
-  const tilesStart = html.indexOf('id="playModesTiles"');
-  const tilesEnd = html.indexOf('id="playModesTilesNext"');
-  const links = html.indexOf('id="playModesLinks"');
-  assert.ok(tilesStart < tilesEnd && tilesEnd < links);
-  const firstRow = html.slice(tilesStart, tilesEnd);
-  assert.equal(firstRow.includes("intradayModeCard"), false);
+  const list = html.slice(html.indexOf('id="playModesList"'), html.indexOf('id="playModesFoot"'));
+  assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="intradayModeCard"'));
+  assert.equal(list.includes('id="playModesTiles"'), false);
   assert.match(html, /id="intradayModeCard"[\s\S]*?lane-cost-n">20</);
   assert.match(html, /id="intradayModeCard"[\s\S]*?<strong>分时做 T<\/strong>/);
+  assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold/);
   const screen = html.slice(html.indexOf('id="intradayScreen"'), html.indexOf('id="resultScreen"'));
   assert.match(screen, /退出对局|data-sg-back="intraday"/);
   assert.match(screen, /id="intradayBuyBtn"[\s\S]*买入/);
