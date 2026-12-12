@@ -18,6 +18,7 @@ import {
   equityCents,
   formatReturnPct,
   pickIntradaySession,
+  intradaySettlementBody,
   playShouldSettle,
   positionHint,
   returnTone,
@@ -264,7 +265,34 @@ function startClock() {
   }, INTRADAY_BAR_MS);
 }
 
-async function beginRound(round) {
+function reportIntradaySettlement(state, closeCents) {
+  try {
+    const id = state && state.sessionId;
+    if (!id || !Number.isInteger(closeCents)) return;
+    const auth = getAuthState();
+    const headers = {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+    };
+    if (auth.csrfToken) headers["X-CSRF-Token"] = auth.csrfToken;
+    const body = JSON.stringify(intradaySettlementBody({
+      stockCode: state.session.code,
+      tradeDate: state.session.date,
+      prevCloseCents: state.pos.prevCloseCents,
+      closeCents,
+      trades: state.pos.trades,
+    }));
+    fetch(`/api/v1/intraday/sessions/${encodeURIComponent(id)}/settlement`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers,
+      body,
+      keepalive: true,
+    }).catch(() => {});
+  } catch { /* 上报失败不影响结算页 */ }
+}
+
+async function beginRound(round, sessionId) {
   disposeCharts();
   play = {
     phase: "play",
@@ -272,6 +300,7 @@ async function beginRound(round) {
     bars: round.bars,
     index: 0,
     pos: createPosition(round.session.prevCloseCents),
+    sessionId: sessionId || null,
   };
   prepareScreen(Route.INTRADAY);
   activateScreen(Route.INTRADAY);
@@ -305,6 +334,7 @@ async function finishPlay() {
   stopClock();
   const close = barCloseCents(play.bars, INTRADAY_BAR_COUNT - 1);
   const result = settleIntraday(play.pos, close);
+  reportIntradaySettlement(play, close);
   const session = play.session;
   showSettleChrome();
   const name = $("intradayRevealName");
@@ -403,9 +433,10 @@ export async function startIntradayGame() {
     await ensureEcharts();
     const index = await prefetchIntradayIndex();
     const round = await chooseRound(index);
-    await postSession(newKey());
+    const opened = await postSession(newKey());
+    const sessionId = opened && opened.data ? opened.data.sessionId : null;
     try { await refreshMe(); } catch { /* the round still starts; the chip catches up */ }
-    await beginRound(round);
+    await beginRound(round, sessionId);
   } catch (err) {
     explain(err);
   } finally {

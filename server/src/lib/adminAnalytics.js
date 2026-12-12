@@ -9,6 +9,8 @@ import { shanghaiDay, ONLINE_WINDOW_MS } from "./activity.js";
  * - 「活跃」= the user had a heartbeat, a login or started a game that day. Logins and games exist for the
  *   whole history, so DAU / retention can be back-filled; heartbeat-only numbers (online now, usage time,
  *   Top 3, peak hours) start accumulating when the heartbeat endpoint ships (`tracking.since`).
+ * - 分时做 T 不写 game_sessions。开局数从 intraday_sessions 并进来（本监控上线后的新局）。
+ *   结算是上报后重算的结果；没有上报的局只算开局。上线前的旧扣费不在这张表里。
  */
 
 const DAY_MS = 86400000;
@@ -222,8 +224,51 @@ export function getAdminAnalytics({ days = 30, now = Date.now() } = {}, db = ope
         WHERE status = 'settled' AND created_at >= ? GROUP BY d`
     ).all(fromMs).map((r) => [r.d, num(r.n)]));
   } catch { /* pvp tables missing in odd test setups */ }
-  const gamesTotal = kindRows.reduce((s, r) => s + num(r.started), 0);
+  const intraRow = db.prepare(
+    `SELECT COUNT(*) AS started,
+            SUM(CASE WHEN s.status = 'settled' THEN 1 ELSE 0 END) AS settled,
+            COALESCE(SUM(s.cost), 0) AS cost,
+            SUM(CASE WHEN s.status = 'settled' AND s.alpha_bps > 0 THEN 1 ELSE 0 END) AS beat,
+            SUM(CASE WHEN s.status = 'settled' AND s.alpha_bps = 0 THEN 1 ELSE 0 END) AS tie,
+            SUM(CASE WHEN s.status = 'settled' AND s.alpha_bps < 0 THEN 1 ELSE 0 END) AS lose,
+            SUM(CASE WHEN s.status = 'settled' THEN s.t_return_bps ELSE 0 END) AS tBps,
+            SUM(CASE WHEN s.status = 'settled' THEN s.hold_return_bps ELSE 0 END) AS hBps,
+            SUM(CASE WHEN s.status = 'settled' THEN s.alpha_bps ELSE 0 END) AS aBps,
+            SUM(CASE WHEN s.status = 'settled' THEN s.trade_count ELSE 0 END) AS trades
+       FROM intraday_sessions s
+       JOIN users u ON u.id = s.user_id AND ${USER_OK}
+      WHERE s.started_at >= @sinceUtc AND date(s.started_at, '+8 hours') >= @from`
+  ).get({ sinceUtc, from });
+  const intraDays = db.prepare(
+    `SELECT date(s.started_at, '+8 hours') AS d, COUNT(*) AS n
+       FROM intraday_sessions s
+       JOIN users u ON u.id = s.user_id AND ${USER_OK}
+      WHERE s.started_at >= @sinceUtc AND date(s.started_at, '+8 hours') >= @from
+      GROUP BY d`
+  ).all({ sinceUtc, from });
+  for (const r of intraDays) gamesByDay.set(r.d, (gamesByDay.get(r.d) || 0) + num(r.n));
+  const intraStarted = num(intraRow?.started);
+  const intraSettled = num(intraRow?.settled);
+  const avgRatio = (bps) => (intraSettled ? num(bps) / intraSettled / 10000 : null);
+  const intraday = {
+    started: intraStarted,
+    settled: intraSettled,
+    open: intraStarted - intraSettled,
+    costTotal: num(intraRow?.cost),
+    beatHold: num(intraRow?.beat),
+    tieHold: num(intraRow?.tie),
+    loseHold: num(intraRow?.lose),
+    beatHoldRate: rate(num(intraRow?.beat), intraSettled),
+    avgTReturn: avgRatio(intraRow?.tBps),
+    avgHoldReturn: avgRatio(intraRow?.hBps),
+    avgAlpha: avgRatio(intraRow?.aBps),
+    avgTradeCount: intraSettled ? Math.round((num(intraRow?.trades) / intraSettled) * 10) / 10 : null,
+  };
+  const gamesTotal = kindRows.reduce((s, r) => s + num(r.started), 0) + intraStarted;
   const pvpTotal = [...pvpByDay.values()].reduce((s, v) => s + v, 0);
+  const byKind = kindRows.map((r) => ({ kind: r.kind, started: num(r.started), settled: num(r.settled) }));
+  if (intraStarted > 0) byKind.push({ kind: "intraday", started: intraStarted, settled: intraSettled });
+  byKind.sort((a, b) => b.started - a.started || String(a.kind).localeCompare(String(b.kind)));
 
   // ---- series ---------------------------------------------------------------------------------
   const series = dayList.map((d) => {
@@ -289,7 +334,8 @@ export function getAdminAnalytics({ days = 30, now = Date.now() } = {}, db = ope
     games: {
       startedWindow: gamesTotal,
       perActiveUserDayWindow: rate(gamesTotal, [...activeByDay].filter(([k]) => k >= from).reduce((s, [, v]) => s + v, 0)),
-      byKind: kindRows.map((r) => ({ kind: r.kind, started: num(r.started), settled: num(r.settled) })),
+      byKind,
+      intraday,
       pvpMatchesWindow: pvpTotal,
     },
     economy: {

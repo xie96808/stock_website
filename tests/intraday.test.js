@@ -14,6 +14,9 @@ import {
   pickIntradaySession,
   playShouldSettle,
   positionHint,
+  intradaySettlementBody,
+  replayIntradaySettlement,
+  returnBps,
   settleIntraday,
 } from "../shared/intraday.js";
 import { buildIntradayOption, formatAxisPrice } from "../js/intraday-chart.js";
@@ -158,4 +161,51 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   assert.equal(exitSheetCopy({ intraday: true }).includes("不退"), true);
   assert.equal(backSpecFor("intraday").parent.label, "玩法选择");
   assert.equal(backSpecFor("intraday-result").parent.label, "玩法选择");
+});
+
+test("settlement replay follows the same rules as the result screen", () => {
+  let pos = createPosition(1000);
+  pos = applyTrade(pos, { side: "buy", priceCents: 1000, index: 0 }).pos;
+  pos = applyTrade(pos, { side: "sell", priceCents: 1100, index: 1 }).pos;
+  const close = 1200;
+  const seen = settleIntraday(pos, close);
+  const body = intradaySettlementBody({
+    stockCode: "600000",
+    tradeDate: "2024-06-03",
+    prevCloseCents: 1000,
+    closeCents: close,
+    trades: pos.trades,
+  });
+  assert.equal(Object.hasOwn(body, "tReturn"), false);
+  const replayed = replayIntradaySettlement(body);
+  assert.equal(replayed.ok, true);
+  assert.deepEqual(replayed.result, seen);
+  assert.equal(replayed.tradeCount, 2);
+  assert.equal(replayed.buyCount, 1);
+  assert.equal(replayed.sellCount, 1);
+  assert.equal(returnBps(seen.alpha) > 0, true);
+});
+
+test("replay rejects a tape the rules would not allow", () => {
+  const bad = [
+    { prevCloseCents: 1000, closeCents: 1000, trades: [{ side: "buy", priceCents: 1000, index: 0 }, { side: "buy", priceCents: 1000, index: 1 }] },
+    { prevCloseCents: 1000, closeCents: 1000, trades: [{ side: "sell", priceCents: 1000, index: 2 }, { side: "buy", priceCents: 1000, index: 1 }] },
+    { prevCloseCents: 1000, closeCents: 1000, trades: [{ side: "sell", priceCents: 1000, index: 0 }, { side: "sell", priceCents: 1000, index: 1 }] },
+    { prevCloseCents: 0, closeCents: 1000, trades: [] },
+    { prevCloseCents: 1000, closeCents: 1000, trades: new Array(477).fill({ side: "buy", priceCents: 1, index: 0 }) },
+  ];
+  for (const body of bad) assert.equal(replayIntradaySettlement(body).ok, false, JSON.stringify(body.trades?.length));
+  const held = replayIntradaySettlement({ prevCloseCents: 1000, closeCents: 1100, trades: [] });
+  assert.equal(held.ok, true);
+  assert.equal(held.result.alpha, 0);
+  assert.equal(returnBps(held.result.alpha), 0);
+});
+
+test("the play screen reports the tape when the day ends", () => {
+  const src = read("../js/intraday.js");
+  assert.match(src, /reportIntradaySettlement\(play, close\)/);
+  assert.match(src, /\/api\/v1\/intraday\/sessions\/\$\{encodeURIComponent\(id\)\}\/settlement/);
+  assert.match(src, /keepalive:\s*true/);
+  assert.match(src, /intradaySettlementBody\(/);
+  assert.equal(src.includes("leaderboard"), false);
 });

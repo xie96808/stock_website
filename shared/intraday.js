@@ -145,6 +145,69 @@ export function settleIntraday(pos, closeCents) {
   };
 }
 
+/** 收益率换成基点（1 bp = 0.01%），和 returnTone 的四舍五入对齐。 */
+export function returnBps(ratio) {
+  if (!Number.isFinite(ratio)) return null;
+  const bps = Math.round(ratio * 10000);
+  return Object.is(bps, -0) ? 0 : bps;
+}
+
+const MAX_PRICE_CENTS = 100_000_000;
+const MAX_TRADES = INTRADAY_BAR_COUNT * 2;
+
+function priceOk(cents) {
+  return Number.isInteger(cents) && cents > 0 && cents <= MAX_PRICE_CENTS;
+}
+
+/**
+ * 用上报的成交按玩法规则重放，再结算。
+ * 不信客户端自己算的收益率。成交顺序必须沿分时往前，同一分钟可以先卖再买。
+ * @returns {{ ok: true, result: object, tradeCount: number, buyCount: number, sellCount: number }
+ *   | { ok: false, reason: string }}
+ */
+export function replayIntradaySettlement({ prevCloseCents, closeCents, trades }) {
+  if (!priceOk(prevCloseCents)) return { ok: false, reason: "prevClose" };
+  if (!priceOk(closeCents)) return { ok: false, reason: "close" };
+  if (!Array.isArray(trades) || trades.length > MAX_TRADES) return { ok: false, reason: "trades" };
+  let pos = createPosition(prevCloseCents);
+  let lastIndex = -1;
+  for (const trade of trades) {
+    if (!trade || (trade.side !== "buy" && trade.side !== "sell")) return { ok: false, reason: "trade" };
+    if (!priceOk(trade.priceCents)) return { ok: false, reason: "price" };
+    if (!Number.isInteger(trade.index) || trade.index < 0 || trade.index >= INTRADAY_BAR_COUNT || trade.index < lastIndex) {
+      return { ok: false, reason: "index" };
+    }
+    lastIndex = trade.index;
+    const next = applyTrade(pos, { side: trade.side, priceCents: trade.priceCents, index: trade.index });
+    if (!next.ok) return { ok: false, reason: next.reason };
+    pos = next.pos;
+  }
+  let buyCount = 0;
+  for (const trade of pos.trades) if (trade.side === "buy") buyCount += 1;
+  return {
+    ok: true,
+    result: settleIntraday(pos, closeCents),
+    tradeCount: pos.trades.length,
+    buyCount,
+    sellCount: pos.trades.length - buyCount,
+  };
+}
+
+/** 结算上报正文。只带重算需要的字段，不带玩家端已经算好的收益率。 */
+export function intradaySettlementBody({ stockCode, tradeDate, prevCloseCents, closeCents, trades }) {
+  return {
+    stockCode,
+    tradeDate,
+    prevCloseCents,
+    closeCents,
+    trades: (Array.isArray(trades) ? trades : []).map((trade) => ({
+      side: trade.side,
+      priceCents: trade.priceCents,
+      index: trade.index,
+    })),
+  };
+}
+
 export function formatReturnPct(ratio) {
   if (!Number.isFinite(ratio)) return "--";
   const rounded = Math.round(ratio * 10000) / 100;

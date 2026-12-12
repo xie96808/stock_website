@@ -31,7 +31,16 @@ function sample(over = {}) {
       peakHour: 21,
     },
     retention: { cohortFrom: '2026-09-27', d1: { cohort: 10, retained: 4, rate: 0.4 }, d7: { cohort: 0, retained: 0, rate: null }, activation: { registered: 20, played: 15, rate: 0.75 }, everPlayedRate: 0.8 },
-    games: { startedWindow: 200, perActiveUserDayWindow: 1.5, byKind: [{ kind: 'classic', started: 120, settled: 90 }, { kind: 'oneshot', started: 80, settled: 40 }], pvpMatchesWindow: 12 },
+    games: {
+      startedWindow: 210, perActiveUserDayWindow: 1.5,
+      byKind: [{ kind: 'classic', started: 120, settled: 90 }, { kind: 'oneshot', started: 80, settled: 40 }, { kind: 'intraday', started: 10, settled: 8 }],
+      intraday: {
+        started: 10, settled: 8, open: 2, costTotal: 200,
+        beatHold: 5, tieHold: 1, loseHold: 2, beatHoldRate: 0.625,
+        avgTReturn: 0.015, avgHoldReturn: -0.004, avgAlpha: 0.019, avgTradeCount: 3.5,
+      },
+      pvpMatchesWindow: 12,
+    },
     economy: { jiuCoinTotal: 5000, jiuCoinAvg: 42 },
     series,
     ...over,
@@ -69,6 +78,15 @@ test('renderAnalytics: every section is present, user text is escaped', () => {
   assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(out, /已禁用/);
   assert.match(out, /一把梭/);
+  assert.match(out, /分时做 T/);
+  assert.match(out, /已上报 80\.0%/);
+  assert.match(out, /跑赢死拿/);
+  assert.match(out, /62\.5%/);
+  assert.match(out, /\+1\.50%/);
+  assert.match(out, /-0\.40%/);
+  assert.match(out, /\+1\.90%/);
+  assert.match(out, /3\.5<\/b><span>平均成交次数/);
+  assert.match(out, /不采用玩家端自己报的收益率/);
   assert.match(out, /高峰 <b>21:00–21:59<\/b>/);
   assert.match(out, /样本不足/);
   assert.doesNotMatch(out, /NaN|undefined/);
@@ -86,6 +104,8 @@ test('renderAnalytics survives a brand-new install (no data at all)', () => {
   const out = renderAnalytics(empty);
   assert.doesNotMatch(out, /NaN|undefined|null/);
   assert.match(out, /还没有收到任何心跳/);
+  assert.match(out, /分时做 T/);
+  assert.match(out, /上线前已经扣过的韭币不补记/);
 });
 
 test('admin page: new 「数据」 tab + panel exist, the old tabs are all still there', () => {
