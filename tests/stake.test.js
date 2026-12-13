@@ -1,6 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { stakeSettlement, isValidStake, clampStake, STAKE_MIN, STAKE_MAX } from "../shared/stake.js";
+import {
+  stakeSettlement,
+  isValidStake,
+  clampStake,
+  STAKE_MIN,
+  STAKE_MAX,
+  INTRADAY_BASE_STAKE,
+  INTRADAY_LEVERAGES,
+  intradayStakeForLeverage,
+  isValidIntradayStake,
+  intradayLeverageOf,
+} from "../shared/stake.js";
 
 test("stake range", () => {
   assert.ok(isValidStake(STAKE_MIN) && isValidStake(STAKE_MAX));
@@ -23,4 +34,23 @@ test("settlement: fee only on positive profit, payout never negative", () => {
   assert.equal(stakeSettlement(10, 150000).profit, 2); // 1.5 → 2
   assert.equal(stakeSettlement(10, -150000).profit, -2);
   assert.equal(stakeSettlement(10, 150000).fee, 0); // floor(0.2)
+});
+
+test("intraday stake is 200 times a fixed leverage, and day-K range is unchanged", () => {
+  assert.deepEqual(INTRADAY_LEVERAGES.map((n) => intradayStakeForLeverage(n)), [1000, 2000, 4000, 10000, 20000]);
+  assert.equal(INTRADAY_BASE_STAKE, 200);
+  for (const n of [1000, 2000, 4000, 10000, 20000]) {
+    assert.equal(isValidIntradayStake(n), true);
+    assert.equal(intradayLeverageOf(n) * 200, n);
+  }
+  for (const bad of [10, 50, 200, 500, 3000, 1000.5, "1000"]) {
+    assert.equal(isValidIntradayStake(bad), false);
+  }
+  assert.equal(intradayStakeForLeverage(7), null);
+  assert.equal(isValidStake(1000), false);
+  assert.equal(isValidStake(500), true);
+  const five = stakeSettlement(1000, 50_000);
+  assert.equal(five.profit, 50);
+  assert.equal(five.fee, 5);
+  assert.equal(five.payout, 1045);
 });

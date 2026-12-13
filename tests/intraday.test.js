@@ -156,9 +156,12 @@ test("the chart option hides the name and the date", () => {
 test("the mode card is a full-width row and the play screen has no hold or fast-forward", () => {
   const html = read("../index.html");
   const list = html.slice(html.indexOf('id="playModesList"'), html.indexOf('id="playModesFoot"'));
-  assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="intradayModeCard"'));
+  assert.ok(list.indexOf('id="stakeModeCard"') < list.indexOf('id="intradayModeCard"'));
+  assert.ok(list.indexOf('id="intradayModeCard"') < list.indexOf('id="classicModeCard"'));
   assert.equal(list.includes('id="playModesTiles"'), false);
-  assert.equal(/id="intradayModeCard"[\s\S]*?lane-cost-n">20</.test(html.slice(html.indexOf('id="intradayModeCard"'), html.indexOf('id="moreModesCard"'))), false);
+  const intradayCard = html.slice(html.indexOf('id="intradayModeCard"'), html.indexOf('id="classicFoldToggle"'));
+  assert.equal(/lane-cost-n">20</.test(intradayCard), false);
+  assert.match(intradayCard, /固定 200 韭币/);
   assert.match(html, /id="stakeModeCard"[\s\S]*?<strong>韭币局（日 K）<\/strong>/);
   assert.match(html, /id="intradayModeCard"[\s\S]*?<strong>韭币局（分时）<\/strong>/);
   assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold/);
@@ -177,6 +180,13 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   assert.match(screen, /id="intradaySuggest"/);
   assert.match(screen, /id="intradayIndicator"[\s\S]*?<option value="" selected>关闭<\/option>/);
   assert.match(html, /id="intradayStakeSheet"/);
+  assert.match(html, /id="intradayStakeReels"/);
+  assert.match(html, /id="intradayStakeActual"/);
+  assert.match(html, /固定投入 <b>200<\/b> 韭币/);
+  assert.match(html, /data-v="5">5倍/);
+  assert.match(html, /data-v="100">100倍/);
+  assert.match(html, /class="result-hero intraday-result-hero"/);
+  assert.equal(html.includes('id="intradayStakeInput"'), false);
   assert.equal(exitSheetCopy({ intraday: true }).includes("不退"), true);
   assert.equal(backSpecFor("intraday").parent.label, "玩法选择");
   assert.equal(backSpecFor("intraday-result").parent.label, "玩法选择");

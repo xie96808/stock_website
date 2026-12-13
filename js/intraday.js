@@ -24,7 +24,14 @@ import {
   settleIntraday,
   startAssetsCents,
 } from "../shared/intraday.js";
-import { STAKE_MAX, STAKE_MIN, STAKE_PRESETS, clampStake, isValidStake } from "../shared/stake.js";
+import {
+  INTRADAY_BASE_STAKE,
+  INTRADAY_LEVERAGES,
+  intradayLeverageOf,
+  intradayStakeForLeverage,
+  isValidIntradayStake,
+} from "../shared/stake.js";
+import { reelDigits } from "./coin-stake-pure.js";
 import { INTRADAY_INDICATOR_NOTES } from "./intraday-indicators.js";
 import { buildIntradayOption } from "./intraday-chart.js";
 import { ensureEcharts } from "./echarts-loader.js";
@@ -43,7 +50,7 @@ import { GUEST_AUTH_REASON, START_PLAN, planStart } from "./guest-play-pure.js";
 import { Route, activateScreen, deactivateScreen, prepareScreen } from "./screen-router.js";
 
 const INDEX_URL = "/data/intraday/index.json";
-const STAKE_KEY = "stockgame.intradayStake";
+const LEV_KEY = "stockgame.intradayLeverage";
 const PAINT_MS = 32;
 
 let indexPromise = null;
@@ -55,7 +62,7 @@ let chart = null;
 let settleChart = null;
 let resizeHook = null;
 let indicator = "";
-let stakePick = 50;
+let leveragePick = INTRADAY_LEVERAGES[0];
 
 function barsLookValid(bars) {
   if (!Array.isArray(bars) || bars.length !== INTRADAY_BAR_COUNT) return false;
@@ -101,7 +108,7 @@ async function postSession(key, stake) {
     method: "POST",
     credentials: "same-origin",
     headers,
-    body: JSON.stringify({ stake }),
+    body: JSON.stringify({ stake, leverage: intradayLeverageOf(stake) }),
   });
   return parseApiResponse(res);
 }
@@ -332,15 +339,12 @@ async function beginRound(round) {
   startClock();
 }
 
-function paintCard(cardId, valueId, ratio) {
-  const card = $(cardId);
+function paintStat(valueId, ratio, { big = false } = {}) {
   const value = $(valueId);
+  if (!value) return;
   const tone = returnTone(ratio);
-  if (card) card.className = `metric-card pnl-card ${tone}`;
-  if (value) {
-    value.textContent = formatReturnPct(ratio);
-    value.className = `metric-value ${tone}`;
-  }
+  value.textContent = formatReturnPct(ratio);
+  value.className = (big ? "final-return " : "result-stat__value ") + tone;
 }
 
 function paintGrade(tReturn) {
@@ -355,13 +359,24 @@ function paintGrade(tReturn) {
   if (verdict) verdict.textContent = grade.verdict;
 }
 
+function paintMoneyCell(id, text, tone) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text;
+  el.className = "result-stat__value" + (tone ? ` ${tone}` : "");
+}
+
 function paintCoins() {
   const box = $("intradayCoin");
   const msg = $("intradayCoinMsg");
   const retry = $("intradaySettleRetry");
+  const feeNote = $("intradayFeeNote");
+  const grid = $("intradayMoneyGrid");
   if (!play) return;
   if (play.settleError) {
     if (box) box.hidden = true;
+    if (grid) grid.hidden = true;
+    if (feeNote) feeNote.hidden = true;
     if (msg) {
       msg.hidden = false;
       msg.textContent = play.settleError;
@@ -381,15 +396,30 @@ function paintCoins() {
     net: money.net,
     returnPpm: money.returnPpm,
   }) : null;
-  if (!box || !view) {
+  if (!view) {
     if (box) box.hidden = true;
+    if (grid) grid.hidden = true;
     return;
   }
-  box.hidden = false;
-  const rows = view.rows.map((r) => (
-    `<div class="intraday-coin-row${r.tone ? ` is-${r.tone}` : ""}"><span>${r.label}</span><b>${r.value}</b></div>`
-  )).join("");
-  box.innerHTML = `<div class="intraday-coin-head">${view.headline}</div>${rows}`;
+  if (grid) grid.hidden = false;
+  if (box) {
+    box.hidden = false;
+    box.textContent = view.headline;
+  }
+  const profitTone = money.profit > 0 ? "positive" : money.profit < 0 ? "negative" : "";
+  const netTone = view.net > 0 ? "positive" : view.net < 0 ? "negative" : "";
+  paintMoneyCell("intradayStakeValue", String(money.stake), "");
+  paintMoneyCell("intradayProfitValue", (money.profit > 0 ? "+" : "") + money.profit, profitTone);
+  paintMoneyCell("intradayPayoutValue", String(money.payout), netTone);
+  if (feeNote) {
+    if (money.fee > 0) {
+      feeNote.hidden = false;
+      feeNote.textContent = `盈利抽 10%，手续费 ${money.fee} 韭币`;
+    } else {
+      feeNote.hidden = true;
+      feeNote.textContent = "";
+    }
+  }
 }
 
 function paintSettleChart() {
@@ -420,9 +450,9 @@ async function paintSettlement() {
   if (name) name.textContent = await revealName();
   if (date) date.textContent = (play.money && play.money.date) || play.session.date;
   paintGrade(result.tReturn);
-  paintCard("intradayTCard", "intradayTReturn", result.tReturn);
-  paintCard("intradayHoldCard", "intradayHoldReturn", result.holdReturn);
-  paintCard("intradayAlphaCard", "intradayAlphaReturn", result.alpha);
+  paintStat("intradayTReturn", result.tReturn, { big: true });
+  paintStat("intradayHoldReturn", result.holdReturn);
+  paintStat("intradayAlphaReturn", result.alpha);
   paintCoins();
   const suggest = $("intradaySuggest");
   if (suggest) {
@@ -541,16 +571,16 @@ async function ensurePlayer() {
   return auth;
 }
 
-function loadStake() {
+function loadLeverage() {
   try {
-    const n = Number(localStorage.getItem(STAKE_KEY));
-    if (isValidStake(n)) return n;
+    const n = Number(localStorage.getItem(LEV_KEY));
+    if (INTRADAY_LEVERAGES.includes(n)) return n;
   } catch { /* private mode */ }
-  return 50;
+  return INTRADAY_LEVERAGES[0];
 }
 
-function saveStake(n) {
-  try { localStorage.setItem(STAKE_KEY, String(n)); } catch { /* private mode */ }
+function saveLeverage(n) {
+  try { localStorage.setItem(LEV_KEY, String(n)); } catch { /* private mode */ }
 }
 
 function balanceOf(auth) {
@@ -558,53 +588,153 @@ function balanceOf(auth) {
   return Number.isFinite(n) ? n : null;
 }
 
-function renderStake(auth) {
-  const input = $("intradayStakeInput");
-  if (input && document.activeElement !== input) input.value = String(stakePick);
+function actualStake() {
+  return intradayStakeForLeverage(leveragePick);
+}
+
+const REEL_CELLS = 40;
+const REEL_REST = 10;
+let levReels = null;
+let levShown = null;
+
+function reducedMotion() {
+  try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
+}
+
+function buildLevReels() {
+  const host = $("intradayStakeReels");
+  if (!host) return null;
+  if (levReels && levReels[0].el.parentNode === host) return levReels;
+  host.innerHTML = "";
+  levReels = [0, 1, 2].map(() => {
+    const el = document.createElement("span");
+    el.className = "stake-reel";
+    const strip = document.createElement("span");
+    strip.className = "stake-reel-strip";
+    for (let i = 0; i < REEL_CELLS; i++) {
+      const c = document.createElement("span");
+      c.className = "stake-reel-cell";
+      c.textContent = String(i % 10);
+      strip.appendChild(c);
+    }
+    el.appendChild(strip);
+    host.appendChild(el);
+    const r = { el, strip, cell: REEL_REST, timer: 0 };
+    placeLev(r, REEL_REST, 0);
+    return r;
+  });
+  return levReels;
+}
+
+function placeLev(r, cell, ms) {
+  r.strip.style.transition = ms ? `transform ${ms}ms cubic-bezier(.17,.84,.3,1.04)` : "none";
+  r.strip.style.setProperty("--cell", String(cell));
+  r.cell = cell;
+}
+
+function settleLev(r) {
+  clearTimeout(r.timer);
+  r.el.classList.remove("is-rolling");
+  placeLev(r, REEL_REST + (r.cell % 10), 0);
+  void r.strip.offsetHeight;
+}
+
+function rollLev(i, digit, { spin, turns = 0, ms = 520 } = {}) {
+  const r = levReels[i];
+  settleLev(r);
+  const from = r.cell % 10;
+  const delta = ((digit - from + 10) % 10) + 10 * turns;
+  if (delta === 0) return;
+  if (!spin || reducedMotion()) {
+    placeLev(r, REEL_REST + digit, 0);
+    return;
+  }
+  r.el.classList.add("is-rolling");
+  placeLev(r, r.cell + delta, ms);
+  r.timer = setTimeout(() => settleLev(r), ms + 80);
+}
+
+function paintLevReels({ spin = true, pull = false } = {}) {
+  if (!buildLevReels()) return;
+  const next = reelDigits(leveragePick);
+  next.forEach((d, i) => {
+    levReels[i].el.classList.toggle("is-dim", d.dim);
+    if (pull) rollLev(i, d.digit, { spin: true, turns: 1 + i, ms: 750 + i * 260 });
+    else if (!levShown || levShown[i] !== d.digit) rollLev(i, d.digit, { spin, turns: 0, ms: 420 + i * 60 });
+  });
+  levShown = next.map((d) => d.digit);
+  const host = $("intradayStakeReels");
+  if (host) host.setAttribute("data-value", String(leveragePick));
+}
+
+function renderStake(auth, { spin = true, pull = false } = {}) {
+  const stake = actualStake();
   const bal = balanceOf(auth || getAuthState());
   const balEl = $("intradayStakeBalance");
   if (balEl) balEl.textContent = bal == null ? "" : `余额 ${bal}`;
-  const ok = bal == null || bal >= stakePick;
+  const levLabel = $("intradayLevLabel");
+  if (levLabel) levLabel.textContent = String(leveragePick);
+  const actual = $("intradayStakeActual");
+  if (actual) actual.textContent = String(stake);
+  const ok = bal == null || bal >= stake;
   const confirm = $("intradayStakeConfirm");
   const label = confirm && confirm.querySelector(".ctl-label");
-  if (label) label.textContent = ok ? `下注 ${stakePick}` : "韭币不足";
+  if (label) label.textContent = ok ? `下注 ${stake}` : "韭币不足";
   if (confirm) confirm.disabled = !ok;
+  const warn = $("intradayStakeWarn");
+  const panel = $("intradayStakePayout");
+  if (panel) panel.classList.toggle("is-warn", !ok);
+  if (warn) {
+    warn.hidden = ok;
+    warn.textContent = ok ? "" : `韭币不够，余额 ${bal}，这一档要 ${stake}`;
+    warn.classList.toggle("is-warn", !ok);
+  }
   const presets = $("intradayStakePresets");
   if (presets) {
     for (const b of presets.querySelectorAll("button")) {
-      b.classList.toggle("is-on", Number(b.dataset.v) === stakePick);
+      b.classList.toggle("is-on", Number(b.dataset.v) === leveragePick);
     }
   }
+  paintLevReels({ spin, pull });
 }
 
-function setStake(n) {
-  stakePick = clampStake(n);
-  saveStake(stakePick);
-  renderStake(getAuthState());
+function setLeverage(n, opts) {
+  if (!INTRADAY_LEVERAGES.includes(n)) return;
+  leveragePick = n;
+  saveLeverage(n);
+  renderStake(getAuthState(), opts);
+}
+
+function stepLeverage(dir) {
+  const i = INTRADAY_LEVERAGES.indexOf(leveragePick);
+  const next = INTRADAY_LEVERAGES[i + dir];
+  if (next == null) return;
+  setLeverage(next);
 }
 
 export async function openIntradayStake() {
   if (busy) return;
   const auth = await ensurePlayer();
   if (!auth) return;
-  const bal = balanceOf(auth);
-  if (bal != null && bal < STAKE_MIN) {
-    showToast("韭币不足，无法投入这么多", "error");
-    return;
-  }
-  stakePick = loadStake();
-  if (bal != null && bal < stakePick) stakePick = clampStake(bal);
-  renderStake(auth);
+  leveragePick = loadLeverage();
   const sheet = $("intradayStakeSheet");
   if (!sheet) {
-    await startIntradayGame(stakePick);
+    await startIntradayGame(actualStake());
     return;
   }
+  levShown = null;
+  renderStake(auth, { spin: false });
   openCtlSheet(sheet, { focusSelector: "#intradayStakeConfirm" });
+  if (levReels) {
+    levReels.forEach((r) => { clearTimeout(r.timer); placeLev(r, REEL_REST, 0); });
+    const host = $("intradayStakeReels");
+    if (host) void host.offsetHeight;
+    paintLevReels({ pull: true });
+  }
 }
 
 export async function startIntradayGame(stake) {
-  if (!isValidStake(stake)) {
+  if (!isValidIntradayStake(stake)) {
     await openIntradayStake();
     return;
   }
@@ -698,23 +828,19 @@ export function initIntraday() {
   }
   const minus = $("intradayStakeMinus");
   const plus = $("intradayStakePlus");
-  const input = $("intradayStakeInput");
   const presets = $("intradayStakePresets");
   const confirm = $("intradayStakeConfirm");
   const close = $("intradayStakeClose");
-  if (minus) minus.addEventListener("click", () => setStake(stakePick - 10));
-  if (plus) plus.addEventListener("click", () => setStake(stakePick + 10));
-  if (input) {
-    input.addEventListener("change", () => setStake(input.value));
-  }
+  if (minus) minus.addEventListener("click", () => stepLeverage(-1));
+  if (plus) plus.addEventListener("click", () => stepLeverage(1));
   if (presets) {
     presets.addEventListener("click", (event) => {
       const btn = event.target.closest("button");
       if (!btn || !btn.dataset.v) return;
-      setStake(Number(btn.dataset.v));
+      setLeverage(Number(btn.dataset.v));
     });
   }
-  if (confirm) confirm.addEventListener("click", () => { startIntradayGame(stakePick); });
+  if (confirm) confirm.addEventListener("click", () => { startIntradayGame(actualStake()); });
   if (close) {
     close.addEventListener("click", () => {
       const sheet = $("intradayStakeSheet");
@@ -734,12 +860,5 @@ export function initIntraday() {
   window.addEventListener("pagehide", () => {
     if (play && play.phase === "play" && play.sessionId) void postForfeit(play.sessionId);
   });
-  if (presets && !presets.childElementCount) {
-    presets.innerHTML = STAKE_PRESETS.map((n) => `<button type="button" data-v="${n}">${n}</button>`).join("");
-  }
-  stakePick = loadStake();
-  if (input) {
-    input.min = String(STAKE_MIN);
-    input.max = String(STAKE_MAX);
-  }
+  leveragePick = loadLeverage();
 }

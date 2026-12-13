@@ -275,3 +275,26 @@ test("daily game cannot rewind (kind/protocol unsupported)", async () => {
     `expected kind/protocol reject, got ${code}: ${JSON.stringify(rw.json)}`
   );
 });
+
+test("a settled daily cannot be opened again, even with the same create key", async () => {
+  const auth = await register(`dcdone${Date.now().toString(36)}`);
+  const key = `done-${auth.user.id}`;
+  const started = await startDaily(auth, key);
+  assert.equal(started.status, 201, JSON.stringify(started.json));
+  const fin = await finishHold(auth, started.json.data.game.gameId);
+  assert.ok([200, 201].includes(fin.status), JSON.stringify(fin.json));
+
+  const sameKey = await startDaily(auth, key);
+  assert.equal(sameKey.status, 409, JSON.stringify(sameKey.json));
+  assert.equal(sameKey.json.error.code, "DAILY_CHANCE_USED");
+
+  const otherKey = await startDaily(auth, `other-done-${auth.user.id}`);
+  assert.equal(otherKey.status, 409, JSON.stringify(otherKey.json));
+  assert.equal(otherKey.json.error.code, "DAILY_CHANCE_USED");
+
+  const st = await api("/api/v1/daily-challenge");
+  assert.equal(st.status, 200);
+  assert.equal(st.json.data.remainingChance, 0);
+  assert.equal(st.json.data.activeGame, null);
+  assert.equal(st.json.data.attempt.status, "settled");
+});

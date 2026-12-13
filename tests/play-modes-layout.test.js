@@ -15,9 +15,10 @@ test("classic and intraday are full-width cards; the three side modes sit in 更
   for (const id of ["myGamesModeCard", "leaderboardModeCard"]) {
     assert.ok(links.includes(`id="${id}"`), `${id} sits in the link row`);
   }
-  assert.ok(list.indexOf('id="dailyChallengeCard"') < list.indexOf('id="classicModeCard"'));
-  assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="intradayModeCard"'));
-  assert.ok(list.indexOf('id="intradayModeCard"') < list.indexOf('id="moreModesCard"'));
+  assert.ok(list.indexOf('id="dailyChallengeCard"') < list.indexOf('id="stakeModeCard"'));
+  assert.ok(list.indexOf('id="stakeModeCard"') < list.indexOf('id="intradayModeCard"'));
+  assert.ok(list.indexOf('id="intradayModeCard"') < list.indexOf('id="classicFoldToggle"'));
+  assert.ok(list.indexOf('id="classicModeCard"') < list.indexOf('id="moreModesCard"'));
   assert.ok(list.indexOf('id="moreModesCard"') < list.indexOf('id="playModesLinks"'));
   assert.match(html, /id="intradayModeCard"[\s\S]*?lane-fold[\s\S]*?intraday-mode-cta">下注</);
   const more = html.slice(html.indexOf('id="moreModesSheet"'), html.indexOf('id="puzzleChapters"'));

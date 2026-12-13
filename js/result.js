@@ -387,6 +387,9 @@ export function endGame() {
                 }
             }
             updateSaveStatusUi();
+            if (res && live.gameKind === 'daily') {
+                import('./daily-challenge.js').then((m) => m.noteDailyChallengeFinished()).catch(() => {});
+            }
             if (res && live.gameKind !== 'puzzle') refreshReviewEntry(live.cloudGameId).catch(() => {});
             if (res && live.gameKind !== 'puzzle') await refreshShareRankMeta();
             updateShareRankHint();

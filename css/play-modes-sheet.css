@@ -364,13 +364,43 @@ html.pm-sheet-open body {
   filter: brightness(0.96);
 }
 
-/* 今日挑战: title + subtitle + its own 查看日榜 row (taller by one row) */
+/* 今日挑战: a ticket, not a 下注 card. No corner fold, dashed frame, outline button. */
 .pm-compact-host .lane.lane--compact.daily-challenge-lane {
   height: auto;
   padding-top: 12px;
   padding-bottom: 12px;
   cursor: pointer;
+  border-style: dashed;
+  border-width: 1.8px;
+  border-color: color-mix(in srgb, var(--challenge, #3d5a80) 70%, var(--line));
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 22px,
+      color-mix(in srgb, var(--line) 28%, transparent) 22px 23px
+    ),
+    color-mix(in srgb, var(--challenge, #3d5a80) 7%, var(--card));
+  box-shadow: none;
 }
+.pm-compact-host .lane.lane--compact.daily-challenge-lane > .lane-fold { display: none; }
+.pm-compact-host .lane.lane--compact.daily-challenge-lane .mark {
+  border-radius: 50%;
+  border-width: 2px;
+  border-style: double;
+}
+.pm-compact-host .lane.lane--compact.daily-challenge-lane .cta.cta-fill {
+  background: transparent;
+  color: var(--ink);
+  border: 1.6px solid var(--line);
+  box-shadow: none;
+}
+.pm-compact-host .lane.lane--compact.daily-challenge-lane .cta.cta-fill::after { display: none; }
+#playModes .pm-stake-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#playModes .pm-stake-pair:not(:has(> :not([hidden]))) { display: none; }
 .pm-compact-host .lane.lane--compact.daily-challenge-lane.is-disabled { cursor: default; }
 .pm-compact-host .lane.lane--compact .lane-board-row {
   display: flex;

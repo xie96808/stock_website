@@ -392,7 +392,20 @@ export function startDailyChallenge(userId, { createKey: clientKey } = {}) {
     .prepare(`SELECT * FROM game_sessions WHERE user_id = ? AND create_key = ?`)
     .get(userId, createKey);
   if (byKey) {
-    return { status: 200, data: { game: sessionPublicFromRow(byKey), resumed: true, charged: false } };
+    if (byKey.status === "active") {
+      return { status: 200, data: { game: sessionPublicFromRow(byKey), resumed: true, charged: false } };
+    }
+    return {
+      error: {
+        status: 409,
+        code: "DAILY_CHANCE_USED",
+        message: "今日正式机会已使用（放弃/过期不退款，不可同日重开）",
+        details: {
+          gameId: byKey.id,
+          gameStatus: byKey.status,
+        },
+      },
+    };
   }
 
   const existingAttempt = attemptForUser(userId, challenge.id, db);
@@ -544,7 +557,17 @@ export function startDailyChallenge(userId, { createKey: clientKey } = {}) {
         .prepare(`SELECT * FROM game_sessions WHERE user_id = ? AND create_key = ?`)
         .get(userId, createKey);
       if (game) {
-        return { status: 200, data: { game: sessionPublicFromRow(game), resumed: true, charged: false } };
+        if (game.status === "active") {
+          return { status: 200, data: { game: sessionPublicFromRow(game), resumed: true, charged: false } };
+        }
+        return {
+          error: {
+            status: 409,
+            code: "DAILY_CHANCE_USED",
+            message: "今日正式机会已使用（放弃/过期不退款，不可同日重开）",
+            details: { gameId: game.id, gameStatus: game.status },
+          },
+        };
       }
       const att = attemptForUser(userId, challenge.id, db);
       if (att) {
