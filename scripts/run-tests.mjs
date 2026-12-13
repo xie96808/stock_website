@@ -16,6 +16,7 @@ const runs = [
   ["node", ["--test", "server/tests/admin-settings.integration.test.js"]],
   ["node", ["--test", "server/tests/admin-content.integration.test.js"]],
   ["node", ["--test", "server/tests/admin-analytics.integration.test.js"]],
+  ["node", ["--test", "server/tests/intraday-admin-analytics.integration.test.js"]],
   ["node", ["--test", "server/tests/announcements.integration.test.js"]],
   ["node", ["--test", "server/tests/login-streak.integration.test.js"]],
   ["node", ["--test", "server/tests/invite.integration.test.js"]],

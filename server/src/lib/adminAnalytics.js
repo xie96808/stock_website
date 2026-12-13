@@ -9,6 +9,9 @@ import { shanghaiDay, ONLINE_WINDOW_MS } from "./activity.js";
  * - 「活跃」= the user had a heartbeat, a login or started a game that day. Logins and games exist for the
  *   whole history, so DAU / retention can be back-filled; heartbeat-only numbers (online now, usage time,
  *   Top 3, peak hours) start accumulating when the heartbeat endpoint ships (`tracking.since`).
+ * - 韭币局（分时）不写 game_sessions。开局、托管、结算和放弃都读现有 intraday_sessions
+ *   （stake / status / return_ppm / profit / fee / payout / created_ms）。不按金额过滤，
+ *   所以现行 200×杠杆和更早的 50、100、500 都会计入。
  */
 
 const DAY_MS = 86400000;
@@ -215,15 +218,65 @@ export function getAdminAnalytics({ days = 30, now = Date.now() } = {}, db = ope
   ).all({ sinceUtc, from });
   const gamesByDay = new Map(gameDayRows.map((r) => [r.d, num(r.n)]));
   let pvpByDay = new Map();
+  const fromMs = Date.parse(`${from}T00:00:00Z`) - 8 * HOUR_MS;
   try {
-    const fromMs = Date.parse(`${from}T00:00:00Z`) - 8 * HOUR_MS;
     pvpByDay = new Map(db.prepare(
       `SELECT date(created_at / 1000, 'unixepoch', '+8 hours') AS d, COUNT(*) AS n FROM pvp_matches
         WHERE status = 'settled' AND created_at >= ? GROUP BY d`
     ).all(fromMs).map((r) => [r.d, num(r.n)]));
   } catch { /* pvp tables missing in odd test setups */ }
-  const gamesTotal = kindRows.reduce((s, r) => s + num(r.started), 0);
+  const intraFilter = `s.created_ms >= @fromMs AND date(s.created_ms / 1000, 'unixepoch', '+8 hours') >= @from`;
+  const intraRow = db.prepare(
+    `SELECT COUNT(*) AS started,
+            SUM(CASE WHEN s.status = 'settled' THEN 1 ELSE 0 END) AS settled,
+            SUM(CASE WHEN s.status = 'open' THEN 1 ELSE 0 END) AS open,
+            SUM(CASE WHEN s.status = 'forfeited' THEN 1 ELSE 0 END) AS forfeited,
+            COALESCE(SUM(s.stake), 0) AS stakeTotal,
+            COALESCE(SUM(CASE WHEN s.status = 'open' THEN s.stake ELSE 0 END), 0) AS openStake,
+            COALESCE(SUM(CASE WHEN s.status = 'settled' THEN s.stake ELSE 0 END), 0) AS settledStake,
+            COALESCE(SUM(CASE WHEN s.status = 'forfeited' THEN s.stake ELSE 0 END), 0) AS forfeitedStake,
+            COALESCE(SUM(CASE WHEN s.status = 'settled' THEN s.profit ELSE 0 END), 0) AS profitTotal,
+            COALESCE(SUM(CASE WHEN s.status = 'settled' THEN s.fee ELSE 0 END), 0) AS feeTotal,
+            COALESCE(SUM(CASE WHEN s.status = 'settled' THEN s.payout ELSE 0 END), 0) AS payoutTotal,
+            SUM(CASE WHEN s.status = 'settled' AND s.return_ppm IS NOT NULL THEN 1 ELSE 0 END) AS withReturn,
+            SUM(CASE WHEN s.status = 'settled' AND s.return_ppm IS NOT NULL THEN s.return_ppm ELSE 0 END) AS returnPpmSum
+       FROM intraday_sessions s
+       JOIN users u ON u.id = s.user_id AND ${USER_OK}
+      WHERE ${intraFilter}`
+  ).get({ fromMs, from });
+  const intraDays = db.prepare(
+    `SELECT date(s.created_ms / 1000, 'unixepoch', '+8 hours') AS d, COUNT(*) AS n
+       FROM intraday_sessions s
+       JOIN users u ON u.id = s.user_id AND ${USER_OK}
+      WHERE ${intraFilter}
+      GROUP BY d`
+  ).all({ fromMs, from });
+  for (const r of intraDays) gamesByDay.set(r.d, (gamesByDay.get(r.d) || 0) + num(r.n));
+  const intraStarted = num(intraRow?.started);
+  const intraSettled = num(intraRow?.settled);
+  const withReturn = num(intraRow?.withReturn);
+  const settledStake = num(intraRow?.settledStake);
+  const payoutTotal = num(intraRow?.payoutTotal);
+  const intraday = {
+    started: intraStarted,
+    settled: intraSettled,
+    open: num(intraRow?.open),
+    forfeited: num(intraRow?.forfeited),
+    stakeTotal: num(intraRow?.stakeTotal),
+    openStake: num(intraRow?.openStake),
+    settledStake,
+    forfeitedStake: num(intraRow?.forfeitedStake),
+    profitTotal: num(intraRow?.profitTotal),
+    feeTotal: num(intraRow?.feeTotal),
+    payoutTotal,
+    netTotal: payoutTotal - settledStake,
+    avgReturn: withReturn ? num(intraRow?.returnPpmSum) / withReturn / 1_000_000 : null,
+  };
+  const gamesTotal = kindRows.reduce((s, r) => s + num(r.started), 0) + intraStarted;
   const pvpTotal = [...pvpByDay.values()].reduce((s, v) => s + v, 0);
+  const byKind = kindRows.map((r) => ({ kind: r.kind, started: num(r.started), settled: num(r.settled) }));
+  byKind.push({ kind: "intraday", started: intraStarted, settled: intraSettled });
+  byKind.sort((a, b) => b.started - a.started || String(a.kind).localeCompare(String(b.kind)));
 
   // ---- series ---------------------------------------------------------------------------------
   const series = dayList.map((d) => {
@@ -289,7 +342,8 @@ export function getAdminAnalytics({ days = 30, now = Date.now() } = {}, db = ope
     games: {
       startedWindow: gamesTotal,
       perActiveUserDayWindow: rate(gamesTotal, [...activeByDay].filter(([k]) => k >= from).reduce((s, [, v]) => s + v, 0)),
-      byKind: kindRows.map((r) => ({ kind: r.kind, started: num(r.started), settled: num(r.settled) })),
+      byKind,
+      intraday,
       pvpMatchesWindow: pvpTotal,
     },
     economy: {
