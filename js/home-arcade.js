@@ -442,6 +442,29 @@ export function initHomeArcade() {
   document.addEventListener("stockgame:daily-finished", () => {
     void refreshDailyPill();
   });
+  // Another tab can finish today's challenge while this homepage stays open.
+  // Re-read only when the page is shown again. No timer.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshDailyPillIfHome();
+  });
+  window.addEventListener("pageshow", () => {
+    refreshDailyPillIfHome();
+  });
+}
+
+/** Homepage shell is on screen (not a game / result / other route). */
+function homepageShowing() {
+  const lanes = $("homeLanes");
+  if (!lanes || lanes.hidden) return false;
+  const start = document.getElementById("startScreen");
+  if (!start || start.style.display === "none") return false;
+  return true;
+}
+
+function refreshDailyPillIfHome() {
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  if (!homepageShowing()) return;
+  void refreshDailyPill();
 }
 
 export function refreshHomeArcadeChrome() {

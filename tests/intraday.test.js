@@ -186,6 +186,8 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   assert.match(html, /data-v="5">5倍/);
   assert.match(html, /data-v="100">100倍/);
   assert.match(html, /class="result-hero intraday-result-hero"/);
+  assert.match(html, /class="grade-title-row">\s*<div class="grade-title" id="intradayGradeTitle">/);
+  assert.match(html, /id="intradayGradeVerdict"/);
   assert.equal(html.includes('id="intradayStakeInput"'), false);
   assert.equal(exitSheetCopy({ intraday: true }).includes("不退"), true);
   assert.equal(backSpecFor("intraday").parent.label, "玩法选择");
