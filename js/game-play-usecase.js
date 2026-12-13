@@ -795,9 +795,18 @@ export function applyRewindServerResult(data, { bars, session = getSession() } =
 
 // ─── Create / abandon / settle→persist (orchestration; HTTP injected) ────────
 
+/** Cloud games opened only to show an already-saved result must not be finished again. */
+const cloudViewOnlyIds = new Set();
+
+export function markCloudViewOnly(gameId) {
+  if (gameId) cloudViewOnlyIds.add(String(gameId));
+}
+
 /** Whether the settled session should call cloud finish. */
 export function shouldPersistCloudSettle(session = getSession()) {
-  return !!(session && session.cloudMode && session.cloudGameId);
+  if (!session || !session.cloudMode || !session.cloudGameId) return false;
+  if (cloudViewOnlyIds.has(String(session.cloudGameId))) return false;
+  return true;
 }
 
 /**

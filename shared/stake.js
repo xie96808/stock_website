@@ -41,3 +41,26 @@ export function stakeSettlement(stake, returnPpm) {
   const payout = Math.max(0, stake + profit - fee);
   return { stake, profit, fee, payout, net: payout - stake };
 }
+
+/**
+ * 韭币局（分时）only. The day-K 韭币局 still uses STAKE_MIN–STAKE_MAX.
+ * Base is fixed; the player picks a leverage. Escrow and settlement both use
+ * base × leverage, with the same stakeSettlement formula as the day-K game.
+ */
+export const INTRADAY_BASE_STAKE = 200;
+export const INTRADAY_LEVERAGES = Object.freeze([5, 10, 20, 50, 100]);
+
+export function intradayStakeForLeverage(leverage) {
+  const n = Number(leverage);
+  if (!INTRADAY_LEVERAGES.includes(n)) return null;
+  return INTRADAY_BASE_STAKE * n;
+}
+
+export function isValidIntradayStake(n) {
+  return Number.isInteger(n) && intradayStakeForLeverage(n / INTRADAY_BASE_STAKE) === n;
+}
+
+export function intradayLeverageOf(stake) {
+  if (!isValidIntradayStake(stake)) return null;
+  return stake / INTRADAY_BASE_STAKE;
+}

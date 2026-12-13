@@ -28,7 +28,8 @@ router.post("/intraday/sessions", requireUser, (req, res) => {
     return fail(res, 400, "INVALID_IDEMPOTENCY_KEY", "Idempotency-Key 必填（8-80，字母数字）");
   }
   const stakeRaw = req.body ? req.body.stake : undefined;
-  const parsed = parseIntradayStake(stakeRaw);
+  const leverageRaw = req.body ? req.body.leverage : undefined;
+  const parsed = parseIntradayStake(stakeRaw, leverageRaw);
   const replay = peekIntradayCreate(req.user.id, createKey, parsed.stake);
   if (replay) {
     if (replay.error) return fail(res, replay.error.status, replay.error.code, replay.error.message, replay.error.details);

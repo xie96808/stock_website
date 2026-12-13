@@ -2,7 +2,8 @@
 import { getAuthState, selectAuthChromeMode } from "./auth.js";
 import { guestPlayEnabled, guestPlayEnabledSync } from "./guest-play.js";
 import { homeGuestState, GUEST_GO } from "./guest-play-pure.js";
-import { refreshDailyChallengeFlag, isDailyChallengeEnabled } from "./daily-challenge.js";
+import { refreshDailyChallengeFlag, isDailyChallengeEnabled, fetchDailyChallengeStatus } from "./daily-challenge.js";
+import { dailyHomeEntryHidden } from "./daily-challenge-pure.js";
 import { pvpEnabled } from "./pvp/transport.js";
 import { stakeEnabled, stakeEnabledSync } from "./coin-stake.js";
 import { homePrimaryCta } from "./resume-meta.js";
@@ -261,8 +262,20 @@ async function refreshDailyPill() {
     /* ignore */
   }
   const on = typeof isDailyChallengeEnabled === "function" && isDailyChallengeEnabled();
-  pill.classList.toggle("is-on", !!on);
-  pill.hidden = !on;
+  if (!on) {
+    pill.classList.remove("is-on");
+    pill.hidden = true;
+    return;
+  }
+  let status = null;
+  try {
+    status = await fetchDailyChallengeStatus();
+  } catch {
+    status = null;
+  }
+  const hide = !!(status && dailyHomeEntryHidden(status));
+  pill.classList.toggle("is-on", !hide);
+  pill.hidden = hide;
 }
 
 async function refreshHomePvp() {
@@ -424,7 +437,34 @@ export function initHomeArcade() {
   void refreshHomePvp();
   document.addEventListener("stockgame:auth-changed", () => {
     void refreshHomePvp();
+    void refreshDailyPill();
   });
+  document.addEventListener("stockgame:daily-finished", () => {
+    void refreshDailyPill();
+  });
+  // Another tab can finish today's challenge while this homepage stays open.
+  // Re-read only when the page is shown again. No timer.
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshDailyPillIfHome();
+  });
+  window.addEventListener("pageshow", () => {
+    refreshDailyPillIfHome();
+  });
+}
+
+/** Homepage shell is on screen (not a game / result / other route). */
+function homepageShowing() {
+  const lanes = $("homeLanes");
+  if (!lanes || lanes.hidden) return false;
+  const start = document.getElementById("startScreen");
+  if (!start || start.style.display === "none") return false;
+  return true;
+}
+
+function refreshDailyPillIfHome() {
+  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  if (!homepageShowing()) return;
+  void refreshDailyPill();
 }
 
 export function refreshHomeArcadeChrome() {

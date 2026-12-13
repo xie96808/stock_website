@@ -15,6 +15,9 @@ import {
   renderGhostDuelEntryHtml,
   wireGhostDuelEntry,
 } from './ghost-duel.js';
+import { dailyHomeEntryHidden } from './daily-challenge-pure.js';
+
+export { dailyHomeEntryHidden };
 
 /** Must match server DAILY_CHALLENGE_COST (classic create stays 20). */
 export const DAILY_CHALLENGE_COST_UI = 50;
@@ -39,6 +42,29 @@ export function isDailyChallengeEnabled() {
 export function primeDailyChallengeFlag(features) {
   dailyChallengeEnabled = !!(features && features.dailyChallenge);
   return dailyChallengeEnabled;
+}
+
+/** Today's status for the homepage pill and the play-modes card. Null when the feature is off or the read fails. */
+export async function fetchDailyChallengeStatus() {
+  if (!dailyChallengeEnabled) return null;
+  try {
+    statusCache = (await dailyApi('/daily-challenge')).data;
+    return statusCache;
+  } catch (e) {
+    if (e.code === 'DAILY_CHALLENGE_DISABLED' || e.status === 404) {
+      dailyChallengeEnabled = false;
+      statusCache = null;
+    }
+    return null;
+  }
+}
+
+/** Drop the cached status and tell the homepage pill to re-read it. */
+export function noteDailyChallengeFinished() {
+  statusCache = null;
+  try {
+    document.dispatchEvent(new CustomEvent('stockgame:daily-finished'));
+  } catch { /* no document */ }
 }
 
 export async function refreshDailyChallengeFlag() {
@@ -148,7 +174,12 @@ export async function refreshDailyChallengeCard() {
     stateEl.textContent = DAILY_CARD_PENDING;
   }
   try {
-    statusCache = (await dailyApi('/daily-challenge')).data;
+    statusCache = await fetchDailyChallengeStatus();
+    if (!dailyChallengeEnabled) {
+      hideSurfaces();
+      return;
+    }
+    if (!statusCache) throw new Error('status');
   } catch (e) {
     if (e.code === 'DAILY_CHALLENGE_DISABLED' || e.status === 404) {
       dailyChallengeEnabled = false;
@@ -334,7 +365,19 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function startCloudFromMeta(cloud) {
+function actionStrings(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((a) => (typeof a === 'string' ? a : a && a.action))
+    .filter((a) => typeof a === 'string');
+}
+
+/**
+ * Enter a cloud daily game.
+ * `resumeActions` (when passed) is the server record and wins over a local draft.
+ * `viewOnly` replays an already settled game and must not submit finish again.
+ */
+async function startCloudFromMeta(cloud, { resumeActions: explicit, viewOnly = false } = {}) {
   const runner =
     typeof window.__dailyStartGame === 'function'
       ? window.__dailyStartGame
@@ -343,7 +386,7 @@ async function startCloudFromMeta(cloud) {
         : null;
   if (!runner) {
     showToast('开局函数未就绪', 'error');
-    return;
+    return false;
   }
   const { ensureStocksLoaded } = await import('./pack-store.js');
   const { gameState } = await import('./state.js');
@@ -355,17 +398,27 @@ async function startCloudFromMeta(cloud) {
       console.warn('pack load (non-blocking, daily)', err);
     });
   }
-  const auth = getAuthState();
-  const draft = loadCloudGameDraft({
-    gameId: cloud.gameId,
-    userId: auth?.user?.id,
-  });
-  const resumeActions = draft && Array.isArray(draft.actions) ? draft.actions : null;
+  let resumeActions = null;
+  if (Array.isArray(explicit)) {
+    resumeActions = explicit;
+  } else if (!viewOnly) {
+    const auth = getAuthState();
+    const draft = loadCloudGameDraft({
+      gameId: cloud.gameId,
+      userId: auth?.user?.id,
+    });
+    resumeActions = draft && Array.isArray(draft.actions) ? draft.actions : null;
+  }
+  if (viewOnly && cloud?.gameId) {
+    const { markCloudViewOnly } = await import('./game-play-usecase.js');
+    markCloudViewOnly(cloud.gameId);
+  }
   if (typeof window.__dailyStartGame === 'function') {
     await window.__dailyStartGame({ cloud, resumeActions });
   } else {
     await runner({ cloud, resumeActions });
   }
+  return true;
 }
 
 async function createOrResumeDaily() {
@@ -377,7 +430,13 @@ async function createOrResumeDaily() {
       headers: { 'Idempotency-Key': key },
     })
   ).data;
-  return data.game;
+  const game = data.game;
+  if (game && game.status && game.status !== 'active') {
+    const err = new Error('今日正式机会已使用');
+    err.code = 'DAILY_CHANCE_USED';
+    throw err;
+  }
+  return game;
 }
 
 /** Fresh start: confirm → progress bar → create → enter game. */
@@ -442,9 +501,7 @@ export async function onDailyChallengeCardClick() {
     return;
   }
 
-  if (!statusCache || !statusCache.ready) {
-    await refreshDailyChallengeCard();
-  }
+  await refreshDailyChallengeCard();
   const d = statusCache;
   if (!d?.ready) {
     showToast(d?.message || '今日挑战准备中', 'error');
@@ -488,7 +545,8 @@ export async function onDailyChallengeCardClick() {
     }
     if (e.code === 'DAILY_CHANCE_USED') {
       showToast(e.message || '今日机会已用完', 'error');
-      await viewSettledDailyResult();
+      await refreshDailyChallengeCard();
+      noteDailyChallengeFinished();
       return;
     }
     showToast(e.message || '开局失败', 'error');
@@ -509,26 +567,36 @@ function avatarUrl(row) {
 }
 
 async function viewSettledDailyResult() {
+  const attemptStatus = statusCache?.attempt?.status;
   const gameId = statusCache?.attempt?.gameId;
-  if (!gameId) {
-    showToast('暂无结算结果', 'error');
+  if (!gameId || (attemptStatus !== 'settled' && attemptStatus !== 'settle_late')) {
+    showToast('今日挑战已完成', 'info');
     return;
   }
   try {
     const data = (await dailyApi(`/games/${gameId}`)).data;
-    if (!data) {
-      showToast('暂无结算结果', 'error');
+    if (!data || (data.status !== 'settled' && data.status !== 'settle_late')) {
+      showToast('今日挑战已完成', 'info');
       return;
     }
-    const actions = Array.isArray(data.actions) ? data.actions : [];
-    await startCloudFromMeta({ ...data, resumeActions: actions });
-    if (data.status === 'settled' && typeof window.finishSettle === 'function') {
-      window.finishSettle();
+    const actions = actionStrings(data.actions);
+    const entered = await startCloudFromMeta(data, { resumeActions: actions, viewOnly: true });
+    if (!entered) return;
+    const { getSession } = await import('./game-session.js');
+    const session = getSession();
+    const days = session.gameDays || 30;
+    const replayed = session.currentDay >= days && (session.actions || []).length >= days - 1;
+    if (!replayed) {
+      if (typeof window.showHome === 'function') window.showHome();
+      showToast('今日挑战已完成', 'info');
+      return;
     }
+    if (typeof window.finishSettle === 'function') window.finishSettle();
   } catch (e) {
+    if (typeof window.showHome === 'function') window.showHome();
     const ppm = statusCache?.attempt?.returnPpm;
     const pct = ppm == null ? '' : `收益 ${(ppm / 10000).toFixed(2)}%`;
-    showToast(e.message || pct || '无法打开结算', 'error');
+    showToast(e.message || pct || '今日挑战已完成', 'info');
   }
 }
 

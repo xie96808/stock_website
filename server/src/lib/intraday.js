@@ -11,7 +11,12 @@ import { fileURLToPath } from "node:url";
 import { openDb } from "../db/connection.js";
 import { getJiuCoinBalance, insertJiuCoinLedger } from "./jiuCoin.js";
 import { challengeNow } from "./dailyChallenge.js";
-import { isValidStake, STAKE_MIN, STAKE_MAX } from "../../../shared/stake.js";
+import {
+  isValidIntradayStake,
+  intradayStakeForLeverage,
+  INTRADAY_BASE_STAKE,
+  INTRADAY_LEVERAGES,
+} from "../../../shared/stake.js";
 import {
   INTRADAY_BAR_COUNT,
   applyTrade,
@@ -59,18 +64,33 @@ export function intradayDataDir() {
   return intradayCheckoutDataDir();
 }
 
-export function parseIntradayStake(raw) {
-  const stake = typeof raw === "string" && /^\d+$/.test(raw) ? Number(raw) : raw;
-  if (!isValidStake(stake)) {
-    return {
-      error: {
-        status: 400,
-        code: "INVALID_STAKE",
-        message: `投入韭币需为 ${STAKE_MIN}–${STAKE_MAX} 的整数`,
-        details: { min: STAKE_MIN, max: STAKE_MAX },
+function wholeNumber(raw) {
+  if (typeof raw === "string" && /^\d+$/.test(raw)) return Number(raw);
+  return raw;
+}
+
+export function parseIntradayStake(raw, leverageRaw) {
+  const invalid = {
+    error: {
+      status: 400,
+      code: "INVALID_STAKE",
+      message: `分时局固定投入 ${INTRADAY_BASE_STAKE} 韭币，杠杆只能是 ${INTRADAY_LEVERAGES.join("、")} 倍`,
+      details: {
+        base: INTRADAY_BASE_STAKE,
+        leverages: INTRADAY_LEVERAGES,
+        stakes: INTRADAY_LEVERAGES.map((n) => INTRADAY_BASE_STAKE * n),
       },
-    };
+    },
+  };
+  let stake = raw == null || raw === "" ? null : wholeNumber(raw);
+  const leverage = leverageRaw == null || leverageRaw === "" ? null : wholeNumber(leverageRaw);
+  if (leverage != null) {
+    const fromLev = intradayStakeForLeverage(leverage);
+    if (fromLev == null) return invalid;
+    if (stake == null) stake = fromLev;
+    else if (Number(stake) !== fromLev) return invalid;
   }
+  if (!isValidIntradayStake(stake)) return invalid;
   return { stake };
 }
 

@@ -128,7 +128,7 @@ export const config = {
   survivalModeEnabled:
     process.env.SURVIVAL_MODE_ENABLED === "1" || process.env.SURVIVAL_MODE_ENABLED === "true",
   /**
-   * 韭币局（分时）. Default ON (stake 10–500, real 1-minute bars, not on the leaderboard).
+   * 韭币局（分时）. Default ON (fixed 200 × leverage 5/10/20/50/100, real 1-minute bars, not on the leaderboard).
    * Set INTRADAY_MODE_ENABLED=0 to hide the card and refuse new sessions.
    */
   intradayModeEnabled: (() => {
