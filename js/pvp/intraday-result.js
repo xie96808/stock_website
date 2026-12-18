@@ -6,6 +6,7 @@ import { ensureEcharts } from "../echarts-loader.js";
 import { formatReturnPct } from "../../shared/intraday.js";
 import { compareRowBetter } from "../../shared/pvpIntraday.js";
 import { buildIntradayOption, PVP_CHART_LAYOUT } from "../intraday-chart.js";
+import { technicalReview } from "./intraday-review.js";
 import { escapeHtml } from "./copy.js";
 
 function signedPct(ratio) {
@@ -41,7 +42,7 @@ function compareTable(view) {
 export function intradayResultMarkup(view) {
   const id = view?.identity || {};
   const title = [id.stockName, id.stockCode].filter(Boolean).join(" ");
-  const review = view?.review || {};
+  const review = technicalReview(view);
   const when = [title, id.tradeDate].filter(Boolean).join(" · ");
   return `<div class="pvp-id-extra">
     <section class="pvp-explain">
@@ -61,13 +62,11 @@ export function intradayResultMarkup(view) {
       <p class="pvp-explain-note">高亮的是这一项更好。</p>
       ${compareTable(view)}
     </section>
-    <section class="pvp-explain">
-      <p class="pvp-explain-label">当天分时与胜负复盘</p>
+    ${review.length ? `<section class="pvp-explain">
+      <p class="pvp-explain-label">分时技术复盘</p>
       <p class="pvp-explain-note">${escapeHtml(when)}</p>
-      <p class="pvp-explain-note"><b>走势</b> ${escapeHtml(review.trend || "")}</p>
-      <p class="pvp-explain-note"><b>胜负</b> ${escapeHtml(review.verdict || "")}</p>
-      <p class="pvp-explain-note"><b>理论最佳</b> ${escapeHtml(review.theory || "")}</p>
-    </section>
+      ${review.map(([title, body]) => `<p class="pvp-explain-note"><b>${escapeHtml(title)}</b> ${escapeHtml(body)}</p>`).join("")}
+    </section>` : ""}
   </div>`;
 }
 

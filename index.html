@@ -813,10 +813,16 @@
                                 <option value="boll">BOLL</option>
                             </select>
                         </label>
-                        <button type="button" class="pvp-id-msg" id="pvpIdMsg" aria-label="消息">消息</button>
+                        <button type="button" class="pvp-id-msg" id="pvpIdMsg" aria-haspopup="dialog" aria-expanded="false" aria-controls="pvpMsgPicker" aria-label="消息">消息</button>
                     </div>
                     <div id="pvpIdChart" class="pvp-id-chart"></div>
-                    <p id="pvpIdHint" class="pvp-id-hint">每次一整份 · 不能暂停</p>
+                    <div class="pvp-id-decision">
+                        <span class="pvp-id-position" id="pvpIdPosition" data-held="1">
+                            <span aria-hidden="true"><i></i><i></i></span>
+                            <strong id="pvpIdHeld">持仓 1 / 2 份</strong>
+                        </span>
+                        <span id="pvpIdHint" class="pvp-id-hint" role="status">每次一份</span>
+                    </div>
                     <div class="pvp-id-trade">
                         <button type="button" class="action-btn buy ctl ctl-buy" id="pvpIdBuy" data-ctl="buy" data-ctl-kind="buy" data-state="default"><span class="ctl-label">买入</span></button>
                         <button type="button" class="action-btn sell ctl ctl-sell" id="pvpIdSell" data-ctl="sell" data-ctl-kind="sell" data-state="default"><span class="ctl-label">卖出</span></button>

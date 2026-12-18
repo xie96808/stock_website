@@ -21,6 +21,7 @@ import {
   stepVisualProgress,
 } from "../../shared/pvpIntraday.js";
 import { decideCompletedWinner } from "../../shared/pvpMetrics.js";
+import { technicalReview, exposureSegments } from "../../js/pvp/intraday-review.js";
 import { intradayResultMarkup } from "../../js/pvp/intraday-result.js";
 import { INTRADAY_BAR_COUNT } from "../../shared/intraday.js";
 import { PVP_CHART_LAYOUT, buildIntradayOption, intradayFrameGeometry, intradaySeriesPatch } from "../../js/intraday-chart.js";
@@ -232,16 +233,17 @@ test("settlement markup follows the approved sections", () => {
     "最大回撤",
     "买入 / 卖出次数",
     "一直拿着（参照）",
-    "当天分时与胜负复盘",
+    "分时技术复盘",
     "平安银行",
     "000001",
     "2026-12-08",
-    "走势",
-    "胜负",
+    "VWAP",
+    "交易贡献",
     "pvp-explain",
   ]) {
     assert.match(html, new RegExp(bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
+  assert.doesNotMatch(html, /你更高|<b>走势|<b>胜负|理论上最好/);
   assert.equal(html.includes("<th>成交价</th>"), false);
   assert.equal(html.includes("pvp-id-trades"), false);
   assert.equal(html.includes("pvp-id-headline"), false);
@@ -391,4 +393,30 @@ test("playback stays inside revealed bars and eases instead of jumping", () => {
   assert.match(css, /#pvpRoomScreen\.pvp-room-intraday\.active\s*\{[^}]*display:\s*flex\s*!important/);
   assert.match(css, /#pvpRoomScreen\.pvp-room-intraday\.active[\s\S]*height:\s*100dvh/);
   assert.match(css, /#pvpRoomScreen\.pvp-room-intraday \.pvp-id-chart[\s\S]*flex:\s*1 1 0/);
+});
+
+test("interval attribution reconciles with both portfolios including same-minute fills", () => {
+  const bars = [[1000, 10], [1040, 10], [1060, 20], [1010, 5], [1020, 50]];
+  const me = replayIntradayPosition(1000, bars, [
+    { index: 0, side: "buy" }, { index: 1, side: "sell" }, { index: 1, side: "buy" },
+  ]);
+  const opponent = replayIntradayPosition(1000, bars, [{ index: 2, side: "sell" }]);
+  const parts = exposureSegments(bars, 1000, me.trades, opponent.trades);
+  assert.deepEqual(parts.map(p => p.pp), [3, -4]);
+  assert.ok(Math.abs(parts.reduce((s,p) => s + p.pp, 0) - 100 * (me.tReturn - opponent.tReturn)) < 1e-9);
+  const rows = technicalReview({ market: {bars, prevCloseCents: 1000}, me, opponent });
+  assert.equal(rows[0][0], "失分时段");
+  assert.match(rows[0][1], /09:33–09:35.*减少 4.00 个百分点/);
+  assert.match(rows[1][1], /对手减仓.*10.40 元.*2.00 倍/);
+  assert.match(rows[2][1], /净贡献 \+1.00%/);
+});
+
+test("flat, empty and forfeited matches do not invent signals", () => {
+  const market = { prevCloseCents: 1000, bars: [[1000,0], [1000,0]] };
+  assert.deepEqual(technicalReview({}), []);
+  const text = technicalReview({ market }).flat().join(" ");
+  assert.match(text, /持仓相同/);
+  assert.doesNotMatch(text, /VWAP|NaN|Infinity/);
+  assert.equal(technicalReview({market, terminal: {reason: "forfeit"}}).length, 1);
+  assert.match(technicalReview({market, terminal: {reason: "completed_drawdown"}}).flat().join(" "), /回撤决胜/);
 });

@@ -3,15 +3,15 @@
  * Delivery order: Android bridge StockGameApp.saveImage(base64, fileName)
  *   → navigator.share({ files }) → <a download>. Failure → stamp toast.
  * PvP card: ~1080×1440, period, result, both avatars/nicks/returns,
- * rating change + rank, return curves (static canvas image), stock/date,
+ * match titles + commentary, return curves (static canvas image), stock/date,
  * invite link + QR, slogan.
  */
 import { importWithRetry } from "./lazy-import.js";
 import { displayAvatarUrl, getAuthState } from "./auth.js";
 import { handleAvatarError } from "./avatar-fallback.js";
 import { showStampToast } from "./controls.js";
-import { formatCoin, formatPpm, formatWindow, resultHeadline } from "./pvp/copy.js";
-import { rankIconPathForTitle } from "../shared/pvpRating.js";
+import { formatPpm, formatWindow, resultHeadline } from "./pvp/copy.js";
+import { shareComment } from "./pvp/share-comment.js";
 
 const CARD_W = 1080;
 const CARD_H = 1440;
@@ -61,8 +61,12 @@ function curveValues(side) {
     .filter((v) => Number.isFinite(v));
 }
 
+const ME_LINE = "#c8452e";
+const OPP_LINE = "#655f56";
+const BADGE = 68;
+
 /** Static image of both return curves (me = cinnabar, opponent = ink). */
-export function drawCurvesDataUrl(view, w = 960, h = 300) {
+export function drawCurvesDataUrl(view, w = 960, h = 300, badges = null) {
   const me = curveValues(view?.replay?.me);
   const opp = curveValues(view?.replay?.opponent);
   if (me.length < 2 && opp.length < 2) return "";
@@ -76,15 +80,16 @@ export function drawCurvesDataUrl(view, w = 960, h = 300) {
   let hi = Math.max(...all);
   if (hi - lo < 1) { hi += 1; lo -= 1; }
   const pad = 18;
+  const endX = w - pad - (badges ? BADGE + 50 : 0);
   const n = Math.max(me.length, opp.length) - 1 || 1;
-  const x = (i) => pad + (i / n) * (w - pad * 2);
+  const x = (i) => pad + (i / n) * (endX - pad);
   const y = (v) => pad + (1 - (v - lo) / (hi - lo)) * (h - pad * 2);
   ctx.strokeStyle = "rgba(44,40,36,0.35)";
   ctx.setLineDash([10, 8]);
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(pad, y(0));
-  ctx.lineTo(w - pad, y(0));
+  ctx.lineTo(endX, y(0));
   ctx.stroke();
   ctx.setLineDash([]);
   const line = (vals, color, width) => {
@@ -97,8 +102,36 @@ export function drawCurvesDataUrl(view, w = 960, h = 300) {
     vals.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
     ctx.stroke();
   };
-  line(opp, "rgba(58,53,48,0.75)", 5);
-  line(me, "#c8452e", 7);
+  line(opp, OPP_LINE, 5);
+  line(me, ME_LINE, 7);
+  if (badges) {
+    const entries = [
+      { values: me, color: ME_LINE, key: "me" },
+      { values: opp, color: OPP_LINE, key: "opponent" },
+    ].filter(item => item.values.length >= 2)
+      .map(item => ({ ...item, tip: y(item.values.at(-1)) }))
+      .sort((a, b) => a.tip - b.tip);
+    // Keep portraits in the chart and in endpoint order, even for a tie.
+    const gap = BADGE + 10;
+    let last = -gap;
+    entries.forEach(({ values, color, key, tip }, i) => {
+      const top = Math.max(last + gap, Math.min(tip - BADGE / 2, h - BADGE - (entries.length - 1 - i) * gap));
+      last = top;
+      const left = w - pad - BADGE;
+      const end = x(values.length - 1);
+      ctx.beginPath();
+      ctx.arc(end, tip, 7, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(end, tip);
+      ctx.lineTo(left + 5, top + BADGE / 2);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      badges.push({ key, color, top, left });
+    });
+  }
   return canvas.toDataURL("image/png");
 }
 
@@ -129,22 +162,30 @@ function dateText(view, now = new Date()) {
   return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
 }
 
-function seatBlock(face, label, ppm, outcome) {
+function seatBlock(face, label, ppm, outcome, title, ring) {
   const box = el("div", {
     flex: "1 1 0", display: "flex", flexDirection: "column", alignItems: "center", gap: "14px",
-    padding: "24px 16px 22px", border: `4px solid ${INK}`, borderRadius: "28px",
-    background: outcome === "win" ? "#fbefd9" : "#fffaf0",
+    minWidth: "0", padding: "28px 0 16px",
   });
-  box.append(img(displayAvatarUrl(face || { avatarId: 1 }), 124, { borderRadius: "50%", border: `5px solid ${INK}`, objectFit: "cover", background: KRAFT }));
-  box.append(el("div", { fontSize: "30px", letterSpacing: "0.2em", color: "#6b6258" }, label));
+  const portrait = el("div", { position: "relative" });
+  portrait.append(img(displayAvatarUrl(face), 164, {
+    borderRadius: "50%", border: `5px solid ${ring}`, objectFit: "cover", background: KRAFT,
+  }));
+  if (outcome === "win") portrait.append(el("div", {
+    position: "absolute", right: "-15px", bottom: "0", fontSize: "38px", fontWeight: "700",
+    color: "#fffaf0", background: ME_LINE, border: `4px solid ${KRAFT}`, padding: "4px 10px",
+    borderRadius: "9px", transform: "rotate(-9deg)",
+  }, "胜"));
+  box.append(portrait);
+  box.append(el("div", { fontSize: "30px", letterSpacing: "0.2em", color: "#6b6258" }, title ? `${label} · ${title}` : label));
   box.append(el("div", { fontSize: "44px", fontWeight: "700", maxWidth: "420px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, face?.nickname || label));
   box.append(el("div", { fontFamily: FONT_MONO, fontSize: "60px", fontWeight: "700", color: tone(ppm) }, formatPpm(ppm)));
-  if (outcome === "win") box.append(el("div", { fontSize: "30px", color: "#fff", background: "#c8452e", padding: "4px 18px", borderRadius: "8px", transform: "rotate(-4deg)" }, "胜"));
   return box;
 }
 
 /** Build the off-screen 1080×1440 share card. Resolves once images settle. */
 export async function buildPvpShareCard(view) {
+  const intraday = view?.mode === "intraday";
   const auth = getAuthState().user;
   const meFace = {
     nickname: view?.me?.nickname || auth?.nickname || "我",
@@ -161,46 +202,51 @@ export async function buildPvpShareCard(view) {
   root.append(el("div", { position: "absolute", inset: "22px", border: `5px solid ${INK}`, borderRadius: "34px 40px 30px 38px", pointerEvents: "none" }));
 
   const head = el("div", { display: "flex", justifyContent: "space-between", alignItems: "baseline" });
-  head.append(el("div", { fontSize: "34px", letterSpacing: "0.3em", color: "#6b6258" }, "双人对战 · 战报"));
+  head.append(el("div", { fontSize: "34px", letterSpacing: "0.3em", color: "#6b6258" }, intraday ? "分时对战 · 战报" : "双人对战 · 战报"));
   const id = view?.identity;
   const stock = id?.stockName ? `${id.stockName}${id.stockCode ? ` ${id.stockCode}` : ""}` : "";
   head.append(el("div", { fontSize: "32px", fontWeight: "700" }, stock));
   root.append(head);
-  const period = formatWindow(id);
-  root.append(el("div", { fontFamily: FONT_MONO, fontSize: "28px", color: "#6b6258", marginTop: "-12px" }, `${period ? `行情区间 ${period} · ` : ""}对局 ${dateText(view)}`));
-  root.append(el("div", { fontSize: "64px", fontWeight: "700", letterSpacing: "0.08em", lineHeight: "1.15" }, resultHeadline(view) || "对战结果"));
+  const period = intraday ? id?.tradeDate || id?.periodStart : formatWindow(id);
+  const periodLabel = intraday ? "行情日期" : "行情区间";
+  root.append(el("div", { fontFamily: FONT_MONO, fontSize: "28px", color: "#6b6258", marginTop: "-12px" }, `${period ? `${periodLabel} ${period} · ` : ""}对局 ${dateText(view)}`));
 
+  const { titles, quote } = shareComment(view);
   const seats = el("div", { display: "flex", gap: "36px", alignItems: "stretch" });
+  const faces = { me: meFace, opponent: view?.opponent || { avatarId: 1 } };
   seats.append(
-    seatBlock(meFace, "我", finalPpm(view?.me, view?.replay?.me), view?.me?.outcome),
-    seatBlock(view?.opponent || { avatarId: 1 }, "对手", finalPpm(view?.opponent, view?.replay?.opponent), view?.opponent?.outcome),
+    seatBlock(meFace, "我", finalPpm(view?.me, view?.replay?.me), view?.me?.outcome, titles[0], intraday ? INK : ME_LINE),
+    seatBlock(faces.opponent, "对手", finalPpm(view?.opponent, view?.replay?.opponent), view?.opponent?.outcome, titles[1], intraday ? INK : OPP_LINE),
   );
   root.append(seats);
 
-  const delta = view?.me?.ratingDelta;
-  const titleText = view?.me?.ratingTitle || view?.me?.title || "";
-  const rating = el("div", { display: "flex", alignItems: "center", gap: "24px", minHeight: "96px" });
-  if (titleText) rating.append(img(rankIconPathForTitle(titleText), 112));
-  const rText = el("div", { display: "flex", flexDirection: "column", gap: "6px" });
-  if (titleText) rText.append(el("div", { fontSize: "40px", fontWeight: "700", letterSpacing: "0.12em" }, titleText));
-  if (delta != null && Number.isFinite(Number(delta))) {
-    const before = view?.me?.ratingBefore;
-    const after = view?.me?.ratingAfter;
-    const range = before != null && after != null ? `（${before} → ${after}）` : "";
-    rText.append(el("div", { fontSize: "34px", color: tone(Number(delta) * 10000) }, `段位分 ${formatCoin(delta)}${range}`));
-  }
-  rating.append(rText);
-  root.append(rating);
+  const commentary = el("div", {
+    alignSelf: "center", width: "max-content", fontSize: "64px", color: INK, fontWeight: "700",
+    lineHeight: "184px", whiteSpace: "nowrap",
+  }, `「${quote}」`);
+  root.append(commentary);
 
-  const curves = drawCurvesDataUrl(view, 930, 232);
+  const badges = [];
+  const height = intraday ? 262 : 300;
+  const curves = intraday
+    ? (await import("./pvp/intraday-poster.js")).drawIntradayChartDataUrl(view, 930, height)
+    : drawCurvesDataUrl(view, 930, height, badges);
   if (curves) {
-    const wrap = el("div", { border: `4px solid ${INK}`, borderRadius: "22px", background: "#fffaf0", padding: "14px 0 6px", display: "flex", flexDirection: "column", alignItems: "center" });
+    const wrap = el("div", { border: "2px solid #c8bda7", borderRadius: "22px", background: "#fffaf0", padding: "14px 0", display: "flex", flexDirection: "column", alignItems: "center" });
+    const plot = el("div", { position: "relative", width: "930px", height: height + "px" });
     const pic = document.createElement("img");
     pic.src = curves;
     pic.alt = "";
-    Object.assign(pic.style, { width: "930px", height: "232px", display: "block" });
-    wrap.append(pic);
-    wrap.append(el("div", { fontSize: "26px", color: "#6b6258", letterSpacing: "0.1em" }, "收益曲线 · 红：我　灰：对手"));
+    Object.assign(pic.style, { width: "100%", height: "100%", display: "block" });
+    plot.append(pic);
+    for (const { key, color, top, left } of badges) {
+      plot.append(img(displayAvatarUrl(faces[key]), BADGE, {
+        position: "absolute", top: top + "px", left: left + "px", boxSizing: "border-box",
+        borderRadius: "50%", border: `4px solid ${color}`, background: KRAFT, objectFit: "cover",
+      }));
+    }
+    wrap.append(plot);
+    if (intraday) wrap.append(el("div", { fontSize: "26px", color: "#6b6258", letterSpacing: "0.1em" }, "分时走势 · 红：我买入　绿：我卖出"));
     root.append(wrap);
   }
 
@@ -233,6 +279,10 @@ export async function buildPvpShareCard(view) {
       };
     })
   )));
+  // Fit the longest quips to the actual font on this device before export.
+  if (commentary.offsetWidth > seats.clientWidth && seats.clientWidth) {
+    commentary.style.fontSize = Math.floor(64 * seats.clientWidth / commentary.offsetWidth) + "px";
+  }
   return root;
 }
 
