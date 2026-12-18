@@ -185,12 +185,6 @@ test("settlement markup follows the approved sections", () => {
   };
   const html = intradayResultMarkup(view);
   for (const bit of [
-    "分时对战",
-    "约 60 秒",
-    "你赢了",
-    "做 T 收益更高",
-    "Bill",
-    "杭州小韭菜",
     "双方买卖点",
     "我方",
     "对手",
@@ -208,13 +202,18 @@ test("settlement markup follows the approved sections", () => {
     "2026-12-08",
     "走势",
     "胜负",
-    "段位分 · 与日 K 对战共用",
-    "举报",
+    "pvp-explain",
   ]) {
     assert.match(html, new RegExp(bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
   assert.equal(html.includes("<th>成交价</th>"), false);
   assert.equal(html.includes("pvp-id-trades"), false);
+  assert.equal(html.includes("pvp-id-headline"), false);
+  assert.equal(html.includes("送给对手"), false);
+  const resultJs = readFileSync(new URL("js/pvp/result.js", root), "utf8");
+  assert.match(resultJs, /showSettle\(view, celebrate\)/);
+  assert.match(resultJs, /wireGifts\(view\)/);
+  assert.match(resultJs, /paintIntradayExtra\(view\)/);
   const live = buildIntradayOption({
     bars: Array.from({ length: 10 }, (_, i) => [1000 + i, 20]),
     axisCount: INTRADAY_BAR_COUNT,

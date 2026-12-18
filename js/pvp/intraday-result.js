@@ -3,74 +3,13 @@
  * The chart is mounted afterwards.
  */
 import { ensureEcharts } from "../echarts-loader.js";
-import { formatReturnPct, returnTone } from "../../shared/intraday.js";
+import { formatReturnPct } from "../../shared/intraday.js";
 import { compareRowBetter } from "../../shared/pvpIntraday.js";
 import { buildIntradayOption } from "../intraday-chart.js";
-import { escapeHtml, formatCoin } from "./copy.js";
-import { appendRankProgress } from "./profile-battle.js";
-import { setPvpAvatar } from "./bot-art.js";
+import { escapeHtml } from "./copy.js";
 
 function signedPct(ratio) {
   return formatReturnPct(ratio);
-}
-
-function headline(view) {
-  const outcome = view?.me?.outcome;
-  if (outcome === "win") return "你赢了";
-  if (outcome === "loss") return "你输了";
-  if (outcome === "draw") return "平局";
-  return "对战结束";
-}
-
-function subtitle(view) {
-  const mine = view?.compare?.me?.tReturn;
-  const opp = view?.compare?.opponent?.tReturn;
-  if (!Number.isFinite(mine) || !Number.isFinite(opp)) {
-    if (view?.terminal?.reason === "forfeit" && view?.me?.outcome === "win") return "对手认输";
-    if (view?.terminal?.reason === "forfeit" && view?.me?.outcome === "loss") return "你已认输";
-    return view?.review?.verdict || "";
-  }
-  if (mine === opp) return `做 T 收益相同 ${signedPct(mine)}`;
-  if (mine > opp) return `做 T 收益更高 ${signedPct(mine)} · 对手 ${signedPct(opp)}`;
-  return `对手做 T 收益更高 ${signedPct(opp)} · 你 ${signedPct(mine)}`;
-}
-
-function coinLine(view) {
-  const entry = Number(view?.economy?.entryCost) || 20;
-  const win = Number(view?.economy?.winReward) || 35;
-  const outcome = view?.me?.outcome;
-  if (outcome === "win") return `到账 ${win} · 入场 ${entry}`;
-  if (outcome === "draw") return `退回 ${entry}`;
-  if (outcome === "loss") return `净减 ${entry}`;
-  return "";
-}
-
-function ratingLine(view) {
-  const before = view?.me?.ratingBefore;
-  const after = view?.me?.ratingAfter;
-  if (before == null || after == null) return "";
-  return `${before} → ${after}`;
-}
-
-function seatCard(which, face, view) {
-  const seat = which === "me" ? view.me : view.opponent;
-  const outcome = seat?.outcome;
-  const win = outcome === "win";
-  const loss = outcome === "loss";
-  const cls = `pvp-id-seat${win ? " is-win" : ""}${loss ? " is-loss" : ""}`;
-  const role = which === "me" ? "我" : "对手";
-  const tag = outcome === "win" ? "胜" : outcome === "loss" ? "负" : outcome === "draw" ? "平" : "";
-  const ret = Number.isFinite(which === "me" ? view?.compare?.me?.tReturn : view?.compare?.opponent?.tReturn)
-    ? signedPct(which === "me" ? view.compare.me.tReturn : view.compare.opponent.tReturn)
-    : signedPct((seat?.returnPpm ?? 0) / 1e6);
-  const coin = formatCoin(seat?.coinDelta);
-  return `<article class="${cls}" data-seat="${which}">
-    <img class="pvp-id-avatar" data-avatar="${which}" alt="" width="44" height="44">
-    <p class="pvp-id-seat-role">${role}${tag ? ` · ${tag}` : ""}</p>
-    <strong class="pvp-id-seat-name">${escapeHtml(face?.nickname || role)}</strong>
-    <p class="pvp-id-seat-ret ${returnTone(which === "me" ? view?.compare?.me?.tReturn : view?.compare?.opponent?.tReturn)}">${which === "me" ? "我的做 T 收益" : "对手做 T 收益"} ${ret}</p>
-    <p class="pvp-id-seat-coin">韭币 ${escapeHtml(coin)}</p>
-  </article>`;
 }
 
 function cell(text, better) {
@@ -103,25 +42,10 @@ export function intradayResultMarkup(view) {
   const id = view?.identity || {};
   const title = [id.stockName, id.stockCode].filter(Boolean).join(" ");
   const review = view?.review || {};
-  const delta = view?.me?.ratingDelta;
-  const coin = view?.me?.coinDelta;
-  return `<div class="pvp-id-result">
-    <header class="pvp-id-banner">
-      <p class="pvp-id-chips"><span class="pvp-id-chip">分时对战</span><span class="pvp-id-chip">约 60 秒</span></p>
-      <h2 class="pvp-id-headline">${escapeHtml(headline(view))}</h2>
-      <p class="pvp-id-sub">${escapeHtml(subtitle(view))}</p>
-      <div class="pvp-id-sums">
-        <div class="pvp-id-sum"><span>段位分</span><strong>${escapeHtml(formatCoin(delta))}</strong><small>${escapeHtml(ratingLine(view))}</small></div>
-        <div class="pvp-id-sum"><span>韭币</span><strong>${escapeHtml(formatCoin(coin))}</strong><small>${escapeHtml(coinLine(view))}</small></div>
-      </div>
-    </header>
-    <div class="pvp-id-vs">
-      ${seatCard("me", view?.me, view)}
-      <span class="pvp-id-vs-mark">VS</span>
-      ${seatCard("opp", view?.opponent, view)}
-    </div>
-    <section class="pvp-id-card">
-      <h3>双方买卖点</h3>
+  const when = [title, id.tradeDate].filter(Boolean).join(" · ");
+  return `<div class="pvp-id-extra">
+    <section class="pvp-explain">
+      <p class="pvp-explain-label">双方买卖点</p>
       <div class="pvp-id-toggles" role="group" aria-label="买卖点图层">
         <button type="button" data-layer="me" aria-pressed="true">我方</button>
         <button type="button" data-layer="opp" aria-pressed="true">对手</button>
@@ -130,28 +54,20 @@ export function intradayResultMarkup(view) {
         <button type="button" data-layer="theory" aria-pressed="true">理论最佳</button>
       </div>
       <div class="pvp-id-result-chart" data-chart></div>
-      <p class="pvp-id-legend"><span class="is-me">红买 / 绿卖 · 我</span><span class="is-opp">蓝△买 / 紫▽卖 · 对手</span><span class="is-theory">金色虚线 · 理论最佳</span></p>
+      <p class="pvp-explain-note pvp-id-legend"><span class="is-me">红买 / 绿卖 · 我</span><span class="is-opp">蓝△买 / 紫▽卖 · 对手</span><span class="is-theory">金色虚线 · 理论最佳</span></p>
     </section>
-    <section class="pvp-id-card">
-      <h3>关键数据对比</h3>
-      <p class="pvp-id-note">高亮的是这一项更好。</p>
+    <section class="pvp-explain">
+      <p class="pvp-explain-label">关键数据对比</p>
+      <p class="pvp-explain-note">高亮的是这一项更好。</p>
       ${compareTable(view)}
     </section>
-    <section class="pvp-id-card pvp-id-review">
-      <h3>当天分时与胜负复盘</h3>
-      <p class="pvp-id-stock">${escapeHtml(title || "行情")}</p>
-      <p class="pvp-id-date">${escapeHtml(id.tradeDate || "")}</p>
-      <p><b>走势</b> ${escapeHtml(review.trend || "")}</p>
-      <p><b>胜负</b> ${escapeHtml(review.verdict || "")}</p>
-      <p><b>理论最佳</b> ${escapeHtml(review.theory || "")}</p>
+    <section class="pvp-explain">
+      <p class="pvp-explain-label">当天分时与胜负复盘</p>
+      <p class="pvp-explain-note">${escapeHtml(when)}</p>
+      <p class="pvp-explain-note"><b>走势</b> ${escapeHtml(review.trend || "")}</p>
+      <p class="pvp-explain-note"><b>胜负</b> ${escapeHtml(review.verdict || "")}</p>
+      <p class="pvp-explain-note"><b>理论最佳</b> ${escapeHtml(review.theory || "")}</p>
     </section>
-    <section class="pvp-id-card pvp-id-elo">
-      <p class="pvp-id-elo-kicker">段位分 · 与日 K 对战共用</p>
-      <strong class="pvp-id-elo-num">${escapeHtml(view?.me?.ratingTitle || "")} ${escapeHtml(formatCoin(delta))}</strong>
-      <p class="pvp-id-elo-range">${escapeHtml(ratingLine(view))}</p>
-      <div data-rank></div>
-    </section>
-    <p class="pvp-id-report-row"><button type="button" class="pvp-btn ctl ctl-danger pvp-id-report" data-report>举报</button></p>
   </div>`;
 }
 
@@ -274,15 +190,6 @@ export async function mountIntradayResult(root, view) {
   if (!root) return;
   root.innerHTML = intradayResultMarkup(view);
   root.hidden = false;
-  const me = root.querySelector('[data-avatar="me"]');
-  const opp = root.querySelector('[data-avatar="opp"]');
-  if (me) setPvpAvatar(me, view?.me || { avatarId: 1 }, { size: 44 });
-  if (opp) setPvpAvatar(opp, view?.opponent || { avatarId: 1 }, { size: 44 });
-  const rank = root.querySelector("[data-rank]");
-  if (rank && Number.isFinite(Number(view?.me?.ratingAfter))) appendRankProgress(rank, Number(view.me.ratingAfter));
-  root.querySelector("[data-report]")?.addEventListener("click", () => {
-    document.getElementById("pvpReportToggle")?.click();
-  });
   root.querySelectorAll("[data-layer]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const on = btn.getAttribute("aria-pressed") !== "false";

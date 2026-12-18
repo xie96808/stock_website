@@ -2641,8 +2641,8 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   cursor: pointer;
 }
 .pvp-mode-card.is-active {
-  border: 2.5px solid #2f6f9f;
-  box-shadow: 0 0 0 3px rgba(47, 111, 159, 0.18), 3px 4px 0 rgba(47, 111, 159, 0.28);
+  border: var(--border-ink);
+  box-shadow: var(--shadow-nudge);
 }
 .pvp-mode-card.is-disabled {
   opacity: 0.55;
@@ -2671,7 +2671,7 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   font-size: 0.72rem;
   color: var(--mute);
 }
-.pvp-mode-card.is-active .pvp-mode-state { color: #2f6f9f; font-weight: 700; }
+.pvp-mode-card.is-active .pvp-mode-state { color: var(--ink); font-weight: 700; }
 .pvp-mode-card.is-active .pvp-mode-state::before { content: "✓ "; }
 .pvp-mode-badge {
   position: absolute;
@@ -2782,22 +2782,14 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 }
 .pvp-id-countdown[hidden] { display: none !important; }
 
-/* ── 分时对战结算 ─────────────────────────────────────────────── */
-#pvpResultScreen.pvp-result-intraday .pvp-head,
-#pvpResultScreen.pvp-result-intraday .pvp-stock-name,
-#pvpResultScreen.pvp-result-intraday .pvp-stock-period,
-#pvpResultScreen.pvp-result-intraday #pvpResultReason,
-#pvpResultScreen.pvp-result-intraday .pvp-score-row,
-#pvpResultScreen.pvp-result-intraday #pvpGifts,
-#pvpResultScreen.pvp-result-intraday #pvpResultRatingBox,
+/* 分时结算沿用日 K 的标题、对阵、礼物和段位分，只藏掉日 K 专属的 K 线复盘。 */
 #pvpResultScreen.pvp-result-intraday #pvpResultHoldBox,
 #pvpResultScreen.pvp-result-intraday #pvpResultAnalysis,
 #pvpResultScreen.pvp-result-intraday #pvpResultChart,
 #pvpResultScreen.pvp-result-intraday .pvp-chart-pan,
 #pvpResultScreen.pvp-result-intraday #pvpResultChartError,
 #pvpResultScreen.pvp-result-intraday #pvpResultCurve,
-#pvpResultScreen.pvp-result-intraday #pvpResultGaps,
-#pvpResultScreen.pvp-result-intraday #pvpReportToggle {
+#pvpResultScreen.pvp-result-intraday #pvpResultGaps {
   display: none !important;
 }
 #pvpResultHome[hidden],
@@ -2860,18 +2852,19 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 .pvp-id-card h3 { margin: 0 0 0.45rem; font-family: var(--kaiti); font-size: 1.05rem; }
 .pvp-id-toggles { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.4rem; }
 .pvp-id-toggles button {
-  border: 1px solid var(--line);
+  border: var(--border-ink);
   border-radius: 999px;
-  background: transparent;
-  color: var(--ink-soft);
-  padding: 0.12rem 0.5rem;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.12rem 0.55rem;
   font: inherit;
   font-size: 0.75rem;
+  box-shadow: 1px 1px 0 var(--line);
 }
 .pvp-id-toggles button[aria-pressed="true"] {
-  background: #2f6f9f;
-  border-color: #2f6f9f;
-  color: #f7f1e6;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 .pvp-id-result-chart { width: 100%; height: 260px; }
 .pvp-id-legend, .pvp-id-note { font-size: 0.72rem; color: var(--mute); }
