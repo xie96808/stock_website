@@ -5,6 +5,7 @@
 import { ensureEcharts } from "../echarts-loader.js";
 import { buildIntradayOption } from "../intraday-chart.js";
 import {
+  INTRADAY_BAR_COUNT,
   INTRADAY_TIMES,
   formatReturnPct,
   positionHint,
@@ -103,6 +104,7 @@ async function paintChart(view, fetchedAt) {
   const indicator = document.getElementById("pvpIdIndicator")?.value || "";
   chart.setOption(buildIntradayOption({
     bars,
+    axisCount: INTRADAY_BAR_COUNT,
     prevCloseCents: prev,
     progress: progressOf(view, fetchedAt),
     trades: view?.me?.trades || [],
@@ -185,6 +187,7 @@ export function tickIntradayRoom(view, fetchedAt) {
     const indicator = document.getElementById("pvpIdIndicator")?.value || "";
     chart.setOption(buildIntradayOption({
       bars,
+      axisCount: INTRADAY_BAR_COUNT,
       prevCloseCents: prev,
       progress: progressOf(view, fetchedAt),
       trades: view?.me?.trades || [],

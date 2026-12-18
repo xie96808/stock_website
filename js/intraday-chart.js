@@ -133,9 +133,12 @@ export function buildIntradayOption(input) {
     ? input.progress
     : Math.min(bars.length, (Number.isFinite(input.index) ? input.index : 0) + 1);
   const geometry = intradayFrameGeometry(bars, prevCloseCents, progress);
-  // Only label minutes that are actually in this series. A live PvP slice must
-  // not draw 15:00 while the clock is still on the morning bars.
-  const categories = INTRADAY_TIMES.slice(0, bars.length);
+  // Live PvP passes only the revealed minutes, but the axis stays the full
+  // session (238 slots). Future minutes stay empty; the line keeps its real spacing.
+  const axisCount = Number.isInteger(input.axisCount) && input.axisCount >= bars.length
+    ? input.axisCount
+    : bars.length;
+  const categories = INTRADAY_TIMES.slice(0, axisCount);
   const prev = yuan(prevCloseCents);
   const revealedCloses = bars.slice(0, geometry.revealed).map((row) => yuan(row[0]));
   const revealedVols = bars.slice(0, geometry.revealed).map((row) => row[1]);
@@ -230,7 +233,7 @@ export function buildIntradayOption(input) {
   const pad = Math.max(span * 0.08, prev * 0.002, 0.01);
   const yMin = Math.min(...ys) - pad;
   const yMax = Math.max(...ys) + pad;
-  const xMax = Math.max(0, bars.length - 1);
+  const xMax = Math.max(0, axisCount - 1);
 
   const markLineData = [];
   if (input.showPrevClose !== false) {
@@ -255,14 +258,15 @@ export function buildIntradayOption(input) {
     });
   }
 
+  const gridTop = Number.isFinite(input.gridTop) ? input.gridTop : 16;
   const grids = osc
     ? [
-      { left: 52, right: 12, top: 16, bottom: "48%" },
+      { left: 52, right: 12, top: gridTop, bottom: "48%" },
       { left: 52, right: 12, top: "56%", height: "14%" },
       { left: 52, right: 12, top: "74%", bottom: 16 },
     ]
     : [
-      { left: 52, right: 12, top: 16, bottom: CLEAN_PRICE_BOTTOM },
+      { left: 52, right: 12, top: gridTop, bottom: CLEAN_PRICE_BOTTOM },
       { left: 52, right: 12, top: CLEAN_VOLUME_TOP, bottom: 8 },
     ];
 

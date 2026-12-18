@@ -14,7 +14,9 @@ import {
   replayIntradayPosition,
 } from "../../shared/pvpIntraday.js";
 import { decideCompletedWinner } from "../../shared/pvpMetrics.js";
-import { intradayResultMarkup, intradayTimelineRows } from "../../js/pvp/intraday-result.js";
+import { intradayResultMarkup } from "../../js/pvp/intraday-result.js";
+import { INTRADAY_BAR_COUNT } from "../../shared/intraday.js";
+import { buildIntradayOption } from "../../js/intraday-chart.js";
 
 const root = new URL("../../", import.meta.url);
 
@@ -34,43 +36,92 @@ test("clock accepts the current minute and a short grace, never the future", () 
   assert.equal(PVP_INTRADAY_BAR_MS, 250);
 });
 
+function playBot(style, closes) {
+  let shares = 1;
+  let cash = closes[0];
+  let last = -999;
+  let entry = null;
+  let count = 0;
+  for (let i = 0; i < closes.length; i += 1) {
+    const side = decideIntradayBotTrade({
+      style,
+      closes,
+      index: i,
+      shares,
+      cashCents: cash,
+      priceCents: closes[i],
+      lastTradeIndex: last,
+      entryCents: entry,
+      tradeCount: count,
+    });
+    if (side === "buy" && shares < 2 && cash >= closes[i]) {
+      shares += 1;
+      cash -= closes[i];
+      last = i;
+      entry = closes[i];
+      count += 1;
+    } else if (side === "sell" && shares > 0) {
+      shares -= 1;
+      cash += closes[i];
+      last = i;
+      if (shares === 0) entry = null;
+      count += 1;
+    }
+  }
+  return count;
+}
+
 test("bots: mean-revert sells strength, swing buys a turn, chase cuts a loss", () => {
   assert.equal(intradayBotNickname("__pvp_bot_1"), "杭州小韭菜");
   assert.equal(intradayBotStyle("__pvp_bot_1"), "mean-revert");
   assert.equal(intradayBotStyle("__pvp_bot_2"), "swing");
   assert.equal(intradayBotStyle("__pvp_bot_3"), "chase");
-  const flat = Array.from({ length: 12 }, () => 1000);
-  flat[11] = 1030;
+  const flat = Array.from({ length: 48 }, () => 10000);
+  flat[40] = 10400;
   assert.equal(decideIntradayBotTrade({
     style: "mean-revert",
     closes: flat,
-    index: 11,
+    index: 40,
     shares: 1,
-    cashCents: 1000,
-    priceCents: 1030,
+    cashCents: 10000,
+    priceCents: 10400,
     lastTradeIndex: -999,
   }), "sell");
-  const swing = [10, 10, 8, 8, 8, 9, 12];
-  const turn = swing.length - 1;
+  const swing = Array.from({ length: 32 }, () => 10000);
+  swing[22] = 10000;
+  swing[23] = 9940;
+  swing[24] = 9900;
+  swing[25] = 9880;
+  swing[26] = 9860;
+  swing[27] = 9850;
+  swing[28] = 9840;
+  swing[29] = 10200;
   assert.equal(decideIntradayBotTrade({
     style: "swing",
     closes: swing,
-    index: turn,
+    index: 29,
     shares: 1,
-    cashCents: 5000,
-    priceCents: swing[turn],
+    cashCents: 20000,
+    priceCents: swing[29],
     lastTradeIndex: -999,
   }), "buy");
+  const chase = Array.from({ length: 40 }, () => 10000);
   assert.equal(decideIntradayBotTrade({
     style: "chase",
-    closes: [100, 106, 105, 104, 103, 100],
-    index: 5,
+    closes: chase,
+    index: 30,
     shares: 2,
     cashCents: 0,
-    priceCents: 100,
-    lastTradeIndex: 0,
-    entryCents: 106,
+    priceCents: 10000,
+    lastTradeIndex: 10,
+    entryCents: 10600,
   }), "sell");
+  const wavy = Array.from({ length: 238 }, (_, i) => Math.round(10000 + Math.sin(i / 22) * 220 + Math.sin(i / 7) * 40));
+  for (const style of ["mean-revert", "swing", "chase"]) {
+    const n = playBot(style, wavy);
+    assert.ok(n <= 6, `${style} traded ${n}`);
+  }
+  assert.ok(playBot("mean-revert", wavy) >= 2);
 });
 
 test("same 做T return, smaller drawdown wins; a full tie is a draw", () => {
@@ -162,7 +213,20 @@ test("settlement markup follows the approved sections", () => {
   ]) {
     assert.match(html, new RegExp(bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
-  assert.equal(intradayTimelineRows(view).length, 2);
+  assert.equal(html.includes("<th>成交价</th>"), false);
+  assert.equal(html.includes("pvp-id-trades"), false);
+  const live = buildIntradayOption({
+    bars: Array.from({ length: 10 }, (_, i) => [1000 + i, 20]),
+    axisCount: INTRADAY_BAR_COUNT,
+    progress: 8.2,
+    prevCloseCents: 1000,
+    colors: { up: "#e05252", down: "#3db86a", ink: "#111", mute: "#888", line: "#ddd", paper: "#fff", series: "#2f6f9f" },
+  });
+  assert.equal(live.xAxis[0].max, INTRADAY_BAR_COUNT - 1);
+  assert.equal(live.xAxis[1].data.length, INTRADAY_BAR_COUNT);
+  assert.equal(live.xAxis[1].data[0], "09:31");
+  assert.equal(live.xAxis[1].data.at(-1), "15:00");
+  assert.ok(Math.max(...live.series[0].data.map((p) => p[0])) < 20);
   const copy = intradayReviewCopy({
     name: "平安银行",
     code: "000001",
@@ -189,6 +253,8 @@ test("lobby markup has the mode switcher above 分享对战", () => {
   assert.match(member, /pvp-mode-badge">新</);
   assert.match(member, /id="pvpModeDaily"/);
   assert.match(member, /id="pvpModeIntraday"/);
+  assert.match(member, /约 60 秒 · 随时买卖做 T/);
+  assert.doesNotMatch(member, /随时买卖 T</);
   assert.ok(member.indexOf("选择对战模式") < member.indexOf("pvpShareRow") || !member.includes("pvpShareRow"));
   assert.match(html, /id="pvpIntradayPanel"/);
   assert.match(html, /id="pvpIdOppReturn"/);

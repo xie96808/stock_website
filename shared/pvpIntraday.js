@@ -169,8 +169,12 @@ function avg(closes, index) {
   return n ? sum / n : null;
 }
 
+/** Enough space between taps that a 60s game stays in a handful of round-trips. */
+const BOT_TRADE_CAP = 6;
+
 /**
  * @returns {'buy'|'sell'|null}
+ * Cooldown and deviation are in market minutes (one bar). 36 bars is about 9 seconds of playback.
  */
 export function decideIntradayBotTrade({
   style = "mean-revert",
@@ -181,43 +185,47 @@ export function decideIntradayBotTrade({
   priceCents,
   lastTradeIndex = -999,
   entryCents = null,
+  tradeCount = 0,
 } = {}) {
   if (!Number.isInteger(index) || index < 0) return null;
   if (!Number.isInteger(priceCents) || priceCents <= 0) return null;
+  if ((Number(tradeCount) || 0) >= BOT_TRADE_CAP) return null;
   const price = priceCents;
   const held = Number(shares) || 0;
   const cash = Number(cashCents) || 0;
   const gap = index - Number(lastTradeIndex);
 
   if (style === "swing") {
-    if (index < 6 || gap < 3) return null;
-    const mom = closes[index] - closes[index - 4];
-    const prev = closes[index - 1] - closes[index - 5];
-    if (prev <= 0 && mom > 0 && held < 2 && cash >= price) return "buy";
-    if (prev >= 0 && mom < 0 && held > 0) return "sell";
+    // 波段菠菜机: only a real turning point, then wait most of an hour of market time.
+    if (index < 24 || gap < 42) return null;
+    const mom = closes[index] - closes[index - 6];
+    const prev = closes[index - 1] - closes[index - 7];
+    const band = price * 0.003;
+    if (prev <= 0 && mom >= band && held < 2 && cash >= price) return "buy";
+    if (prev >= 0 && mom <= -band && held > 0) return "sell";
     return null;
   }
 
   if (style === "chase") {
-    if (index < 5 || gap < 2) return null;
-    if (held > 0 && Number.isInteger(entryCents) && price <= Math.floor(entryCents * 0.996)) return "sell";
-    const rising = closes[index] > closes[index - 1] && closes[index - 1] > closes[index - 2];
-    let recentHigh = closes[index];
-    for (let i = Math.max(0, index - 8); i <= index; i += 1) {
-      if (Number.isInteger(closes[i]) && closes[i] > recentHigh) recentHigh = closes[i];
-    }
-    if (rising && price >= recentHigh && held < 2 && cash >= price) return "buy";
-    const falling = closes[index] < closes[index - 1] && closes[index - 1] < closes[index - 2] && closes[index - 2] < closes[index - 3];
-    if (falling && held > 1) return "sell";
+    // 追涨小白条: chase a breakout, cut a real loss. The stop can come sooner than a new chase.
+    if (index < 16) return null;
+    const stop = held > 0 && Number.isInteger(entryCents) && price <= Math.floor(entryCents * 0.992);
+    if (stop && gap >= 12) return "sell";
+    if (gap < 40 || index < 8) return null;
+    const push = closes[index] - closes[index - 8];
+    const band = price * 0.0035;
+    if (push >= band && held < 2 && cash >= price) return "buy";
+    if (push <= -band && held > 1) return "sell";
+    if (push <= -band && held === 1 && Number.isInteger(entryCents) && price < entryCents) return "sell";
     return null;
   }
 
-  // 杭州小韭菜: sell strength, buy weakness versus the running average.
-  if (index < 4 || gap < 4) return null;
+  // 杭州小韭菜: one high sell or low buy versus the running average, then sit.
+  if (index < 20 || gap < 40) return null;
   const mean = avg(closes, index);
   if (mean == null) return null;
-  if (price >= mean * 1.0015 && held >= 1) return "sell";
-  if (price <= mean * 0.9985 && held < 2 && cash >= price) return "buy";
+  if (price >= mean * 1.006 && held >= 1) return "sell";
+  if (price <= mean * 0.994 && held < 2 && cash >= price) return "buy";
   return null;
 }
 

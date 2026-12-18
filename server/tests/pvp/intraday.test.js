@@ -273,7 +273,7 @@ test("share links keep the selected mode", () => {
 
 test("杭州小韭菜 sells a spike during 分时对战", () => {
   const closes = Array.from({ length: 238 }, () => 1000);
-  closes[12] = 1040;
+  closes[40] = 1040;
   setIntradaySessionPicker(() => ({
     code: CODE,
     name: SECRET,
@@ -294,18 +294,18 @@ test("杭州小韭菜 sells a spike during 分时对战", () => {
   const started = markReady(db, { matchId: created.matchId, userId: human, now: NOW + 500_000 });
   assert.equal(started.started, true, JSON.stringify(started));
   const startedAt = db.prepare(`SELECT started_at FROM pvp_matches WHERE id = ?`).get(created.matchId).started_at;
-  const tick = tickIntraday(db, startedAt + 12 * PVP_INTRADAY_BAR_MS + 20);
+  const tick = tickIntraday(db, startedAt + 40 * PVP_INTRADAY_BAR_MS + 20);
   assert.equal(tick.some((row) => row.matchId === created.matchId && row.traded), true);
   const trade = db.prepare(
     `SELECT side, bar_index, source FROM pvp_intraday_trades WHERE match_id = ? AND user_id = ?`
   ).get(created.matchId, bot.id);
   assert.equal(trade.source, "bot");
   assert.equal(trade.side, "sell");
-  assert.equal(trade.bar_index, 12);
+  assert.equal(trade.bar_index, 40);
   const humanView = readMatchView(db, {
     matchId: created.matchId,
     viewerId: human,
-    now: startedAt + 12 * PVP_INTRADAY_BAR_MS + 20,
+    now: startedAt + 40 * PVP_INTRADAY_BAR_MS + 20,
   });
   assert.equal(humanView.opponent.trades, undefined);
   assert.equal(JSON.stringify(humanView).includes(SECRET), false);

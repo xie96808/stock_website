@@ -387,6 +387,7 @@ function runBots(db, match, clock, now) {
       priceCents: mark.priceCents,
       lastTradeIndex: last,
       entryCents: entry?.priceCents ?? null,
+      tradeCount: trades.length,
     });
     if (!side) continue;
     const commandKey = `bot-${match.id}-${clock.index}-${bot.user_id}-${crypto.randomBytes(4).toString("hex")}`;

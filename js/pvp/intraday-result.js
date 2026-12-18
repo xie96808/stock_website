@@ -3,7 +3,7 @@
  * The chart is mounted afterwards.
  */
 import { ensureEcharts } from "../echarts-loader.js";
-import { INTRADAY_TIMES, centsToYuan, formatReturnPct, returnTone } from "../../shared/intraday.js";
+import { formatReturnPct, returnTone } from "../../shared/intraday.js";
 import { compareRowBetter } from "../../shared/pvpIntraday.js";
 import { buildIntradayOption } from "../intraday-chart.js";
 import { escapeHtml, formatCoin } from "./copy.js";
@@ -99,38 +99,6 @@ function compareTable(view) {
   </table>`;
 }
 
-function sideText(sides) {
-  if (!sides?.length) return "";
-  return sides.map((s) => (s === "buy" ? "买" : "卖")).join("、");
-}
-
-export function intradayTimelineRows(view) {
-  const groups = new Map();
-  const push = (trade, who) => {
-    if (!trade || !Number.isInteger(trade.index)) return;
-    const row = groups.get(trade.index) || { index: trade.index, me: [], opp: [], priceCents: trade.priceCents };
-    row[who].push(trade.side);
-    if (Number.isInteger(trade.priceCents)) row.priceCents = trade.priceCents;
-    groups.set(trade.index, row);
-  };
-  for (const t of view?.me?.trades || []) push(t, "me");
-  for (const t of view?.opponent?.trades || []) push(t, "opp");
-  return [...groups.values()].sort((a, b) => a.index - b.index);
-}
-
-function timelineTable(view) {
-  const rows = intradayTimelineRows(view);
-  if (!rows.length) return `<p class="pvp-id-empty">这局没有成交。</p>`;
-  const body = rows.map((row) => {
-    const time = INTRADAY_TIMES[row.index] || "";
-    return `<tr><td>${escapeHtml(time)}</td><td>${escapeHtml(sideText(row.me))}</td><td>${escapeHtml(sideText(row.opp))}</td><td>${escapeHtml(centsToYuan(row.priceCents))}</td></tr>`;
-  }).join("");
-  return `<table class="pvp-id-trades">
-    <thead><tr><th>时间</th><th>我方</th><th>对手</th><th>成交价</th></tr></thead>
-    <tbody>${body}</tbody>
-  </table>`;
-}
-
 export function intradayResultMarkup(view) {
   const id = view?.identity || {};
   const title = [id.stockName, id.stockCode].filter(Boolean).join(" ");
@@ -163,7 +131,6 @@ export function intradayResultMarkup(view) {
       </div>
       <div class="pvp-id-result-chart" data-chart></div>
       <p class="pvp-id-legend"><span class="is-me">红买 / 绿卖 · 我</span><span class="is-opp">蓝△买 / 紫▽卖 · 对手</span><span class="is-theory">金色虚线 · 理论最佳</span></p>
-      ${timelineTable(view)}
     </section>
     <section class="pvp-id-card">
       <h3>关键数据对比</h3>
@@ -183,8 +150,8 @@ export function intradayResultMarkup(view) {
       <strong class="pvp-id-elo-num">${escapeHtml(view?.me?.ratingTitle || "")} ${escapeHtml(formatCoin(delta))}</strong>
       <p class="pvp-id-elo-range">${escapeHtml(ratingLine(view))}</p>
       <div data-rank></div>
-      <button type="button" class="pvp-btn ctl ctl-danger pvp-id-report" data-report>举报</button>
     </section>
+    <p class="pvp-id-report-row"><button type="button" class="pvp-btn ctl ctl-danger pvp-id-report" data-report>举报</button></p>
   </div>`;
 }
 
@@ -227,7 +194,18 @@ function theoryMarks(view, colors) {
       symbol: "diamond",
       symbolSize: 12,
       itemStyle: { color: "#c9a227", borderColor: "#8a6a10", borderWidth: 1 },
-      label: { show: true, formatter: "理论", color: "#8a6a10", fontSize: 10, position: "top" },
+      label: {
+        show: true,
+        formatter: "理论最佳",
+        color: "#8a6a10",
+        fontSize: 10,
+        fontWeight: 700,
+        position: "top",
+        distance: 6,
+        backgroundColor: "rgba(247, 241, 230, 0.92)",
+        padding: [1, 4],
+        borderRadius: 3,
+      },
     });
     lines.push({
       xAxis: index,
@@ -285,6 +263,7 @@ async function paintChart(root, view) {
     showPrevClose: layerOn(root, "prev"),
     showNow: false,
     indicator: layerOn(root, "avg") ? "avg" : "",
+    gridTop: 36,
     colors,
   });
   resultChart.setOption(option, true);
