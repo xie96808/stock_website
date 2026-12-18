@@ -2114,30 +2114,67 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   object-view-box: inset(0% 5.6% 5.6% 5.6%);
 }
 
-/* UI-08 / UI-09 (audit round 2): PvP result top cards and action row.
-   The paper card art draws a ~14px border-image inside the box, so the flat padding of the old
-   .pvp-score-flat put labels/negative signs on the frame. Pad past it; let the name shrink + ellipsize. */
-#pvpResultScreen .pvp-score-row .pvp-score.pvp-score-flat {
-  padding: 1rem 1.05rem 1rem;
+/* Shared daily and intraday recap: two portraits on the same sheet. */
+#pvpResultScreen .pvp-score-row {
+  align-items: start;
+  border-block: 1px solid var(--line);
+  padding-block: 0.85rem;
+}
+#pvpResultScreen .pvp-score-row .pvp-score-flat {
+  padding: 0;
+  border: none;
+  border-image: none;
+  align-items: center;
   gap: 0.25rem;
-  overflow: hidden;
+  text-align: center;
+  overflow: visible;
 }
-#pvpResultScreen .pvp-score-row .pvp-seat { width: 100%; gap: 0.5rem; margin-bottom: 0.2rem; }
-#pvpResultScreen .pvp-score-row .pvp-seat > div { flex: 1 1 auto; min-width: 0; }
-#pvpResultScreen .pvp-score-row .pvp-seat strong {
+#pvpResultScreen .pvp-score-row .pvp-seat {
+  flex-direction: column;
+  width: 100%;
+  gap: 0.45rem;
+}
+#pvpResultScreen .pvp-score-row .pvp-seat > div { max-width: 100%; }
+#pvpResultScreen .pvp-score-row .pvp-seat strong,
+#pvpWinDialog .pvp-settle-side strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.96rem;
+  line-height: 1.3;
+  letter-spacing: 0;
+}
+#pvpResultScreen .pvp-score-row .pvp-seat-avatar { width: 56px; height: 56px; }
+#pvpResultScreen .pvp-score-row .pvp-seat-role { display: none; }
+#pvpResultScreen .pvp-score-row .pvp-score-label { font-size: 0.75rem; }
+#pvpResultScreen .pvp-score-row .pvp-score-value { font-size: clamp(1.15rem, 5.6vw, 2rem); }
+#pvpGifts .pvp-gift-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#pvpGifts .pvp-gift-row .pvp-gift-send {
   min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-inline: 0.8rem 0.3rem;
 }
-#pvpResultScreen .pvp-score-row .pvp-score-label { margin-top: 0.15rem; }
-@media (max-width: 440px) {
-  #pvpResultScreen .pvp-score-row { gap: 0.45rem; }
-  #pvpResultScreen .pvp-score-row .pvp-score.pvp-score-flat { padding: 0.9rem 0.9rem 0.9rem; }
-  #pvpResultScreen .pvp-score-row .pvp-seat-avatar { width: 38px; height: 38px; }
-  #pvpResultScreen .pvp-score-row .pvp-seat strong { font-size: 1rem; letter-spacing: 0.02em; }
+@media (min-width: 680px) {
+  #pvpGifts .pvp-gift-row { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 }
+#pvpWinDialog .pvp-settle-rating:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  font-size: 0.9rem;
+  padding: 0.65rem 0;
+  margin-bottom: 0.8rem;
+  border-top: 1px dashed var(--line);
+}
+#pvpWinDialog #pvpResultRating { font-size: 1.15rem; }
+#pvpWinDialog #pvpResultRatingRange { font-family: var(--mono); color: var(--ink-soft); }
+#pvpWinDialog #pvpResultRankProgress { grid-column: 1 / -1; font-size: 0.78rem; }
 
 /* Result action row: the two text buttons share one fixed width (not stretched to 554px on desktop,
    not squeezed on phones); the 保存分享图 icon button keeps its own 56x48 size. */

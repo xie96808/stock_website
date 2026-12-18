@@ -813,7 +813,7 @@
                                 <option value="boll">BOLL</option>
                             </select>
                         </label>
-                        <button type="button" class="pvp-id-msg" id="pvpIdMsg" aria-haspopup="dialog" aria-expanded="false" aria-controls="pvpMsgPicker" aria-label="消息">消息</button>
+                        <button type="button" class="pvp-id-msg" id="pvpIdMsg" aria-haspopup="dialog" aria-expanded="false" aria-controls="pvpMsgPicker" aria-label="给对手发消息">发消息</button>
                     </div>
                     <div id="pvpIdChart" class="pvp-id-chart"></div>
                     <div class="pvp-id-decision">
@@ -889,15 +889,6 @@
                     </div>
                     <p id="pvpGiftNote"></p>
                 </div>
-                <div class="pvp-explain pvp-explain-with-art" id="pvpResultRatingBox" hidden>
-                    <div class="pvp-explain-main">
-                        <p class="pvp-explain-label">段位分</p>
-                        <strong class="pvp-explain-num" id="pvpResultRating"></strong>
-                        <p class="pvp-explain-note" id="pvpResultRatingRange" hidden></p>
-                        <div id="pvpResultRankProgress"></div>
-                    </div>
-                    <img class="pvp-settle-art" id="pvpResultRatingArt" src="assets/pvp/settle-rank-badge.png" width="96" height="96" alt="段位分插画">
-                </div>
                 <div id="pvpIntradayResult" hidden></div>
                 <div class="pvp-explain pvp-explain-with-art" id="pvpResultHoldBox" hidden>
                     <div class="pvp-explain-main">
@@ -957,6 +948,11 @@
                             <span class="pvp-settle-return" id="pvpWinOppReturn">—</span>
                             <span class="pvp-settle-meta" id="pvpWinOppCoin"></span>
                         </div>
+                    </div>
+                    <div class="pvp-settle-rating" id="pvpResultRatingBox" hidden>
+                        <span>段位分 <strong id="pvpResultRating"></strong></span>
+                        <span id="pvpResultRatingRange" hidden></span>
+                        <div id="pvpResultRankProgress"></div>
                     </div>
                     <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpWinOk" data-ctl-kind="primary" data-state="default"><span class="ctl-label">知道了</span></button>
                 </div>

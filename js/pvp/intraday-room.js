@@ -144,6 +144,7 @@ function chartInput(view, progress) {
     trades: view?.me?.trades || [],
     showNow: true,
     showPrevClose: true,
+    zeroBaseline: true,
     indicator: document.getElementById("pvpIdIndicator")?.value || "",
     colors: themeColors(),
     ...PVP_CHART_LAYOUT,
