@@ -386,7 +386,11 @@ export async function showPvpHistory() {
       item.className = "pvp-history-item";
       const title = document.createElement("strong");
       title.className = `pvp-history-outcome is-${row.outcome || "end"}`;
+      const tag = document.createElement("span");
+      tag.className = `pvp-mode-tag is-${row.mode === "intraday" ? "intraday" : "daily"}`;
+      tag.textContent = row.mode === "intraday" ? "分时" : "日 K";
       title.textContent = `${outcomeText(row.outcome)} · ${row.opponentNickname || "对手"}`;
+      title.append(document.createTextNode(" "), tag);
       const meta = document.createElement("span");
       meta.textContent = `${reasonLabel(row.terminalReason)} · 收益 ${formatPpm(row.returnPpm)}`;
       item.append(title, meta);

@@ -19,7 +19,7 @@ const ART_V = "20261013h";
 // Server bots (server/src/lib/pvp/botUsers.js): nickname + avatarId must both
 // match so a real player can never pick up bot art.
 const BOTS = [
-  { names: ["做T机器神"], avatarId: 2, file: "bot-a" },
+  { names: ["杭州小韭菜", "做T机器神"], avatarId: 2, file: "bot-a" },
   { names: ["追涨小白条", "追涨小白"], avatarId: 11, file: "bot-b" },
   { names: ["波段菠菜机", "波段韭菜机"], avatarId: 7, file: "bot-glitch" },
 ];

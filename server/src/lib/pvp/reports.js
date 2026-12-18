@@ -183,7 +183,17 @@ function activeCounts(db) {
          WHERE l.user_id = p.user_id AND l.ref_type = 'pvp_match' AND l.ref_id = m.id AND l.reason = 'pvp_entry'
        )`
   ).get().c) || 0;
-  return { waitingReady, playing, rooms: waitingReady + playing, refundHeadcount };
+  const intradayPlaying = Number(db.prepare(
+    `SELECT COUNT(*) AS c FROM pvp_matches WHERE status = 'playing' AND mode = 'intraday'`
+  ).get().c) || 0;
+  return {
+    waitingReady,
+    playing,
+    rooms: waitingReady + playing,
+    refundHeadcount,
+    intradayPlaying,
+    dailyPlaying: playing - intradayPlaying,
+  };
 }
 
 export function adminOverview(db) {
@@ -194,6 +204,8 @@ export function adminOverview(db) {
     activeRooms: counts.rooms,
     waitingReady: counts.waitingReady,
     playing: counts.playing,
+    intradayPlaying: counts.intradayPlaying,
+    dailyPlaying: counts.dailyPlaying,
     openReports,
   };
 }
@@ -212,7 +224,7 @@ export function adminListMatches(db, { status = "", cursor = "", limit = 20 } = 
   }
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
   const rows = db.prepare(
-    `SELECT m.rowid AS rowid, m.id, m.status, m.terminal_reason, m.finished_at, m.created_at
+    `SELECT m.rowid AS rowid, m.id, m.status, m.mode, m.terminal_reason, m.finished_at, m.created_at
      FROM pvp_matches m
      ${where}
      ORDER BY m.rowid DESC
@@ -223,6 +235,7 @@ export function adminListMatches(db, { status = "", cursor = "", limit = 20 } = 
     entries: slice.map((row) => ({
       matchId: row.id,
       status: row.status,
+      mode: row.mode || "daily",
       terminalReason: row.terminal_reason,
       finishedAt: row.finished_at,
       createdAt: row.created_at,
@@ -255,6 +268,7 @@ export function adminMatchDetail(db, matchId) {
   return {
     matchId: match.id,
     status: match.status,
+    mode: match.mode || "daily",
     terminalType: settlement?.terminal_type || null,
     terminalReason: match.terminal_reason,
     winnerUserId: match.winner_user_id,

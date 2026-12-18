@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { config } from "../config.js";
+import { normalizePvpMode } from "../../../../shared/pvpIntraday.js";
 import { CHALLENGE_MS, SHARE_MS, maxActiveMatches } from "./config.js";
 import { openReadyMatch } from "./challenges.js";
 import { readDrain } from "./drain.js";
@@ -39,17 +40,22 @@ function shareCreateKey(code, joinerId) {
   return `sharelink${code}u${joinerId}`.slice(0, 128);
 }
 
-export function createShareLink(db, { userId, now }) {
+export function createShareLink(db, { userId, now, mode = "daily" }) {
   const closed = denyIfNotAccepting(db);
   if (closed) return closed;
+  const pvpMode = normalizePvpMode(mode);
+  if (!pvpMode) return deny("BAD_PAYLOAD", "对战模式无效", 400);
+  if (pvpMode === "intraday" && !config.pvpIntradayEnabled) {
+    return deny("FEATURE_DISABLED", "分时对战未开放", 403);
+  }
   const self = assessSelf(db, userId, now);
   if (!self.ok) return self;
   return withImmediate(db, () => {
     const existing = db
       .prepare(`SELECT * FROM pvp_share_links WHERE from_user_id = ? AND status = 'open'`)
       .get(userId);
-    if (existing && existing.expires_at > now) {
-      return { ok: true, code: existing.code, expiresAt: existing.expires_at, replay: true };
+    if (existing && existing.expires_at > now && (existing.mode || "daily") === pvpMode) {
+      return { ok: true, code: existing.code, expiresAt: existing.expires_at, mode: existing.mode || "daily", replay: true };
     }
     if (existing) {
       db.prepare(`UPDATE pvp_share_links SET status = 'expired' WHERE code = ? AND status = 'open'`).run(existing.code);
@@ -62,10 +68,10 @@ export function createShareLink(db, { userId, now }) {
     }
     const expiresAt = now + SHARE_MS;
     db.prepare(
-      `INSERT INTO pvp_share_links (code, from_user_id, status, created_at, expires_at)
-       VALUES (?, ?, 'open', ?, ?)`
-    ).run(code, userId, now, expiresAt);
-    return { ok: true, code, expiresAt, created: true };
+      `INSERT INTO pvp_share_links (code, from_user_id, status, created_at, expires_at, mode)
+       VALUES (?, ?, 'open', ?, ?, ?)`
+    ).run(code, userId, now, expiresAt, pvpMode);
+    return { ok: true, code, expiresAt, mode: pvpMode, created: true };
   });
 }
 
@@ -107,10 +113,11 @@ function joinInTx(db, { code, userId, now }) {
 
   const challengeId = crypto.randomUUID();
   const hash = crypto.createHash("sha256").update(JSON.stringify({ toUserId: Number(userId), share: code })).digest("hex");
+  const pvpMode = normalizePvpMode(link.mode) || "daily";
   db.prepare(
     `INSERT INTO pvp_challenges (
-      id, from_user_id, to_user_id, pair_key, status, create_key, payload_hash, created_at, expires_at
-    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)`
+      id, from_user_id, to_user_id, pair_key, status, create_key, payload_hash, created_at, expires_at, mode
+    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`
   ).run(
     challengeId,
     hostId,
@@ -120,6 +127,7 @@ function joinInTx(db, { code, userId, now }) {
     hash,
     now,
     now + CHALLENGE_MS,
+    pvpMode,
   );
   const challenge = db.prepare(`SELECT * FROM pvp_challenges WHERE id = ?`).get(challengeId);
   const opened = openReadyMatch(db, challenge, now);

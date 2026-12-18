@@ -13,7 +13,9 @@ import {
   maxActiveMatches,
 } from "./config.js";
 import { chargePvpEntry } from "./economy.js";
+import { startIntradayPlayingInTx } from "./intradayMatch.js";
 import { botMatchAllowed, botsFeatureOn, isBotUser } from "./botUsers.js";
+import { normalizePvpMode } from "../../../../shared/pvpIntraday.js";
 import { assessEntry, isBlocked, pairKey } from "./eligibility.js";
 import { readDrain } from "./drain.js";
 import { finishMatch, finishMatchInTx } from "./settlement.js";
@@ -49,8 +51,11 @@ function denyIfNotAccepting(db) {
   return null;
 }
 
-function payloadHash(toUserId) {
-  return crypto.createHash("sha256").update(JSON.stringify({ toUserId: Number(toUserId) })).digest("hex");
+function payloadHash(toUserId, mode) {
+  return crypto.createHash("sha256").update(JSON.stringify({
+    toUserId: Number(toUserId),
+    mode: normalizePvpMode(mode) || "daily",
+  })).digest("hex");
 }
 
 function activeCount(db) {
@@ -76,9 +81,14 @@ export function expirePendingChallenges(db, now) {
   return Number(result.changes) || 0;
 }
 
-export function createChallenge(db, { fromUserId, toUserId, createKey, now }) {
+export function createChallenge(db, { fromUserId, toUserId, createKey, now, mode = "daily" }) {
   const closed = denyIfNotAccepting(db);
   if (closed) return closed;
+  const pvpMode = normalizePvpMode(mode);
+  if (!pvpMode) return deny("BAD_PAYLOAD", "对战模式无效", 400);
+  if (pvpMode === "intraday" && !config.pvpIntradayEnabled) {
+    return deny("FEATURE_DISABLED", "分时对战未开放", 403);
+  }
   if (!validCreateKey(createKey)) {
     return deny("INVALID_IDEMPOTENCY_KEY", "Idempotency-Key 须为 16-128 位可见 ASCII", 400);
   }
@@ -87,7 +97,7 @@ export function createChallenge(db, { fromUserId, toUserId, createKey, now }) {
   }
   return withImmediate(db, () => {
     expirePendingChallenges(db, now);
-    const hash = payloadHash(toUserId);
+    const hash = payloadHash(toUserId, pvpMode);
     const prior = db
       .prepare(`SELECT * FROM pvp_challenges WHERE from_user_id = ? AND create_key = ?`)
       .get(fromUserId, createKey);
@@ -135,9 +145,9 @@ export function createChallenge(db, { fromUserId, toUserId, createKey, now }) {
     const id = crypto.randomUUID();
     db.prepare(
       `INSERT INTO pvp_challenges (
-        id, from_user_id, to_user_id, pair_key, status, create_key, payload_hash, created_at, expires_at
-      ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?)`
-    ).run(id, fromUserId, toUserId, key, createKey, hash, now, now + CHALLENGE_MS);
+        id, from_user_id, to_user_id, pair_key, status, create_key, payload_hash, created_at, expires_at, mode
+      ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`
+    ).run(id, fromUserId, toUserId, key, createKey, hash, now, now + CHALLENGE_MS, pvpMode);
     const challenge = db.prepare(`SELECT * FROM pvp_challenges WHERE id = ?`).get(id);
 
     if (targetIsBot) {
@@ -209,12 +219,23 @@ export function openReadyMatch(db, challenge, now) {
 
   const matchId = crypto.randomUUID();
   const economy = currentEconomy(now);
+  const pvpMode = normalizePvpMode(challenge.mode) || "daily";
   db.prepare(
     `INSERT INTO pvp_matches (
       id, challenge_id, status, rule_version, pvp_version, rating_version, fill_mode,
-      economy_json, ready_deadline_at, created_at, revision
-    ) VALUES (?, ?, 'waiting_ready', ?, ?, ?, 'next_open', ?, ?, ?, 0)`
-  ).run(matchId, challenge.id, RULE_VERSION, PVP_VERSION, PVP_RATING_VERSION, JSON.stringify(economy), now + READY_MS, now);
+      economy_json, ready_deadline_at, created_at, revision, mode
+    ) VALUES (?, ?, 'waiting_ready', ?, ?, ?, 'next_open', ?, ?, ?, 0, ?)`
+  ).run(
+    matchId,
+    challenge.id,
+    RULE_VERSION,
+    PVP_VERSION,
+    PVP_RATING_VERSION,
+    JSON.stringify(economy),
+    now + READY_MS,
+    now,
+    pvpMode
+  );
 
   const seats = [
     [challenge.from_user_id, 1],
@@ -317,6 +338,17 @@ function startPlayingInTx(db, match, now) {
   const economy = currentEconomy(now);
   const gate = assessEntry(db, players[0].user_id, players[1].user_id, now, economy);
   if (!gate.ok) throw entryRejected(gate.code, gate.message, gate.status);
+
+  if ((match.mode || "daily") === "intraday") {
+    for (const player of players) {
+      const rating = db.prepare(`SELECT rating FROM pvp_ratings WHERE user_id = ?`).get(player.user_id);
+      db.prepare(
+        `UPDATE pvp_match_players SET rating_before = ? WHERE match_id = ? AND user_id = ?`
+      ).run(rating?.rating ?? PVP_RATING_INITIAL, match.id, player.user_id);
+    }
+    startIntradayPlayingInTx(db, { match, players, economy, gate, now });
+    return;
+  }
 
   const picked = pickRandomWindow();
   if (!picked?.snapshotJson || picked.snapshot?.bars?.length !== 30) {

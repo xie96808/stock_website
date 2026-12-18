@@ -1,0 +1,323 @@
+/**
+ * 分时对战 — pure rules shared by the API and the client.
+ * Playback is half of single-player intraday: 4 one-minute bars per second.
+ * Fills, position limits, and 做 T returns reuse shared/intraday.js.
+ */
+import {
+  INTRADAY_BAR_COUNT,
+  INTRADAY_TIMES,
+  applyTrade,
+  barCloseCents,
+  createPosition,
+  equityCents,
+  formatReturnPct,
+  intradayReturnPpm,
+  intradaySellAdvice,
+  settleIntraday,
+  startAssetsCents,
+} from "./intraday.js";
+
+export const PVP_INTRADAY_MODE = "intraday";
+export const PVP_DAILY_MODE = "daily";
+export const PVP_INTRADAY_BAR_COUNT = INTRADAY_BAR_COUNT;
+export const PVP_INTRADAY_BARS_PER_SECOND = 4;
+export const PVP_INTRADAY_BAR_MS = 1000 / PVP_INTRADAY_BARS_PER_SECOND;
+export const PVP_INTRADAY_COUNTDOWN_MS = 3000;
+/** Late taps still fill the minute the player saw. Future minutes never do. */
+export const PVP_INTRADAY_GRACE_MS = 500;
+export const PVP_INTRADAY_DURATION_MS = PVP_INTRADAY_BAR_COUNT * PVP_INTRADAY_BAR_MS;
+
+export function normalizePvpMode(raw) {
+  if (raw == null || raw === "" || raw === PVP_DAILY_MODE) return PVP_DAILY_MODE;
+  if (raw === PVP_INTRADAY_MODE) return PVP_INTRADAY_MODE;
+  return null;
+}
+
+export function intradayPlaybackEnd(startedAt) {
+  return Number(startedAt) + PVP_INTRADAY_DURATION_MS + PVP_INTRADAY_GRACE_MS;
+}
+
+/**
+ * Authoritative minute. `phase` is countdown before startedAt, play during the
+ * 238 bars plus the grace tail, then closed.
+ */
+export function intradayClock(now, startedAt, barMs = PVP_INTRADAY_BAR_MS) {
+  const start = Number(startedAt);
+  if (!Number.isFinite(start)) return { phase: "closed", index: -1, earliest: 0, latest: -1 };
+  const elapsed = Number(now) - start;
+  if (elapsed < 0) return { phase: "countdown", index: -1, earliest: 0, latest: -1, elapsed };
+  const duration = PVP_INTRADAY_BAR_COUNT * barMs;
+  const serverIndex = Math.min(PVP_INTRADAY_BAR_COUNT - 1, Math.floor(elapsed / barMs));
+  if (elapsed >= duration + PVP_INTRADAY_GRACE_MS) {
+    return { phase: "closed", index: PVP_INTRADAY_BAR_COUNT - 1, earliest: 0, latest: -1, elapsed };
+  }
+  const earliest = Math.max(0, Math.floor((elapsed - PVP_INTRADAY_GRACE_MS) / barMs));
+  const latest = Math.min(PVP_INTRADAY_BAR_COUNT - 1, serverIndex);
+  return { phase: "play", index: serverIndex, earliest, latest, elapsed };
+}
+
+/**
+ * @returns {{ ok: true, index: number } | { ok: false, reason: "early"|"closed"|"future"|"late"|"bad_index" }}
+ */
+export function acceptableTradeBar(claimed, now, startedAt) {
+  if (!Number.isInteger(claimed) || claimed < 0 || claimed >= PVP_INTRADAY_BAR_COUNT) {
+    return { ok: false, reason: "bad_index" };
+  }
+  const clock = intradayClock(now, startedAt);
+  if (clock.phase === "countdown") return { ok: false, reason: "early" };
+  if (clock.phase === "closed") return { ok: false, reason: "closed" };
+  if (claimed > clock.latest) return { ok: false, reason: "future" };
+  if (claimed < clock.earliest) return { ok: false, reason: "late" };
+  return { ok: true, index: claimed };
+}
+
+export function revealedBarCount(now, startedAt) {
+  const clock = intradayClock(now, startedAt);
+  if (clock.phase === "countdown") return 0;
+  return clock.index + 1;
+}
+
+function priceAt(bars, index) {
+  return barCloseCents(bars, index);
+}
+
+/**
+ * Replay fills in seq order. Illegal fills are skipped so a bad row cannot
+ * invent cash. Drawdown is peak-to-trough of marked equity / opening assets.
+ */
+export function replayIntradayPosition(prevCloseCents, bars, trades) {
+  let pos = createPosition(prevCloseCents);
+  const ordered = (Array.isArray(trades) ? trades : [])
+    .filter((t) => t && (t.side === "buy" || t.side === "sell") && Number.isInteger(t.index))
+    .slice()
+    .sort((a, b) => (a.index - b.index) || ((a.seq || 0) - (b.seq || 0)));
+  const applied = [];
+  const start = startAssetsCents(pos);
+  let peak = start;
+  let maxDd = 0;
+  let cursor = 0;
+  const last = Math.max(0, (bars?.length || 1) - 1);
+  for (let i = 0; i < (bars?.length || 0); i += 1) {
+    const price = priceAt(bars, i);
+    while (cursor < ordered.length && ordered[cursor].index === i) {
+      const t = ordered[cursor];
+      cursor += 1;
+      if (!Number.isInteger(price)) continue;
+      const next = applyTrade(pos, { side: t.side, priceCents: price, index: i });
+      if (!next.ok) continue;
+      pos = next.pos;
+      applied.push({ side: t.side, index: i, priceCents: price, seq: t.seq ?? applied.length + 1 });
+    }
+    if (!Number.isInteger(price)) continue;
+    const eq = equityCents(pos, price);
+    if (eq > peak) peak = eq;
+    const dd = start > 0 ? (peak - eq) / start : 0;
+    if (dd > maxDd) maxDd = dd;
+  }
+  while (cursor < ordered.length) cursor += 1;
+  const close = priceAt(bars, last);
+  const settled = settleIntraday(pos, close);
+  const buys = applied.filter((t) => t.side === "buy").length;
+  const sells = applied.filter((t) => t.side === "sell").length;
+  return {
+    pos,
+    trades: applied,
+    ...settled,
+    returnPpm: intradayReturnPpm(settled.tReturn),
+    mdd: maxDd,
+    mddPpm: Math.round(maxDd * 1_000_000),
+    buyCount: buys,
+    sellCount: sells,
+  };
+}
+
+/** Live mark at `index` (inclusive), using only trades on or before that minute. */
+export function liveIntradayMark(prevCloseCents, bars, trades, index) {
+  const end = Math.max(0, Math.min(index, (bars?.length || 1) - 1));
+  const slice = (bars || []).slice(0, end + 1);
+  const replay = replayIntradayPosition(prevCloseCents, slice, (trades || []).filter((t) => t.index <= end));
+  return {
+    returnRatio: replay.tReturn,
+    returnPpm: replay.returnPpm,
+    shares: replay.pos.shares,
+    cashCents: replay.pos.cashCents,
+    priceCents: priceAt(slice, end),
+    canBuy: replay.pos.shares < 2 && Number.isInteger(replay.priceCents) && replay.pos.cashCents >= replay.priceCents,
+    canSell: replay.pos.shares > 0,
+  };
+}
+
+export function tradeRejectMessage(reason) {
+  if (reason === "full") return "最多同时持有两份";
+  if (reason === "cash") return "现金不够按现在的价格再买一整份";
+  if (reason === "empty") return "现在没有仓位可卖";
+  if (reason === "future") return "还没走到这一分钟";
+  if (reason === "late") return "这一分钟已经过去了";
+  if (reason === "early") return "倒计时还没结束";
+  if (reason === "closed") return "这局已经结束";
+  return "这一笔没成交";
+}
+
+function avg(closes, index) {
+  let sum = 0;
+  let n = 0;
+  for (let i = 0; i <= index; i += 1) {
+    if (!Number.isInteger(closes[i])) continue;
+    sum += closes[i];
+    n += 1;
+  }
+  return n ? sum / n : null;
+}
+
+/**
+ * @returns {'buy'|'sell'|null}
+ */
+export function decideIntradayBotTrade({
+  style = "mean-revert",
+  closes,
+  index,
+  shares,
+  cashCents,
+  priceCents,
+  lastTradeIndex = -999,
+  entryCents = null,
+} = {}) {
+  if (!Number.isInteger(index) || index < 0) return null;
+  if (!Number.isInteger(priceCents) || priceCents <= 0) return null;
+  const price = priceCents;
+  const held = Number(shares) || 0;
+  const cash = Number(cashCents) || 0;
+  const gap = index - Number(lastTradeIndex);
+
+  if (style === "swing") {
+    if (index < 6 || gap < 3) return null;
+    const mom = closes[index] - closes[index - 4];
+    const prev = closes[index - 1] - closes[index - 5];
+    if (prev <= 0 && mom > 0 && held < 2 && cash >= price) return "buy";
+    if (prev >= 0 && mom < 0 && held > 0) return "sell";
+    return null;
+  }
+
+  if (style === "chase") {
+    if (index < 5 || gap < 2) return null;
+    if (held > 0 && Number.isInteger(entryCents) && price <= Math.floor(entryCents * 0.996)) return "sell";
+    const rising = closes[index] > closes[index - 1] && closes[index - 1] > closes[index - 2];
+    let recentHigh = closes[index];
+    for (let i = Math.max(0, index - 8); i <= index; i += 1) {
+      if (Number.isInteger(closes[i]) && closes[i] > recentHigh) recentHigh = closes[i];
+    }
+    if (rising && price >= recentHigh && held < 2 && cash >= price) return "buy";
+    const falling = closes[index] < closes[index - 1] && closes[index - 1] < closes[index - 2] && closes[index - 2] < closes[index - 3];
+    if (falling && held > 1) return "sell";
+    return null;
+  }
+
+  // 杭州小韭菜: sell strength, buy weakness versus the running average.
+  if (index < 4 || gap < 4) return null;
+  const mean = avg(closes, index);
+  if (mean == null) return null;
+  if (price >= mean * 1.0015 && held >= 1) return "sell";
+  if (price <= mean * 0.9985 && held < 2 && cash >= price) return "buy";
+  return null;
+}
+
+export function intradayBotStyle(username) {
+  if (username === "__pvp_bot_1") return "mean-revert";
+  if (username === "__pvp_bot_2") return "swing";
+  if (username === "__pvp_bot_3") return "chase";
+  return "mean-revert";
+}
+
+export function intradayBotNickname(username) {
+  if (username === "__pvp_bot_1") return "杭州小韭菜";
+  if (username === "__pvp_bot_2") return "波段菠菜机";
+  if (username === "__pvp_bot_3") return "追涨小白条";
+  return "";
+}
+
+function yuan(cents) {
+  return Number.isInteger(cents) ? (cents / 100).toFixed(2) : "--";
+}
+
+function dayMove(bars, prevCloseCents) {
+  const prices = (bars || []).map((row) => (Array.isArray(row) ? row[0] : null)).filter((n) => Number.isInteger(n));
+  if (!prices.length || !Number.isInteger(prevCloseCents)) {
+    return { open: null, high: null, low: null, close: null, ret: null };
+  }
+  let high = prices[0];
+  let low = prices[0];
+  for (const p of prices) {
+    if (p > high) high = p;
+    if (p < low) low = p;
+  }
+  const close = prices[prices.length - 1];
+  return {
+    open: prices[0],
+    high,
+    low,
+    close,
+    ret: (close - prevCloseCents) / prevCloseCents,
+  };
+}
+
+/**
+ * Settlement copy: 走势 / 胜负 / 理论最佳. Identity is already public here.
+ */
+export function intradayReviewCopy({
+  name,
+  code,
+  date,
+  bars,
+  prevCloseCents,
+  meTrades = [],
+  outcome = null,
+  reason = null,
+  meReturn = null,
+  oppReturn = null,
+  meMdd = null,
+  oppMdd = null,
+} = {}) {
+  const move = dayMove(bars, prevCloseCents);
+  const who = name ? `${name}${code ? `（${code}）` : ""}` : "这只股票";
+  const when = date ? `${date} ` : "";
+  const trend = Number.isInteger(move.open)
+    ? `${when}${who}开盘 ${yuan(move.open)}，盘中最高 ${yuan(move.high)}、最低 ${yuan(move.low)}，收在 ${yuan(move.close)}，相对昨收 ${formatReturnPct(move.ret)}。`
+    : `${when}${who}的分时已经走完。`;
+  const meTxt = formatReturnPct(meReturn);
+  const oppTxt = formatReturnPct(oppReturn);
+  let verdict;
+  if (reason === "forfeit" && outcome === "win") verdict = "对手认输，你赢了。";
+  else if (reason === "forfeit" && outcome === "loss") verdict = "你点了认输，这局算你输。";
+  else if (reason === "completed_draw" || outcome === "draw") {
+    verdict = "两边的做 T 收益和最大回撤都一样，这局是平局，入场韭币退回。";
+  } else if (reason === "completed_drawdown" && outcome === "win") {
+    verdict = `两边做 T 收益同为 ${meTxt}。你的最大回撤更小，所以你赢了。`;
+  } else if (reason === "completed_drawdown" && outcome === "loss") {
+    verdict = `两边做 T 收益同为 ${meTxt}。你的最大回撤更大，所以你输了。`;
+  } else if (outcome === "win") {
+    verdict = `你的做 T 收益 ${meTxt}，对手 ${oppTxt}。你更高，所以你赢了。`;
+  } else if (outcome === "loss") {
+    verdict = `你的做 T 收益 ${meTxt}，对手 ${oppTxt}。对手更高，所以你输了。`;
+  } else {
+    verdict = "这局已经结束。";
+  }
+  if (Number.isFinite(meMdd) && Number.isFinite(oppMdd) && reason === "completed_drawdown") {
+    verdict += ` 回撤 ${formatReturnPct(-meMdd)} 对 ${formatReturnPct(-oppMdd)}。`;
+  }
+  const advice = intradaySellAdvice({
+    bars: bars || [],
+    prevCloseCents,
+    trades: meTrades,
+    times: INTRADAY_TIMES,
+  });
+  return { trend, verdict, theory: advice.text, plan: advice.plan };
+}
+
+export function compareRowBetter(key, me, opp) {
+  if (key === "mdd") {
+    if (!Number.isFinite(me) || !Number.isFinite(opp) || me === opp) return null;
+    return me < opp ? "me" : "opp";
+  }
+  if (!Number.isFinite(me) || !Number.isFinite(opp) || me === opp) return null;
+  return me > opp ? "me" : "opp";
+}

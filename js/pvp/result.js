@@ -46,6 +46,7 @@ function destroyChart() {
 /** Drop a result chart when the player leaves this screen. */
 export function releasePvpResult() {
   destroyChart();
+  import("./intraday-result.js").then((mod) => mod.releaseIntradayResultChart()).catch(() => {});
   shown = null;
   const dialog = document.getElementById("pvpWinDialog");
   if (dialog) dialog.hidden = true;
@@ -518,6 +519,47 @@ function wireBlock(view) {
 }
 
 function paintResultBody(view, { celebrate = false } = {}) {
+  const screen = document.getElementById("pvpResultScreen");
+  const intraday = view?.mode === "intraday";
+  screen?.classList.toggle("pvp-result-intraday", intraday);
+  const intraRoot = document.getElementById("pvpIntradayResult");
+  const home = document.getElementById("pvpResultHome");
+  const historyBtn = document.getElementById("pvpResultHistory");
+  if (home) home.hidden = !intraday;
+  if (historyBtn) historyBtn.hidden = intraday;
+  if (!intraday && intraRoot) {
+    intraRoot.hidden = true;
+    intraRoot.replaceChildren();
+    import("./intraday-result.js").then((mod) => mod.releaseIntradayResultChart()).catch(() => {});
+  }
+  const again = document.getElementById("pvpResultAgain");
+  if (again) again.dataset.mode = view?.mode || "daily";
+  if (intraday) {
+    text("pvpResultHeadline", resultHeadline(view));
+    if (intraRoot) {
+      import("./intraday-result.js")
+        .then((mod) => mod.mountIntradayResult(intraRoot, view))
+        .catch((err) => console.warn("intraday result failed", err));
+    }
+    wireReport(view);
+    if (again) {
+      again.hidden = !view?.opponent?.userId;
+      again.dataset.userId = view?.opponent?.userId ? String(view.opponent.userId) : "";
+      again.onclick = () => {
+        loadChunk(() => import("./lobby.js"))
+          .then((mod) => mod.challengeFromResult(again.dataset.userId, again.dataset.mode || "daily"))
+          .catch(() => {});
+      };
+    }
+    if (home && home.dataset.wired !== "1") {
+      home.dataset.wired = "1";
+      home.addEventListener("click", () => {
+        loadChunk(() => import("./lobby.js")).then((mod) => mod.showPvpLobby()).catch(() => {});
+      });
+    }
+    wireShareImage();
+    return;
+  }
   text("pvpResultHeadline", resultHeadline(view));
   text("pvpResultReason", view?.terminal?.reason ? reasonLabel(view.terminal.reason) : "");
   paintReturn("pvpResultMe", view?.me?.returnPpm);
@@ -545,13 +587,12 @@ function paintResultBody(view, { celebrate = false } = {}) {
   wireReport(view);
   wireGifts(view);
   wireBlock(view);
-  const again = document.getElementById("pvpResultAgain");
   if (again) {
     again.hidden = !view?.opponent?.userId;
     again.dataset.userId = view?.opponent?.userId ? String(view.opponent.userId) : "";
     again.onclick = () => {
       loadChunk(() => import("./lobby.js"))
-        .then((mod) => mod.challengeFromResult(again.dataset.userId))
+        .then((mod) => mod.challengeFromResult(again.dataset.userId, again.dataset.mode || "daily"))
         .catch(() => {});
     };
   }

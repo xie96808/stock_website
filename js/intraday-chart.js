@@ -133,7 +133,9 @@ export function buildIntradayOption(input) {
     ? input.progress
     : Math.min(bars.length, (Number.isFinite(input.index) ? input.index : 0) + 1);
   const geometry = intradayFrameGeometry(bars, prevCloseCents, progress);
-  const categories = INTRADAY_TIMES;
+  // Only label minutes that are actually in this series. A live PvP slice must
+  // not draw 15:00 while the clock is still on the morning bars.
+  const categories = INTRADAY_TIMES.slice(0, bars.length);
   const prev = yuan(prevCloseCents);
   const revealedCloses = bars.slice(0, geometry.revealed).map((row) => yuan(row[0]));
   const revealedVols = bars.slice(0, geometry.revealed).map((row) => row[1]);
@@ -230,8 +232,9 @@ export function buildIntradayOption(input) {
   const yMax = Math.max(...ys) + pad;
   const xMax = Math.max(0, bars.length - 1);
 
-  const markLineData = [
-    {
+  const markLineData = [];
+  if (input.showPrevClose !== false) {
+    markLineData.push({
       yAxis: prev,
       label: {
         formatter: "昨收",
@@ -241,8 +244,9 @@ export function buildIntradayOption(input) {
         fontSize: 11,
       },
       lineStyle: { type: "dashed", color: colors.mute, width: 1 },
-    },
-  ];
+    });
+  }
+  if (Array.isArray(input.extraMarkLines)) markLineData.push(...input.extraMarkLines);
   if (showNow && !geometry.settled) {
     markLineData.push({
       xAxis: geometry.tradeIndex,
@@ -400,7 +404,8 @@ export function buildIntradayOption(input) {
           data: markLineData,
         },
         markPoint: {
-          data: tradeMarks(input.trades, geometry.tradeIndex, colors),
+          data: tradeMarks(input.trades, geometry.tradeIndex, colors)
+            .concat(Array.isArray(input.extraMarks) ? input.extraMarks : []),
         },
         z: 3,
       },

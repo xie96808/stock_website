@@ -112,6 +112,7 @@ export function pvpMatchView({ match, players, viewerId, serverNow, pendingLocks
 
   const view = {
     matchId: match.id,
+    mode: match.mode || "daily",
     status: match.status,
     revision: match.revision ?? 0,
     serverNow,

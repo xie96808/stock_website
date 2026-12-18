@@ -5,7 +5,7 @@ import { isBlocked } from "./eligibility.js";
 import { isAvailable } from "./presence.js";
 
 const BOT_SEED = [
-  { username: "__pvp_bot_1", nickname: "做T机器神", avatarId: 2 },
+  { username: "__pvp_bot_1", nickname: "杭州小韭菜", avatarId: 2 },
   { username: "__pvp_bot_2", nickname: "波段菠菜机", avatarId: 7 },
   { username: "__pvp_bot_3", nickname: "追涨小白条", avatarId: 11 },
 ];
@@ -41,8 +41,12 @@ export function ensureBotsSeeded(db) {
       role, status, leaderboard_opt_in, jiu_coin_balance, is_bot
     ) VALUES (?, '!', ?, ?, 'user', 'active', 0, 10000000, 1)`
   );
+  const rename = db.prepare(
+    `UPDATE users SET nickname = ? WHERE username_normalized = ? AND is_bot = 1 AND nickname <> ?`
+  );
   for (const bot of BOT_SEED) {
     insert.run(bot.username, bot.nickname, bot.avatarId);
+    rename.run(bot.nickname, bot.username, bot.nickname);
   }
   return listBotUsers(db);
 }

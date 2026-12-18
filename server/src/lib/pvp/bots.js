@@ -56,7 +56,7 @@ export function tickBots(db, now = Date.now()) {
        FROM pvp_matches m
        JOIN pvp_match_players p ON p.match_id = m.id
        JOIN users u ON u.id = p.user_id AND u.is_bot = 1
-       WHERE m.status = 'playing'`
+       WHERE m.status = 'playing' AND COALESCE(m.mode, 'daily') = 'daily'`
     )
     .all();
 

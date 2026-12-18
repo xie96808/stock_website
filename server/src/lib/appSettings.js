@@ -46,6 +46,7 @@ export const SETTINGS_REGISTRY = {
   rewindTicketHoldCap: int("后悔券持有上限（转盘发放）", "feature", 1, 999, "超出时转盘改发韭币；管理员发放不受限"),
   pvpBattleEnabled: bool("实时对战", "pvp", "关闭后拒绝新对局；进行中对局不受影响"),
   pvpBotsEnabled: bool("对战陪练机器人", "pvp", "需开启实时对战"),
+  pvpIntradayEnabled: bool("分时对战", "pvp", "关闭后不能新开分时对战；进行中的分时对局仍会走完。和日 K 对战共用段位分"),
   pvpMaxActiveMatches: int("同时进行对局上限", "pvp", 1, 500),
   pvpEntryCost: int("入场韭币", "pvp", 1, 100000, "仅影响之后新开对局"),
   pvpWinReward: int("胜者奖励韭币", "pvp", 1, 100000, "仅影响之后新开对局"),

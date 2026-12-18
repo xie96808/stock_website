@@ -11,6 +11,7 @@ import { publicPlayerCard } from "./lobby.js";
 import { finishMatchInTx } from "./settlement.js";
 import { withImmediate } from "./tx.js";
 import { pvpMatchView } from "./view.js";
+import { buildIntradayView } from "./intradayMatch.js";
 
 const STALL_MS = 45_000;
 const AFK_LIMIT = 5;
@@ -202,6 +203,9 @@ function resolveInTx(db, { matchId, now }) {
   const match = db.prepare(`SELECT * FROM pvp_matches WHERE id = ?`).get(matchId);
   if (!match || match.status !== "playing") {
     return { ok: true, unchanged: true, status: match?.status || null };
+  }
+  if ((match.mode || "daily") === "intraday") {
+    return { ok: true, unchanged: true, intraday: true };
   }
   const k = match.resolved_rounds;
   if (k >= 29) return { ok: true, unchanged: true };
@@ -633,6 +637,17 @@ export function readMatchView(db, { matchId, viewerId, now }) {
     nicknames[player.user_id] = card.nickname;
     faces[player.user_id] = card;
   }
+  if ((match.mode || "daily") === "intraday" && match.snapshot_json) {
+    const intra = buildIntradayView(db, {
+      match,
+      players,
+      viewerId,
+      serverNow: now,
+      terminalType: settlement?.terminal_type || null,
+      faces,
+    });
+    return intra;
+  }
   const view = pvpMatchView({
     match,
     players,
@@ -643,6 +658,7 @@ export function readMatchView(db, { matchId, viewerId, now }) {
     nicknames,
     faces,
   });
+  if (view) view.mode = match.mode || "daily";
   if (view?.me && Number.isFinite(Number(view.me.ratingAfter))) {
     const games = db.prepare(`SELECT games FROM pvp_ratings WHERE user_id = ?`).get(viewerId);
     const title = titleForRating(Number(view.me.ratingAfter), Number(games?.games) || 0);

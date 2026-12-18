@@ -179,6 +179,7 @@ export function gamesConfigPayload() {
       coinBoard: !!config.coinBoardEnabled,
       pvpBattle: !!config.pvpBattleEnabled,
       pvpBots: !!(config.pvpBattleEnabled && config.pvpBotsEnabled),
+      pvpIntraday: !!(config.pvpBattleEnabled && config.pvpIntradayEnabled),
       adminPublic: false,
       adminEnabled: !!config.adminEnabled,
     },

@@ -255,6 +255,15 @@ export const config = {
    */
   pvpBotsEnabled:
     process.env.PVP_BOTS_ENABLED === "1" || process.env.PVP_BOTS_ENABLED === "true",
+  /**
+   * 分时对战 inside realtime PvP. Default ON with PvP. Set PVP_INTRADAY_ENABLED=0
+   * to refuse new intraday challenges and share links. Matches already started still finish.
+   */
+  pvpIntradayEnabled: (() => {
+    const raw = process.env.PVP_INTRADAY_ENABLED;
+    if (raw == null || raw === "") return true;
+    return raw === "1" || raw === "true";
+  })(),
   /** Concurrent bot matches soft cap (humans preferred near room limit). */
   pvpMaxBotMatches: envInt("PVP_MAX_BOT_MATCHES", 3),
   /** Refuse new bot matches when active rooms >= maxActive - reserve. */
@@ -330,6 +339,7 @@ export const OVERRIDABLE_KEYS = [
   "rewindTicketHoldCap",
   "pvpBattleEnabled",
   "pvpBotsEnabled",
+  "pvpIntradayEnabled",
   "pvpMaxActiveMatches",
   "pvpEntryCost",
   "pvpWinReward",

@@ -8,6 +8,7 @@ import { mountRankHelp } from "./rank-help.js";
 import { fillDossier, rankTitleWithIcon } from "./profile-battle.js";
 import { mountBattleCover, setPvpAvatar } from "./bot-art.js";
 import { holdPvpSocket, pvpEnabled, pvpFetch, startPoll, whenAuthReady } from "./transport.js";
+import { setInviteMode } from "./invite-share.js";
 import { loadChunk } from "../chunk-reload.js";
 import { setTitleChip } from "../title-pure.js";
 
@@ -21,6 +22,8 @@ let presenceReannouncing = false;
 let stopPresenceBeat = null;
 let presenceChain = Promise.resolve();
 let waitingOutbound = false;
+let selectedMode = "daily";
+let intradayOpen = true;
 let latestState = null;
 let acceptingNew = true;
 let respondInFlight = false;
@@ -200,12 +203,16 @@ function dropChallengeKey(userId) {
 export async function sendChallenge(userId, button = null) {
   const id = Number(userId);
   if (!Number.isInteger(id) || id <= 0) return;
+  if (selectedMode === "intraday" && !intradayOpen) {
+    setError("分时对战未开放");
+    return;
+  }
   setError("");
   if (button) setCtlState(button, "loading", { syncImg: false });
   try {
     const res = await pvpFetch("/pvp/challenges", {
       method: "POST",
-      body: { toUserId: id },
+      body: { toUserId: id, mode: selectedMode },
       idempotencyKey: challengeKey(id),
     });
     dropChallengeKey(id);
@@ -226,8 +233,8 @@ export async function sendChallenge(userId, button = null) {
   }
 }
 
-export async function challengeFromResult(userId) {
-  await showPvpLobby();
+export async function challengeFromResult(userId, mode = "daily") {
+  await showPvpLobby({ mode });
   if (userId) await sendChallenge(userId);
 }
 
@@ -386,7 +393,8 @@ function renderInvites(state) {
     row.className = "pvp-invite";
     const text = document.createElement("p");
     const left = remainingMs(state.outbound.expiresAt, state.serverNow, Date.now());
-    text.textContent = `已向 ${state.outbound.nickname || "对手"} 发出约战 · 剩余 ${formatRemain(left)}`;
+    const outboundMode = state.outbound.mode === "intraday" ? "分时" : "日 K";
+    text.textContent = `已向 ${state.outbound.nickname || "对手"} 发出${outboundMode}约战 · 剩余 ${formatRemain(left)}`;
     const button = document.createElement("button");
     button.type = "button";
     button.className = "pvp-btn ctl ctl-secondary";
@@ -404,7 +412,8 @@ function renderInvites(state) {
     const text = document.createElement("p");
     const who = document.createElement("strong");
     who.textContent = card.nickname || "对手";
-    text.append(who, document.createTextNode(" 邀请你对战"));
+    const inboundMode = card.mode === "intraday" ? "分时对战" : "日 K 对战";
+    text.append(who, document.createTextNode(` 邀请你${inboundMode}`));
     const accept = document.createElement("button");
     accept.type = "button";
     accept.className = "pvp-btn pvp-btn-primary ctl ctl-primary";
@@ -536,6 +545,32 @@ function paintLobbyMe(state) {
 }
 
 
+function modeName(mode) {
+  return mode === "intraday" ? "分时对战" : "日 K 对战";
+}
+
+function paintModeSwitch() {
+  const daily = document.getElementById("pvpModeDaily");
+  const intra = document.getElementById("pvpModeIntraday");
+  const next = document.getElementById("pvpModeNext");
+  const active = selectedMode === "intraday" && intradayOpen ? "intraday" : "daily";
+  selectedMode = active;
+  for (const btn of [daily, intra]) {
+    if (!btn) continue;
+    const on = btn.dataset.mode === active;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    const state = btn.querySelector(".pvp-mode-state");
+    if (state) state.textContent = on ? "当前选择" : "点击切换";
+  }
+  if (intra) {
+    intra.disabled = !intradayOpen;
+    intra.classList.toggle("is-disabled", !intradayOpen);
+  }
+  if (next) next.textContent = `接下来发起的约战 / 分享按：${modeName(active)}`;
+  setInviteMode(active);
+}
+
 function paintLobbyRules(economy) {
   const entry = Number(economy?.entryCost);
   const win = Number(economy?.winReward);
@@ -545,14 +580,35 @@ function paintLobbyRules(economy) {
   const coin = (n) => `<span class="jiu-coin-amt"><span class="jiu-price-num">${n}</span>${coinIconHtml({ size: 14 })}</span>`;
   const list = document.querySelector("#pvpLobbyScreen .pvp-rules");
   if (!list) return;
-  list.innerHTML = [
+  const shared = `<li>分时对战和日 K 对战共用同一套段位分。</li>`;
+  const pay = [
     `<li>双方各付 ${coin(entryCost)}。</li>`,
     `<li>胜者到账 ${coin(winReward)}（净赚 ${coin(net)}），负者净减 ${coin(entryCost)}。</li>`,
-  ].join("");
+  ];
+  if (selectedMode === "intraday") {
+    list.innerHTML = [
+      `<li>分时对战：同一天的分时走势，两个人同时做 T，比收盘时的做 T 收益。</li>`,
+      ...pay,
+      shared,
+    ].join("");
+  } else {
+    list.innerHTML = [
+      `<li>日 K 对战：同一段日 K，两个人各做各的决定，比最终收益。</li>`,
+      ...pay,
+      shared,
+    ].join("");
+  }
+  const lead = document.getElementById("pvpLobbyLead");
+  if (lead) {
+    lead.textContent = selectedMode === "intraday"
+      ? "同一天的分时，两个人同时做 T。打开应用就能被约到。"
+      : "同一段行情，两个人各做各的决定。打开应用就能被约到。";
+  }
 }
 
 function renderState(state) {
   latestState = state;
+  paintModeSwitch();
   paintLobbyRules(state.economy);
   const eligibility = document.getElementById("pvpLobbyEligibility");
   if (eligibility) {
@@ -689,6 +745,20 @@ function wireLobby() {
   weChatBtn?.addEventListener("click", () => {
     withMiniBusy(weChatBtn, () => sendInviteToWeChat({ note: shareNote() })).catch(() => {});
   });
+  document.getElementById("pvpModeDaily")?.addEventListener("click", () => {
+    selectedMode = "daily";
+    paintModeSwitch();
+    paintLobbyRules(latestState?.economy);
+  });
+  document.getElementById("pvpModeIntraday")?.addEventListener("click", () => {
+    if (!intradayOpen) {
+      setError("分时对战未开放");
+      return;
+    }
+    selectedMode = "intraday";
+    paintModeSwitch();
+    paintLobbyRules(latestState?.economy);
+  });
   mountRankHelp();
   document.addEventListener("stockgame:auth-changed", () => {
     if (showing) refresh().catch(() => {});
@@ -698,7 +768,21 @@ function wireLobby() {
   });
 }
 
-export async function showPvpLobby({ instant = false } = {}) {
+async function loadIntradayFlag() {
+  try {
+    const res = await fetch("/api/v1/config", {
+      credentials: "same-origin",
+      headers: { Accept: "application/json" },
+    });
+    const json = await res.json().catch(() => ({}));
+    intradayOpen = json?.data?.features?.pvpIntraday !== false;
+  } catch {
+    intradayOpen = true;
+  }
+}
+
+export async function showPvpLobby({ instant = false, mode = null } = {}) {
+  selectedMode = mode === "intraday" ? "intraday" : "daily";
   const lobby = document.getElementById("pvpLobbyScreen");
   if (instant) lobby?.classList.add("pvp-instant");
   else lobby?.classList.remove("pvp-instant");
@@ -729,6 +813,9 @@ export async function showPvpLobby({ instant = false } = {}) {
   }
   await whenAuthReady();
   if (!showing) return;
+  await loadIntradayFlag();
+  if (selectedMode === "intraday" && !intradayOpen) selectedMode = "daily";
+  paintModeSwitch();
   try {
     await refresh();
   } catch (err) {

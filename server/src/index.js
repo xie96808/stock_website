@@ -4,10 +4,11 @@ import { createApp } from "./app.js";
 import { openDb } from "./db/connection.js";
 import { expireDueReady, expirePendingChallenges } from "./lib/pvp/challenges.js";
 import { tickBots } from "./lib/pvp/bots.js";
+import { tickIntraday } from "./lib/pvp/intradayMatch.js";
 import { pruneHeartbeats, scanDueMatches } from "./lib/pvp/match.js";
 import { prunePresence } from "./lib/pvp/presence.js";
 import { startGuestCleanup } from "./lib/guestCleanup.js";
-import { attachPvpRealtime, noteLobbyChanged, noteMatchChanged, sweepPvpTickets } from "./lib/pvp/realtime.js";
+import { attachPvpRealtime, noteIntradayLive, noteLobbyChanged, noteMatchChanged, sweepPvpTickets } from "./lib/pvp/realtime.js";
 
 const app = createApp({ skipStatic: config.skipStatic });
 const server = http.createServer(app);
@@ -39,6 +40,21 @@ const scanTimer = setInterval(() => {
   }
 }, 1000);
 scanTimer.unref();
+
+const intradayTimer = setInterval(() => {
+  try {
+    const db = openDb();
+    const now = Date.now();
+    const rows = tickIntraday(db, now);
+    for (const row of rows) {
+      if (row.live) noteIntradayLive(row.live);
+      if (row.finished || row.traded) noteMatchChanged(row.matchId);
+    }
+  } catch (err) {
+    console.error("pvp intraday tick failed:", err && err.message ? err.message : err);
+  }
+}, 250);
+intradayTimer.unref();
 startGuestCleanup();
 
 server.listen(config.port, "127.0.0.1", () => {

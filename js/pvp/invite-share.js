@@ -14,7 +14,16 @@ import { displayAvatarUrl, getAuthState, showToast } from "../auth.js";
 import { buildBattleSharePayload, PVP_INVITE_SHARE_TEXT } from "./copy.js";
 import { pvpFetch } from "./transport.js";
 
-let cached = null; // { payload, code, expiresAt }
+let cached = null; // { payload, code, expiresAt, mode }
+let inviteMode = "daily";
+
+/** Lobby mode switch. A different mode must not reuse the previous share code. */
+export function setInviteMode(mode) {
+  const next = mode === "intraday" ? "intraday" : "daily";
+  if (next === inviteMode) return;
+  inviteMode = next;
+  cached = null;
+}
 
 function fresh(entry, now = Date.now()) {
   if (!entry) return false;
@@ -24,11 +33,11 @@ function fresh(entry, now = Date.now()) {
 
 /** Resolves { title, text, url, clipboard, code }. Throws on server/link errors. */
 export async function getInvitePayload() {
-  if (fresh(cached)) return cached.payload;
-  const { data } = await pvpFetch("/pvp/shares", { method: "POST", body: {} });
+  if (fresh(cached) && cached.mode === inviteMode) return cached.payload;
+  const { data } = await pvpFetch("/pvp/shares", { method: "POST", body: { mode: inviteMode } });
   const payload = buildBattleSharePayload(data?.code, location.origin);
   if (!payload.url) throw new Error("没能生成分享链接");
-  cached = { payload: { ...payload, code: data.code }, code: data.code, expiresAt: data.expiresAt };
+  cached = { payload: { ...payload, code: data.code }, code: data.code, expiresAt: data.expiresAt, mode: inviteMode };
   return cached.payload;
 }
 
