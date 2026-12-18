@@ -162,6 +162,15 @@ export function setPvpCoalesceMs(ms) {
   coalesceMs = ms;
 }
 
+/** Per-seat intraday marks. Not coalesced: the 60s battle needs the live return promptly. */
+export function noteIntradayLive(payloads) {
+  if (!Array.isArray(payloads)) return;
+  for (const item of payloads) {
+    if (!item?.userId || !item.payload) continue;
+    deliver({ userIds: [item.userId], payload: item.payload });
+  }
+}
+
 export function noteMatchChanged(matchId) {
   if (!matchId) return;
   schedule(`match:${matchId}`, () => {

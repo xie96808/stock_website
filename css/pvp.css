@@ -2607,3 +2607,289 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ── 选择对战模式 ─────────────────────────────────────────────── */
+.pvp-mode-switch {
+  margin: 0.35rem 0 0.85rem;
+}
+.pvp-mode-kicker {
+  margin: 0 0 0.45rem;
+  font-family: var(--kaiti);
+  font-size: 1.02rem;
+  letter-spacing: 0.08em;
+}
+.pvp-mode-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+.pvp-mode-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-height: 8.6rem;
+  margin: 0;
+  padding: 0.7rem 0.65rem 0.6rem;
+  border: 1.6px solid var(--line);
+  border-radius: 16px 20px 14px 18px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  box-shadow: 2px 2px 0 rgba(44, 40, 36, 0.08);
+  cursor: pointer;
+}
+.pvp-mode-card.is-active {
+  border: var(--border-ink);
+  box-shadow: var(--shadow-nudge);
+}
+.pvp-mode-card.is-disabled {
+  opacity: 0.55;
+}
+.pvp-mode-art {
+  display: block;
+  width: 4.6rem;
+  height: 1.7rem;
+  color: var(--ink);
+}
+.pvp-mode-art svg { width: 100%; height: 100%; }
+.pvp-mode-art .is-up { fill: var(--gain-color, #e05252); }
+.pvp-mode-art .is-down { fill: var(--loss-color, #3db86a); }
+.pvp-mode-name {
+  font-family: var(--kaiti);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.pvp-mode-sub {
+  color: var(--ink-soft);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+.pvp-mode-state {
+  margin-top: auto;
+  font-size: 0.72rem;
+  color: var(--mute);
+}
+.pvp-mode-card.is-active .pvp-mode-state { color: var(--ink); font-weight: 700; }
+.pvp-mode-card.is-active .pvp-mode-state::before { content: "✓ "; }
+.pvp-mode-badge {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: var(--terra);
+  color: var(--terra-ink, #fff);
+  font-size: 0.68rem;
+  font-weight: 700;
+  transform: rotate(8deg);
+}
+.pvp-mode-next {
+  margin: 0.45rem 0 0;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.pvp-mode-tag {
+  display: inline-block;
+  margin-left: 0.35rem;
+  padding: 0.02rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+.pvp-mode-tag.is-intraday { color: #2f6f9f; border-color: #2f6f9f; }
+.pvp-mode-tag.is-daily { color: var(--ink-soft); }
+
+/* ── 分时对战进行中 ───────────────────────────────────────────── */
+.pvp-id-live {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 6.4rem;
+  line-height: 1.15;
+}
+.pvp-id-live[hidden] { display: none !important; }
+.pvp-id-live-kicker { font-size: 0.68rem; color: var(--mute); }
+#pvpIdOppReturn { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+#pvpIdOppReturn.positive, .pvp-id-mine.positive, .pvp-id-seat-ret.positive { color: var(--gain-color, #e05252); }
+#pvpIdOppReturn.negative, .pvp-id-mine.negative, .pvp-id-seat-ret.negative { color: var(--loss-color, #3db86a); }
+#pvpIdClock { font-size: 0.68rem; color: var(--ink-soft); }
+#pvpRoomScreen.pvp-room-intraday #pvpReadyClock,
+#pvpRoomScreen.pvp-room-intraday #pvpClock { display: none !important; }
+#pvpRoomScreen.pvp-room-intraday #pvpPlayPanel > :not(#pvpMsgPicker):not(#pvpTauntPicker) {
+  display: none !important;
+}
+#pvpRoomScreen.pvp-room-intraday #pvpPlayPanel {
+  margin: 0;
+  padding: 0;
+}
+#pvpRoomScreen.pvp-room-intraday #pvpMsgPicker:not([hidden]) {
+  display: grid !important;
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  z-index: 40;
+  max-height: 58vh;
+}
+.pvp-id-play { position: relative; }
+.pvp-id-play[hidden] { display: none !important; }
+.pvp-id-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.2rem 0 0.35rem;
+}
+.pvp-id-mine { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pvp-id-ind { margin-left: auto; font-size: 0.75rem; color: var(--mute); }
+.pvp-id-ind select {
+  margin-left: 0.25rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+}
+.pvp-id-msg {
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.2rem 0.6rem;
+  font: inherit;
+}
+.pvp-id-chart { width: 100%; height: 250px; }
+.pvp-id-hint { margin: 0.25rem 0 0.4rem; font-size: 0.75rem; color: var(--ink-soft); text-align: center; }
+.pvp-id-trade { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.pvp-id-trade .action-btn { min-height: 3rem; font-size: 1.05rem; }
+.pvp-id-countdown {
+  position: absolute;
+  inset: 2.2rem 0 auto;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  height: 250px;
+  font-family: var(--kaiti);
+  font-size: 4.5rem;
+  color: var(--ink);
+  pointer-events: none;
+  text-shadow: 0 2px 0 rgba(243, 234, 216, 0.9);
+}
+.pvp-id-countdown[hidden] { display: none !important; }
+
+/* 分时结算沿用日 K 的标题、对阵、礼物和段位分，只藏掉日 K 专属的 K 线复盘。 */
+#pvpResultScreen.pvp-result-intraday #pvpResultHoldBox,
+#pvpResultScreen.pvp-result-intraday #pvpResultAnalysis,
+#pvpResultScreen.pvp-result-intraday #pvpResultChart,
+#pvpResultScreen.pvp-result-intraday .pvp-chart-pan,
+#pvpResultScreen.pvp-result-intraday #pvpResultChartError,
+#pvpResultScreen.pvp-result-intraday #pvpResultCurve,
+#pvpResultScreen.pvp-result-intraday #pvpResultGaps {
+  display: none !important;
+}
+#pvpResultHome[hidden],
+#pvpResultHistory[hidden] { display: none !important; }
+.pvp-id-result { display: flex; flex-direction: column; gap: 0.75rem; }
+.pvp-id-banner {
+  padding: 0.85rem 0.75rem 0.7rem;
+  border: 1.6px solid var(--line);
+  border-radius: 18px 22px 16px 20px;
+  background: var(--card);
+  text-align: center;
+}
+.pvp-id-chips { display: flex; justify-content: center; gap: 0.4rem; margin: 0; }
+.pvp-id-chip {
+  padding: 0.08rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.pvp-id-headline {
+  margin: 0.35rem 0 0.15rem;
+  font-family: var(--kaiti);
+  font-size: 1.8rem;
+}
+.pvp-id-sub { margin: 0; color: var(--ink-soft); font-size: 0.86rem; }
+.pvp-id-sums { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; margin-top: 0.65rem; }
+.pvp-id-sum {
+  padding: 0.45rem 0.3rem;
+  border-radius: 12px;
+  background: var(--paper-2, #efe4cc);
+}
+.pvp-id-sum span, .pvp-id-sum small { display: block; color: var(--mute); font-size: 0.72rem; }
+.pvp-id-sum strong { font-size: 1.25rem; }
+.pvp-id-vs {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.35rem;
+  align-items: stretch;
+}
+.pvp-id-vs-mark { align-self: center; font-weight: 700; color: var(--mute); }
+.pvp-id-seat {
+  padding: 0.55rem 0.4rem;
+  border: 1.6px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  text-align: center;
+}
+.pvp-id-seat.is-win { border-color: #c9a227; box-shadow: 0 0 0 2px rgba(201, 162, 39, 0.35); }
+.pvp-id-seat.is-loss { filter: grayscale(0.35); opacity: 0.82; }
+.pvp-id-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+.pvp-id-seat-role, .pvp-id-seat-ret, .pvp-id-seat-coin { margin: 0.15rem 0; font-size: 0.72rem; }
+.pvp-id-seat-name { display: block; font-size: 0.95rem; }
+.pvp-id-card {
+  padding: 0.7rem 0.65rem;
+  border: 1.6px solid var(--line);
+  border-radius: 16px 20px 14px 18px;
+  background: var(--card);
+}
+.pvp-id-card h3 { margin: 0 0 0.45rem; font-family: var(--kaiti); font-size: 1.05rem; }
+.pvp-id-toggles { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.4rem; }
+.pvp-id-toggles button {
+  border: var(--border-ink);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0.12rem 0.55rem;
+  font: inherit;
+  font-size: 0.75rem;
+  box-shadow: 1px 1px 0 var(--line);
+}
+.pvp-id-toggles button[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.pvp-id-result-chart { width: 100%; height: 260px; }
+.pvp-id-legend, .pvp-id-note { font-size: 0.72rem; color: var(--mute); }
+.pvp-id-legend span { margin-right: 0.55rem; }
+.pvp-id-table, .pvp-id-trades { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.pvp-id-table th, .pvp-id-table td,
+.pvp-id-trades th, .pvp-id-trades td {
+  padding: 0.32rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.pvp-id-table th:first-child, .pvp-id-trades th:first-child,
+.pvp-id-table td:first-child, .pvp-id-trades td:first-child { text-align: left; }
+.pvp-id-table td.is-better { color: var(--gain-color, #e05252); font-weight: 700; }
+.pvp-id-stock { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.pvp-id-date { margin: 0.1rem 0 0.45rem; color: var(--mute); font-size: 0.8rem; }
+.pvp-id-review p { margin: 0.35rem 0; font-size: 0.86rem; line-height: 1.45; }
+.pvp-id-elo-kicker { margin: 0; color: var(--mute); font-size: 0.78rem; }
+.pvp-id-elo-num { display: block; margin: 0.2rem 0; font-size: 1.15rem; }
+.pvp-id-elo-range { margin: 0 0 0.4rem; color: var(--ink-soft); }
+.pvp-id-report-row { margin: 0.15rem 0 0.35rem; text-align: center; }
+.pvp-id-report { margin: 0 auto; }
+@media (max-width: 420px) {
+  .pvp-id-chart { height: 220px; }
+  .pvp-id-headline { font-size: 1.6rem; }
+  .pvp-mode-card { min-height: 8.2rem; padding: 0.55rem 0.5rem; }
+  .pvp-mode-name { font-size: 0.98rem; }
+}

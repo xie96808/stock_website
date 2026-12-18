@@ -199,6 +199,7 @@ function challengeCard(db, row, viewerId) {
     ...medalProp(other?.id),
     ...titleProp(other?.id),
     expiresAt: row.expires_at,
+    mode: row.mode || "daily",
   };
 }
 
@@ -302,7 +303,7 @@ export function listMyMatches(db, userId, { cursor = "", limit = 20 } = {}) {
   }
   const rows = db
     .prepare(
-      `SELECT m.id AS match_id, m.finished_at, m.status, m.terminal_reason,
+      `SELECT m.id AS match_id, m.finished_at, m.status, m.terminal_reason, m.mode AS mode,
               me.outcome, me.return_ppm, me.mdd_ppm, me.coin_delta, me.actual_rating_delta,
               opp.user_id AS opponent_id, ou.nickname AS opponent_nickname, ou.status AS opponent_status
        FROM pvp_match_players me
@@ -322,6 +323,7 @@ export function listMyMatches(db, userId, { cursor = "", limit = 20 } = {}) {
       matchId: row.match_id,
       finishedAt: row.finished_at,
       status: row.status,
+      mode: row.mode || "daily",
       terminalReason: row.terminal_reason,
       outcome: row.outcome,
       returnPpm: row.return_ppm,

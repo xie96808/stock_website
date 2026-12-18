@@ -647,6 +647,25 @@
                     <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpLobbyLogin" data-ctl-kind="primary" data-state="default"><span class="ctl-label">登录</span></button>
                 </div>
                 <div id="pvpLobbyMember" hidden>
+                    <section class="pvp-mode-switch" id="pvpModeSwitch" aria-labelledby="pvpModeKicker">
+                        <p class="pvp-mode-kicker" id="pvpModeKicker">选择对战模式</p>
+                        <div class="pvp-mode-cards">
+                            <button type="button" class="pvp-mode-card is-active" id="pvpModeDaily" data-mode="daily" aria-pressed="true">
+                                <span class="pvp-mode-art" aria-hidden="true"><svg viewBox="0 0 76 36"><rect x="4" y="14" width="8" height="16" class="is-up"/><rect x="16" y="6" width="8" height="24" class="is-down"/><rect x="28" y="12" width="8" height="18" class="is-up"/><rect x="40" y="4" width="8" height="26" class="is-down"/><rect x="52" y="16" width="8" height="14" class="is-up"/><rect x="64" y="9" width="8" height="21" class="is-down"/></svg></span>
+                                <span class="pvp-mode-name">日 K 对战</span>
+                                <span class="pvp-mode-sub">29 回合 · 每回合 30 秒<br>一局最长约 15 分钟</span>
+                                <span class="pvp-mode-state">当前选择</span>
+                            </button>
+                            <button type="button" class="pvp-mode-card" id="pvpModeIntraday" data-mode="intraday" aria-pressed="false">
+                                <span class="pvp-mode-badge">新</span>
+                                <span class="pvp-mode-art" aria-hidden="true"><svg viewBox="0 0 76 36"><path d="M4 24 C14 22 18 10 28 14 C38 18 44 8 54 12 C62 15 68 20 72 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
+                                <span class="pvp-mode-name">分时对战</span>
+                                <span class="pvp-mode-sub">一天分时实时播放<br>约 60 秒 · 随时买卖做 T</span>
+                                <span class="pvp-mode-state">点击切换</span>
+                            </button>
+                        </div>
+                        <p class="pvp-mode-next" id="pvpModeNext">接下来发起的约战 / 分享按：日 K 对战</p>
+                    </section>
                     <p id="pvpLobbyEligibility" hidden></p>
                     <div class="pvp-share-row" id="pvpShareRow" hidden>
                         <button type="button" class="pvp-btn ctl ctl-secondary pvp-share-big" id="pvpShareBtn" data-ctl-kind="secondary" data-state="default" hidden><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M4.5 15.8 C10 13.2 19.5 8.6 27.4 4.6 C25.2 11.8 22.6 20.4 20.3 27.2 C18.4 23.6 16.6 20.6 14.6 17.8 C11.2 17.2 7.8 16.6 4.5 15.8 Z"/><path d="M14.6 17.8 C18.2 14.4 22.4 9.8 27.4 4.6 M14.6 17.8 L14 24.6 C15.4 23.2 16.6 22 17.8 21"/></svg><span class="ctl-label">分享对战</span></button>
@@ -667,7 +686,7 @@
                     <p id="pvpLobbyBalance" class="pvp-dossier-balance"></p>
                 </div>
                 <div class="pvp-hub-about">
-                    <p class="pvp-lead">同一段行情，两个人各做各的决定。打开应用就能被约到。</p>
+                    <p class="pvp-lead" id="pvpLobbyLead">同一段行情，两个人各做各的决定。打开应用就能被约到。</p>
                     <ul class="pvp-rules">
                     <li>双方各付 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="14"></span></span>。</li>
                     <li>胜者到账 <span class="jiu-coin-amt"><span class="jiu-price-num">35</span><span data-jiu-coin-icon data-size="14"></span></span>（净赚 <span class="jiu-coin-amt"><span class="jiu-price-num">15</span><span data-jiu-coin-icon data-size="14"></span></span>），负者净减 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="14"></span></span>。</li>
@@ -696,6 +715,11 @@
                         </div>
                     </div>
                     <div class="pvp-battle-clock">
+                        <div class="pvp-id-live" id="pvpIdLive" hidden>
+                            <span class="pvp-id-live-kicker">对手收益</span>
+                            <strong id="pvpIdOppReturn">—</strong>
+                            <span id="pvpIdClock">即将开始</span>
+                        </div>
                         <div class="pvp-clock ctl-timer-ring ctl-timer-ring--segmented" id="pvpReadyClock" hidden>
                             <span class="ctl-timer-ring-fill" id="pvpReadyClockRing" aria-hidden="true"></span>
                             <span class="pvp-clock-kicker" id="pvpReadyClockKicker">准备剩余</span>
@@ -776,6 +800,28 @@
                     <div id="pvpChart" class="pvp-chart"></div>
                     <p class="pvp-mark-legend"><span class="is-me">红「买」/绿「卖」· 我</span><span class="is-opp">蓝△买 / 紫▽卖 · 对手</span></p>
                 </div>
+                <div id="pvpIntradayPanel" class="pvp-id-play" hidden>
+                    <div class="pvp-id-countdown" id="pvpIdCountdown" hidden>3</div>
+                    <div class="pvp-id-tools">
+                        <span id="pvpIdMine" class="pvp-id-mine neutral">我 +0.00%</span>
+                        <label class="pvp-id-ind">指标
+                            <select id="pvpIdIndicator" aria-label="分时指标">
+                                <option value="">关闭</option>
+                                <option value="avg">均价</option>
+                                <option value="macd">MACD</option>
+                                <option value="rsi">RSI</option>
+                                <option value="boll">BOLL</option>
+                            </select>
+                        </label>
+                        <button type="button" class="pvp-id-msg" id="pvpIdMsg" aria-label="消息">消息</button>
+                    </div>
+                    <div id="pvpIdChart" class="pvp-id-chart"></div>
+                    <p id="pvpIdHint" class="pvp-id-hint">每次一整份 · 不能暂停</p>
+                    <div class="pvp-id-trade">
+                        <button type="button" class="action-btn buy ctl ctl-buy" id="pvpIdBuy" data-ctl="buy" data-ctl-kind="buy" data-state="default"><span class="ctl-label">买入</span></button>
+                        <button type="button" class="action-btn sell ctl ctl-sell" id="pvpIdSell" data-ctl="sell" data-ctl-kind="sell" data-state="default"><span class="ctl-label">卖出</span></button>
+                    </div>
+                </div>
             </div>
             <div class="pvp-dialog" id="pvpLeaveDialog" hidden role="dialog" aria-modal="true" aria-labelledby="pvpLeaveTitle">
                 <div class="pvp-dialog-card">
@@ -846,6 +892,7 @@
                     </div>
                     <img class="pvp-settle-art" id="pvpResultRatingArt" src="assets/pvp/settle-rank-badge.png" width="96" height="96" alt="段位分插画">
                 </div>
+                <div id="pvpIntradayResult" hidden></div>
                 <div class="pvp-explain pvp-explain-with-art" id="pvpResultHoldBox" hidden>
                     <div class="pvp-explain-main">
                         <p class="pvp-explain-label">买入持有</p>
@@ -879,6 +926,7 @@
                 </div>
                 <div class="pvp-actions">
                     <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpResultAgain" data-ctl-kind="primary" data-state="default" hidden><span class="ctl-label">再次约战</span></button>
+                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultHome" data-ctl-kind="secondary" data-state="default" hidden><span class="ctl-label">返回大厅</span></button>
                     <button type="button" class="ctl ctl-share-save" id="pvpResultShareImage" data-ctl="share-save" data-ctl-kind="share-save" data-state="default" aria-label="保存分享图" title="保存分享图"></button>
                     <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultHistory" data-ctl-kind="secondary" data-state="default" onclick="showPvpHistory()"><span class="ctl-label">对战档案</span></button>
                 </div>

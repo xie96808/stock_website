@@ -89,7 +89,7 @@ test("seeded bots appear after humans when flag on; flag off hides them", () => 
   assert.equal(bots.length, 3);
   assert.deepEqual(
     bots.map((b) => b.nickname).sort(),
-    ["做T机器神", "波段菠菜机", "追涨小白条"].sort()
+    ["杭州小韭菜", "波段菠菜机", "追涨小白条"].sort()
   );
   assert.ok(bots.every((b) => !String(b.title || "").includes("机器人")));
   assert.ok(!JSON.stringify(lobby.entries).includes("机器人"));

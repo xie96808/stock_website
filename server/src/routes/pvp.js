@@ -8,12 +8,13 @@ import { createShareLink, joinShareLink } from "../lib/pvp/shares.js";
 import { listLobby, listMyMatches, lobbySummary, readMyStats, readPvpState } from "../lib/pvp/lobby.js";
 import { blockPlayer, fileReport, listBlocks, unblockPlayer } from "../lib/pvp/reports.js";
 import { forfeitMatch, lockAction, noteHeartbeat, readMatchView } from "../lib/pvp/match.js";
+import { livePayloads, lockIntradayTrade } from "../lib/pvp/intradayMatch.js";
 import { listIncoming, sendReaction } from "../lib/pvp/reactions.js";
 import { sendTaunt } from "../lib/pvp/taunts.js";
 import { sendSticker } from "../lib/pvp/stickers.js";
 import { isChallengeableTarget } from "../lib/pvp/botUsers.js";
 import { isAvailable, setAvailable, touchPresence } from "../lib/pvp/presence.js";
-import { issueWsTicket, noteChallengeChanged, noteLobbyChanged, noteMatchChanged, noteMatchSticker, noteMatchTaunt } from "../lib/pvp/realtime.js";
+import { issueWsTicket, noteChallengeChanged, noteIntradayLive, noteLobbyChanged, noteMatchChanged, noteMatchSticker, noteMatchTaunt } from "../lib/pvp/realtime.js";
 import { requireUser } from "../middleware/request.js";
 
 const router = Router();
@@ -121,6 +122,46 @@ router.post("/pvp/matches/:id/actions", requireUser, (req, res) => {
   });
 });
 
+router.post("/pvp/matches/:id/trades", requireUser, (req, res) => {
+  const body = objectBody(req, res);
+  if (!body) return;
+  const extra = Object.keys(body).filter((key) => key !== "side" && key !== "barIndex");
+  if (extra.length) return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
+  let result;
+  try {
+    result = lockIntradayTrade(openDb(), {
+      matchId: req.params.id,
+      userId: req.user.id,
+      side: body.side,
+      barIndex: body.barIndex,
+      commandKey: idempotencyKey(req),
+      now: Date.now(),
+    });
+  } catch (err) {
+    console.error("pvp intraday trade failed:", err && err.message ? err.message : err);
+    return fail(res, 500, "RESOLVE_FAILED", "成交没能保存");
+  }
+  if (!result?.ok) return sendDeny(res, result);
+  noteMatchChanged(req.params.id);
+  if (result.accepted) {
+    const match = openDb().prepare(`SELECT * FROM pvp_matches WHERE id = ?`).get(req.params.id);
+    if (match?.status === "playing") noteIntradayLive(livePayloads(openDb(), match, Date.now()));
+  }
+  return ok(res, {
+    accepted: result.accepted === true,
+    side: result.side,
+    barIndex: result.barIndex,
+    priceCents: result.priceCents,
+    revision: result.revision,
+    shares: result.shares,
+    cashCents: result.cashCents,
+    returnRatio: result.returnRatio,
+    canBuy: result.canBuy,
+    canSell: result.canSell,
+    unchanged: result.unchanged === true,
+  });
+});
+
 router.post("/pvp/matches/:id/forfeit", requireUser, (req, res) => {
   const body = objectBody(req, res);
   if (!body) return;
@@ -180,14 +221,16 @@ router.post("/pvp/shares", requireUser, (req, res) => {
   if (!config.pvpBattleEnabled) return fail(res, 403, "FEATURE_DISABLED", "对战未开放");
   const body = objectBody(req, res);
   if (!body) return;
-  if (Object.keys(body).length) return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
+  const extra = Object.keys(body).filter((key) => key !== "mode");
+  if (extra.length) return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
   const perUser = consumeRateLimit(`pvp:share:u:${req.user.id}`, 6, 60_000);
   if (!perUser.ok) return rateLimitFail(res, perUser.retryAfterSec, "分享过于频繁");
-  const result = createShareLink(openDb(), { userId: req.user.id, now: Date.now() });
+  const result = createShareLink(openDb(), { userId: req.user.id, now: Date.now(), mode: body.mode });
   if (!result?.ok) return sendDeny(res, result);
   return ok(res, {
     code: result.code,
     expiresAt: result.expiresAt,
+    mode: result.mode || body.mode || "daily",
     replay: result.replay === true,
   }, result.created ? 201 : 200);
 });
@@ -215,7 +258,7 @@ router.post("/pvp/challenges", requireUser, (req, res) => {
   if (!config.pvpBattleEnabled) return fail(res, 403, "FEATURE_DISABLED", "对战未开放");
   const body = objectBody(req, res);
   if (!body) return;
-  const extra = Object.keys(body).filter((key) => key !== "toUserId");
+  const extra = Object.keys(body).filter((key) => key !== "toUserId" && key !== "mode");
   if (extra.length) return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
   const perUser = consumeRateLimit(`pvp:challenge:u:${req.user.id}`, 6, 60_000);
   if (!perUser.ok) return rateLimitFail(res, perUser.retryAfterSec, "约战过于频繁");
@@ -228,6 +271,7 @@ router.post("/pvp/challenges", requireUser, (req, res) => {
     toUserId: body.toUserId,
     createKey: idempotencyKey(req),
     now: Date.now(),
+    mode: body.mode,
   });
   if (!result?.ok) return sendDeny(res, result);
   noteChallengeChanged(result.challenge.id, [result.challenge.from_user_id, result.challenge.to_user_id]);

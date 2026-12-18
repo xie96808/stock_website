@@ -18,18 +18,29 @@ import { actionKey, clearActionKeys, holdPvpSocket, pvpFetch, startPoll } from "
 import { rankTitleWithIcon } from "./profile-battle.js";
 import { setTitleChip } from "../title-pure.js";
 import { initRoomCosmetics, renderStickerTray, onStickerEvent, maybePlayEntrance, clearStickerPops, warmRoomCosmetics } from "./cosmetics-ui.js";
+import {
+  onIntradayLive,
+  stopIntradayRoom,
+  syncIntradayRoom,
+  tickIntradayRoom,
+  wireIntradayRoom,
+} from "./intraday-room.js";
 
 function stake(amount) {
   return `<span class="jiu-coin-amt"><span class="jiu-price-num">${amount}</span>${coinIconHtml({ size: 16 })}</span>`;
 }
 
-function readyCopyFrom(economy) {
+function readyCopyFrom(economy, mode) {
   const entry = Number(economy?.entryCost);
   const win = Number(economy?.winReward);
   const entryCost = Number.isFinite(entry) && entry > 0 ? entry : 20;
   const winReward = Number.isFinite(win) && win > 0 ? win : 35;
   const net = winReward - entryCost;
-  return `双方各付 ${stake(entryCost)}。胜者到账 ${stake(winReward)}（净赚 ${stake(net)}），负者净减 ${stake(entryCost)}，平局退回 ${stake(entryCost)}。一局最长约 15 分钟。切到后台后，计时仍按服务器继续。`;
+  const money = `双方各付 ${stake(entryCost)}。胜者到账 ${stake(winReward)}（净赚 ${stake(net)}），负者净减 ${stake(entryCost)}，平局退回 ${stake(entryCost)}。`;
+  if (mode === "intraday") {
+    return `分时对战，约 60 秒。${money}准备好后有 3 秒倒计时。切到后台不会认输，持仓会一直拿到收盘。`;
+  }
+  return `${money}一局最长约 15 分钟。切到后台后，计时仍按服务器继续。`;
 }
 
 let matchId = null;
@@ -332,6 +343,7 @@ export function leavePvpRoom({ deferChart = false } = {}) {
   showTauntBubble("me", "");
   showTauntBubble("opp", "");
   clearStickerPops();
+  stopIntradayRoom();
   if (deferChart) window.setTimeout(() => destroyChart(), 0);
   else destroyChart();
 }
@@ -427,6 +439,10 @@ function paintClock() {
     return;
   }
   if (view.status !== "playing") return;
+  if (view.mode === "intraday") {
+    tickIntradayRoom(view, fetchedAt);
+    return;
+  }
   const opensIn = remainingMs(view.opensAt, view.serverNow, fetchedAt);
   const left = remainingMs(view.deadlineAt, view.serverNow, fetchedAt);
   const waiting = opensIn != null && opensIn > 0;
@@ -709,9 +725,18 @@ function paintTopClocks(status) {
 
 let entrySyncedFor = "";
 
+function clearIntradayChrome() {
+  document.getElementById("pvpRoomScreen")?.classList.remove("pvp-room-intraday");
+  const panel = document.getElementById("pvpIntradayPanel");
+  if (panel) panel.hidden = true;
+  const live = document.getElementById("pvpIdLive");
+  if (live) live.hidden = true;
+}
+
 function render() {
   const ready = document.getElementById("pvpReadyPanel");
   const play = document.getElementById("pvpPlayPanel");
+  clearIntradayChrome();
   paintSeats();
   paintSeatStates();
   if (view?.status === "waiting_ready") {
@@ -719,7 +744,7 @@ function render() {
     if (play) play.hidden = true;
     paintTopClocks("waiting_ready");
     setText("pvpRoomHeadline", "准备");
-    setHtml("pvpReadyCopy", readyCopyFrom(view.economy));
+    setHtml("pvpReadyCopy", readyCopyFrom(view.economy, view.mode));
     paintReadyMark("pvpReadyMarkMe", !!view.me?.ready, true);
     paintReadyMark("pvpReadyMarkOpp", !!view.opponent?.ready, true);
     const readyBtn = document.getElementById("pvpReadyBtn");
@@ -733,6 +758,24 @@ function render() {
       else setCtlState(readyBtn, readyBtn.disabled ? "disabled" : "default", { syncImg: false, forceDisabled: false });
     }
     if (cancelBtn) cancelBtn.hidden = !view.me?.ready;
+  } else if (view?.status === "playing" && view?.mode === "intraday") {
+    document.getElementById("pvpRoomScreen")?.classList.add("pvp-room-intraday");
+    if (ready) ready.hidden = true;
+    if (play) play.hidden = false;
+    const panel = document.getElementById("pvpIntradayPanel");
+    if (panel) panel.hidden = false;
+    const live = document.getElementById("pvpIdLive");
+    if (live) live.hidden = false;
+    paintTopClocks("");
+    setText("pvpRoomHeadline", "分时对战");
+    if (matchId && entrySyncedFor !== matchId) {
+      entrySyncedFor = matchId;
+      try { refreshJiuCoinStatus()?.catch?.(() => {}); } catch { /* best effort */ }
+    }
+    syncIntradayRoom(view, fetchedAt);
+    paintClock();
+    updateCustomTauntControls();
+    return;
   } else if (view?.status === "playing") {
     if (ready) ready.hidden = true;
     if (play) play.hidden = false;
@@ -878,6 +921,14 @@ function onSocket(msg) {
   }
   if (msg.t === "match.sticker") {
     onStickerEvent(msg);
+    return;
+  }
+  if (msg.t === "intraday.live") {
+    if (view?.mode !== "intraday" || view.status !== "playing") return;
+    view = onIntradayLive(msg, view);
+    fetchedAt = Date.now();
+    tickIntradayRoom(view, fetchedAt);
+    if (msg.phase === "closed") refresh().catch(() => {});
     return;
   }
   if (msg.t !== "match.changed") return;
@@ -1067,6 +1118,11 @@ function wireRoom() {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && matchId) refresh().catch(() => {});
   });
+  wireIntradayRoom(
+    () => view,
+    (next) => { view = next; },
+    () => refresh()
+  );
 }
 
 export async function showPvpRoom(id, seed) {
