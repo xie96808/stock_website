@@ -9,14 +9,21 @@ import {
   decideIntradayBotTrade,
   intradayBotNickname,
   intradayBotStyle,
+  intradayBuyAllowed,
   intradayClock,
   intradayReviewCopy,
+  intradayTradeButtons,
+  liveIntradayMark,
+  pvpPlaybackProgress,
+  pvpPositionHint,
   replayIntradayPosition,
+  revealedIntradayBars,
+  stepVisualProgress,
 } from "../../shared/pvpIntraday.js";
 import { decideCompletedWinner } from "../../shared/pvpMetrics.js";
 import { intradayResultMarkup } from "../../js/pvp/intraday-result.js";
 import { INTRADAY_BAR_COUNT } from "../../shared/intraday.js";
-import { buildIntradayOption } from "../../js/intraday-chart.js";
+import { PVP_CHART_LAYOUT, buildIntradayOption, intradayFrameGeometry, intradaySeriesPatch } from "../../js/intraday-chart.js";
 
 const root = new URL("../../", import.meta.url);
 
@@ -54,7 +61,7 @@ function playBot(style, closes) {
       entryCents: entry,
       tradeCount: count,
     });
-    if (side === "buy" && shares < 2 && cash >= closes[i]) {
+    if (side === "buy" && shares < 2) {
       shares += 1;
       cash -= closes[i];
       last = i;
@@ -87,6 +94,26 @@ test("bots: mean-revert sells strength, swing buys a turn, chase cuts a loss", (
     priceCents: 10400,
     lastTradeIndex: -999,
   }), "sell");
+  const dip = Array.from({ length: 48 }, () => 10000);
+  dip[40] = 9900;
+  assert.equal(decideIntradayBotTrade({
+    style: "mean-revert",
+    closes: dip,
+    index: 40,
+    shares: 1,
+    cashCents: 100,
+    priceCents: 9900,
+    lastTradeIndex: -999,
+  }), "buy");
+  assert.equal(decideIntradayBotTrade({
+    style: "mean-revert",
+    closes: dip,
+    index: 40,
+    shares: 0,
+    cashCents: -400,
+    priceCents: 9900,
+    lastTradeIndex: -999,
+  }), "buy");
   const swing = Array.from({ length: 32 }, () => 10000);
   swing[22] = 10000;
   swing[23] = 9940;
@@ -102,6 +129,15 @@ test("bots: mean-revert sells strength, swing buys a turn, chase cuts a loss", (
     index: 29,
     shares: 1,
     cashCents: 20000,
+    priceCents: swing[29],
+    lastTradeIndex: -999,
+  }), "buy");
+  assert.equal(decideIntradayBotTrade({
+    style: "swing",
+    closes: swing,
+    index: 29,
+    shares: 1,
+    cashCents: 50,
     priceCents: swing[29],
     lastTradeIndex: -999,
   }), "buy");
@@ -268,4 +304,90 @@ test("lobby markup has the mode switcher above 分享对战", () => {
   const room = readFileSync(new URL("js/pvp/room.js", root), "utf8");
   assert.doesNotMatch(room, /pagehide/);
   assert.match(room, /intraday\.live/);
+});
+
+test("0 or 1 share can buy even when the print is above cash", () => {
+  assert.deepEqual(
+    intradayTradeButtons({ status: "playing", phase: "play", shares: 1 }),
+    { buy: true, sell: true },
+  );
+  assert.deepEqual(
+    intradayTradeButtons({ status: "playing", phase: "play", shares: 0 }),
+    { buy: true, sell: false },
+  );
+  assert.deepEqual(
+    intradayTradeButtons({ status: "playing", phase: "play", shares: 2 }),
+    { buy: false, sell: true },
+  );
+  assert.deepEqual(
+    intradayTradeButtons({ status: "playing", phase: "countdown", shares: 0 }),
+    { buy: false, sell: false },
+  );
+  assert.equal(intradayBuyAllowed(1), true);
+  assert.match(pvpPositionHint(0), /当前空仓 · 可再买 1 份/);
+  assert.match(pvpPositionHint(1), /可再买 1 份/);
+  const prev = 1000;
+  const bars = [[1500, 1], [200, 1], [100, 1], [1800, 1]];
+  const open = liveIntradayMark(prev, bars, [], 0);
+  assert.equal(open.shares, 1);
+  assert.ok(open.cashCents < open.priceCents);
+  assert.equal(open.canBuy, true);
+  const bought = replayIntradayPosition(prev, bars, [{ side: "buy", index: 0, seq: 1 }]);
+  assert.equal(bought.pos.shares, 2);
+  assert.equal(bought.pos.cashCents, -500);
+  assert.equal(bought.start, 2000);
+  assert.equal(bought.end, -500 + 2 * 1800);
+  const flat = liveIntradayMark(prev, bars, [
+    { side: "buy", index: 0, seq: 1 },
+    { side: "sell", index: 1, seq: 2 },
+    { side: "sell", index: 2, seq: 3 },
+  ], 3);
+  assert.equal(flat.shares, 0);
+  assert.ok(flat.cashCents < flat.priceCents);
+  assert.equal(flat.canBuy, true);
+  assert.equal(flat.canSell, false);
+});
+
+test("playback stays inside revealed bars and eases instead of jumping", () => {
+  const all = Array.from({ length: INTRADAY_BAR_COUNT }, (_, i) => [3000 + i, 1]);
+  const start = 1_000_000;
+  const now = start + 10 * PVP_INTRADAY_BAR_MS + 40;
+  const shown = revealedIntradayBars(all, now, start);
+  assert.equal(shown.length, 11);
+  assert.equal(shown.at(-1)[0], 3010);
+  assert.equal(JSON.stringify(shown).includes(String(all[11][0])), false);
+  const progress = pvpPlaybackProgress(10 * PVP_INTRADAY_BAR_MS + 180, shown.length);
+  assert.ok(progress > 10 && progress < 11);
+  const waiting = pvpPlaybackProgress(40 * PVP_INTRADAY_BAR_MS, 11);
+  assert.ok(waiting < 11);
+  assert.equal(intradayFrameGeometry(shown, 3000, waiting).settled, false);
+  let visual = 0;
+  for (let i = 0; i < 6; i += 1) visual = stepVisualProgress(visual, 2.4, 32);
+  assert.ok(visual > 0.5 && visual < 2.4);
+  const back = stepVisualProgress(8, 3.2, 32);
+  assert.ok(back < 8 && back >= 3.2);
+  const burst = stepVisualProgress(0, 6, 32);
+  assert.ok(burst < 6 && burst > 4);
+  const option = buildIntradayOption({
+    bars: shown,
+    axisCount: INTRADAY_BAR_COUNT,
+    progress,
+    prevCloseCents: 3000,
+    colors: { up: "#e05252", down: "#3db86a", ink: "#111", mute: "#888", line: "#ddd", paper: "#fff", series: "#2f6f9f" },
+    ...PVP_CHART_LAYOUT,
+  });
+  assert.equal(option.grid[1].top, PVP_CHART_LAYOUT.volumeTop);
+  assert.equal(option.grid[0].bottom, PVP_CHART_LAYOUT.priceBottom);
+  const patch = intradaySeriesPatch(option);
+  assert.equal(patch.animation, false);
+  assert.equal(patch.xAxis, undefined);
+  assert.ok(Math.max(...option.series[0].data.map((p) => p[0])) < shown.length);
+  const roomJs = readFileSync(new URL("js/pvp/intraday-room.js", root), "utf8");
+  assert.match(roomJs, /requestAnimationFrame/);
+  assert.match(roomJs, /intradaySeriesPatch/);
+  assert.match(roomJs, /intradayTradeButtons/);
+  assert.doesNotMatch(roomJs, /setOption\(\s*[^,]+,\s*true\s*\)/);
+  const css = readFileSync(new URL("css/pvp.css", root), "utf8");
+  assert.match(css, /#pvpRoomScreen\.pvp-room-intraday\.active[\s\S]*height:\s*100dvh/);
+  assert.match(css, /#pvpRoomScreen\.pvp-room-intraday \.pvp-id-chart[\s\S]*flex:\s*1 1 0/);
 });

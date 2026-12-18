@@ -5,7 +5,7 @@
 import { ensureEcharts } from "../echarts-loader.js";
 import { formatReturnPct } from "../../shared/intraday.js";
 import { compareRowBetter } from "../../shared/pvpIntraday.js";
-import { buildIntradayOption } from "../intraday-chart.js";
+import { buildIntradayOption, PVP_CHART_LAYOUT } from "../intraday-chart.js";
 import { escapeHtml } from "./copy.js";
 
 function signedPct(ratio) {
@@ -84,6 +84,7 @@ function themeColors() {
     paper: pick("--card", "#f7f1e6"),
     series: dark ? "#8fb4d4" : "#2f6f9f",
     accent: pick("--terra", "#a24b2d"),
+    split: dark ? "rgba(232, 214, 186, 0.08)" : "rgba(90, 74, 58, 0.07)",
   };
 }
 
@@ -179,10 +180,11 @@ async function paintChart(root, view) {
     showPrevClose: layerOn(root, "prev"),
     showNow: false,
     indicator: layerOn(root, "avg") ? "avg" : "",
-    gridTop: 36,
+    gridTop: 28,
     colors,
+    ...PVP_CHART_LAYOUT,
   });
-  resultChart.setOption(option, true);
+  resultChart.setOption(option, { notMerge: true, lazyUpdate: false });
   resultChart.resize();
 }
 

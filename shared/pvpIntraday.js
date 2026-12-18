@@ -5,6 +5,7 @@
  */
 import {
   INTRADAY_BAR_COUNT,
+  INTRADAY_MAX_SHARES,
   INTRADAY_TIMES,
   applyTrade,
   barCloseCents,
@@ -77,6 +78,75 @@ export function revealedBarCount(now, startedAt) {
   return clock.index + 1;
 }
 
+/** Only minutes the clock has reached. Later bars stay on the server. */
+export function revealedIntradayBars(bars, now, startedAt) {
+  const n = revealedBarCount(now, startedAt);
+  return (Array.isArray(bars) ? bars : []).slice(0, n);
+}
+
+/**
+ * Playback position for the line tip. `revealedCount` is how many minute closes
+ * the client is allowed to know. The value stays strictly inside that prefix
+ * until the session itself is over, so the chart does not snap into the
+ * "whole series settled" geometry while the next minute is still hidden.
+ */
+export function pvpPlaybackProgress(elapsedMs, revealedCount, barCount = PVP_INTRADAY_BAR_COUNT, barMs = PVP_INTRADAY_BAR_MS) {
+  const raw = Math.max(0, Number(elapsedMs) || 0) / barMs;
+  const revealed = Math.max(0, Math.min(barCount, revealedCount | 0));
+  if (revealed <= 0) return 0;
+  if (revealed >= barCount && raw >= barCount) return barCount;
+  const cap = revealed - 1e-3;
+  return Math.max(0, Math.min(cap, raw));
+}
+
+/**
+ * Ease the drawn tip toward `target`. Never runs past the target, so a late
+ * packet cannot paint a minute that has not been revealed.
+ */
+export function stepVisualProgress(current, target, dtMs) {
+  const cur = Number.isFinite(current) ? current : 0;
+  const goal = Number.isFinite(target) ? Math.max(0, target) : 0;
+  const dt = Math.max(0, Math.min(64, Number(dtMs) || 0));
+  if (!dt) return cur;
+  const gap = goal - cur;
+  if (Math.abs(gap) < 0.004) return goal;
+  if (gap < 0) return cur + gap * Math.min(1, dt / 80);
+  // A missed burst keeps the last bar gliding instead of teleporting.
+  if (gap > 2) return goal - 0.85;
+  const k = 1 - Math.exp(-dt / 70);
+  return Math.min(goal, cur + gap * k);
+}
+
+/** 分时对战：持仓不到两份就可以再买一份，不看现金够不够。 */
+export function intradayBuyAllowed(shares) {
+  return Number.isInteger(shares) && shares >= 0 && shares < INTRADAY_MAX_SHARES;
+}
+
+export function intradaySellAllowed(shares) {
+  return Number.isInteger(shares) && shares > 0;
+}
+
+/**
+ * Live buttons. `phase` is the server clock (`countdown` / `play` / `closed`).
+ * Buy follows shares only: 0 or 1 can buy, 2 cannot.
+ */
+export function intradayTradeButtons({ status, phase, shares, sending = false } = {}) {
+  const open = status === "playing" && phase === "play" && sending !== true;
+  const held = Number.isInteger(shares) ? shares : Number(shares);
+  const whole = Number.isInteger(held) ? held : null;
+  return {
+    buy: open && intradayBuyAllowed(whole),
+    sell: open && intradaySellAllowed(whole),
+  };
+}
+
+export function pvpPositionHint(shares) {
+  const n = Number.isInteger(shares) ? shares : Number(shares);
+  if (n >= INTRADAY_MAX_SHARES) return "每次一整份 · 持仓 2 份 · 已满两份";
+  if (!Number.isInteger(n) || n <= 0) return "每次一整份 · 当前空仓 · 可再买 1 份";
+  return `每次一整份 · 持仓 ${n} 份 · 可再买 1 份`;
+}
+
 function priceAt(bars, index) {
   return barCloseCents(bars, index);
 }
@@ -103,7 +173,7 @@ export function replayIntradayPosition(prevCloseCents, bars, trades) {
       const t = ordered[cursor];
       cursor += 1;
       if (!Number.isInteger(price)) continue;
-      const next = applyTrade(pos, { side: t.side, priceCents: price, index: i });
+      const next = applyTrade(pos, { side: t.side, priceCents: price, index: i, allowDebt: true });
       if (!next.ok) continue;
       pos = next.pos;
       applied.push({ side: t.side, index: i, priceCents: price, seq: t.seq ?? applied.length + 1 });
@@ -136,14 +206,15 @@ export function liveIntradayMark(prevCloseCents, bars, trades, index) {
   const end = Math.max(0, Math.min(index, (bars?.length || 1) - 1));
   const slice = (bars || []).slice(0, end + 1);
   const replay = replayIntradayPosition(prevCloseCents, slice, (trades || []).filter((t) => t.index <= end));
+  const priceCents = priceAt(slice, end);
   return {
     returnRatio: replay.tReturn,
     returnPpm: replay.returnPpm,
     shares: replay.pos.shares,
     cashCents: replay.pos.cashCents,
-    priceCents: priceAt(slice, end),
-    canBuy: replay.pos.shares < 2 && Number.isInteger(replay.priceCents) && replay.pos.cashCents >= replay.priceCents,
-    canSell: replay.pos.shares > 0,
+    priceCents,
+    canBuy: intradayBuyAllowed(replay.pos.shares) && Number.isInteger(priceCents),
+    canSell: intradaySellAllowed(replay.pos.shares),
   };
 }
 
@@ -181,7 +252,6 @@ export function decideIntradayBotTrade({
   closes,
   index,
   shares,
-  cashCents,
   priceCents,
   lastTradeIndex = -999,
   entryCents = null,
@@ -192,8 +262,8 @@ export function decideIntradayBotTrade({
   if ((Number(tradeCount) || 0) >= BOT_TRADE_CAP) return null;
   const price = priceCents;
   const held = Number(shares) || 0;
-  const cash = Number(cashCents) || 0;
   const gap = index - Number(lastTradeIndex);
+  // A second lot is always allowed. Cash may sit a little below the print.
 
   if (style === "swing") {
     // 波段菠菜机: only a real turning point, then wait most of an hour of market time.
@@ -201,7 +271,7 @@ export function decideIntradayBotTrade({
     const mom = closes[index] - closes[index - 6];
     const prev = closes[index - 1] - closes[index - 7];
     const band = price * 0.003;
-    if (prev <= 0 && mom >= band && held < 2 && cash >= price) return "buy";
+    if (prev <= 0 && mom >= band && held < 2) return "buy";
     if (prev >= 0 && mom <= -band && held > 0) return "sell";
     return null;
   }
@@ -214,7 +284,7 @@ export function decideIntradayBotTrade({
     if (gap < 40 || index < 8) return null;
     const push = closes[index] - closes[index - 8];
     const band = price * 0.0035;
-    if (push >= band && held < 2 && cash >= price) return "buy";
+    if (push >= band && held < 2) return "buy";
     if (push <= -band && held > 1) return "sell";
     if (push <= -band && held === 1 && Number.isInteger(entryCents) && price < entryCents) return "sell";
     return null;
@@ -225,7 +295,7 @@ export function decideIntradayBotTrade({
   const mean = avg(closes, index);
   if (mean == null) return null;
   if (price >= mean * 1.006 && held >= 1) return "sell";
-  if (price <= mean * 0.994 && held < 2 && cash >= price) return "buy";
+  if (price <= mean * 0.994 && held < 2) return "buy";
   return null;
 }
 
@@ -317,6 +387,7 @@ export function intradayReviewCopy({
     prevCloseCents,
     trades: meTrades,
     times: INTRADAY_TIMES,
+    allowDebt: true,
   });
   return { trend, verdict, theory: advice.text, plan: advice.plan };
 }

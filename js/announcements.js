@@ -106,6 +106,21 @@ export function splitAnnouncements(items) {
 const VIEW_TITLE = { latest: "系统公告", history: "往期公告" };
 let currentView = "latest";
 
+/** One notice card. Body is escaped; newlines become breaks. */
+export function announcementItemHtml(n) {
+  const title = n?.title
+    ? `<h3 class="announcements-item-title">${escapeHtml(n.title)}</h3>`
+    : "";
+  const when = n?.publishedAt
+    ? `<time class="announcements-item-time" datetime="${escapeHtml(n.publishedAt)}">${formatPublishedAt(n.publishedAt)}</time>`
+    : "";
+  return `<article class="announcements-item">
+        ${title}
+        ${when}
+        <div class="announcements-item-body">${escapeHtml(n?.body).replace(/\n/g, "<br>")}</div>
+      </article>`;
+}
+
 function renderList(items) {
   const list = document.getElementById("announcementsList");
   const empty = document.getElementById("announcementsEmpty");
@@ -116,21 +131,7 @@ function renderList(items) {
     return;
   }
   empty.hidden = true;
-  list.innerHTML = items
-    .map((n) => {
-      const title = n.title
-        ? `<h3 class="announcements-item-title">${escapeHtml(n.title)}</h3>`
-        : "";
-      const when = n.publishedAt
-        ? `<time class="announcements-item-time" datetime="${escapeHtml(n.publishedAt)}">${formatPublishedAt(n.publishedAt)}</time>`
-        : "";
-      return `<article class="announcements-item">
-        ${title}
-        ${when}
-        <div class="announcements-item-body">${escapeHtml(n.body).replace(/\n/g, "<br>")}</div>
-      </article>`;
-    })
-    .join("");
+  list.innerHTML = items.map((n) => announcementItemHtml(n)).join("");
 }
 
 /** Switch the dialog between the latest notice and the earlier ones (ⓘ). */

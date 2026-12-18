@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { sortAnnouncements, splitAnnouncements } from "../js/announcements.js";
+import { announcementItemHtml, sortAnnouncements, splitAnnouncements } from "../js/announcements.js";
 
 const js = readFileSync(new URL("../js/announcements.js", import.meta.url), "utf8");
 const css = readFileSync(new URL("../css/announcements.css", import.meta.url), "utf8");
@@ -46,4 +46,25 @@ test("ⓘ has a ≥40px hit area and history view hides 今日关闭", () => {
   const info = css.slice(css.indexOf(".announcements-info {"));
   assert.match(info, /width: 40px;\s*height: 40px;/);
   assert.match(css, /\[data-view="history"\] #announcementsDismissToday\s*\{\s*display: none;/);
+});
+
+test("分时对战公告按发布时间排在最前，卡片能渲染标题和正文", () => {
+  const sql = readFileSync(new URL("../server/migrations/042_pvp_intraday_announcement.sql", import.meta.url), "utf8");
+  const body = sql.match(/SELECT '分时对战上线',\s*'([^']+)'/)[1];
+  assert.match(sql, /WHERE NOT EXISTS/);
+  assert.match(sql, /title = '分时对战上线'/);
+  assert.match(body, /杭州小韭菜/);
+  assert.match(body, /段位分/);
+  const items = [
+    { id: 1, title: null, body: "欢迎各位来访！登录后再开玩，和我的朋友们一起 PK～", publishedAt: "2024-01-01 00:00:00" },
+    { id: 2, title: "分时对战上线", body, publishedAt: "2026-12-18 08:00:00" },
+  ];
+  const { latest, earlier } = splitAnnouncements(items);
+  assert.equal(latest.title, "分时对战上线");
+  assert.equal(earlier.length, 1);
+  const html = announcementItemHtml(latest);
+  assert.match(html, /分时对战上线/);
+  assert.match(html, /杭州小韭菜/);
+  assert.match(html, /announcements-item-body/);
+  assert.equal(html.includes("<script>"), false);
 });

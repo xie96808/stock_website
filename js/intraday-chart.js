@@ -12,6 +12,41 @@ import { INTRADAY_AXIS_LABELS, INTRADAY_TIMES } from "../shared/intraday.js";
 import { CLEAN_PRICE_BOTTOM, CLEAN_VOLUME_TOP } from "./kline-option.js";
 import { bollinger, macd, rsi, vwapApprox } from "./intraday-indicators.js";
 
+/** Two ultra-faint splits. The dashed 昨收 line stays the only strong horizontal. */
+export const INTRADAY_SPLIT_COLOR = "rgba(90, 74, 58, 0.07)";
+export const INTRADAY_SPLIT_NUMBER = 2;
+
+/** PvP charts sit in a tall phone column: price takes the room, volume sits low. */
+export const PVP_CHART_LAYOUT = Object.freeze({
+  priceBottom: "18%",
+  volumeTop: "84%",
+  volumeLabelTop: "86.5%",
+});
+
+function hexToRgba(hex, alpha) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  if (!m) return `rgba(47, 111, 159, ${alpha})`;
+  const n = Number.parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+function priceArea(color) {
+  return {
+    color: {
+      type: "linear",
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: [
+        { offset: 0, color: hexToRgba(color, 0.2) },
+        { offset: 0.72, color: hexToRgba(color, 0.05) },
+        { offset: 1, color: hexToRgba(color, 0.01) },
+      ],
+    },
+  };
+}
+
 /** Axis ticks stay short. The HUD shows the exact price. */
 export function formatAxisPrice(value) {
   const n = Number(value);
@@ -259,6 +294,10 @@ export function buildIntradayOption(input) {
   }
 
   const gridTop = Number.isFinite(input.gridTop) ? input.gridTop : 16;
+  const priceBottom = input.priceBottom || CLEAN_PRICE_BOTTOM;
+  const volumeTop = input.volumeTop || CLEAN_VOLUME_TOP;
+  const volumeLabelTop = osc ? "57%" : (input.volumeLabelTop || "80%");
+  const splitColor = colors.split || INTRADAY_SPLIT_COLOR;
   const grids = osc
     ? [
       { left: 52, right: 12, top: gridTop, bottom: "48%" },
@@ -266,8 +305,8 @@ export function buildIntradayOption(input) {
       { left: 52, right: 12, top: "74%", bottom: 16 },
     ]
     : [
-      { left: 52, right: 12, top: gridTop, bottom: CLEAN_PRICE_BOTTOM },
-      { left: 52, right: 12, top: CLEAN_VOLUME_TOP, bottom: 8 },
+      { left: 52, right: 12, top: gridTop, bottom: priceBottom },
+      { left: 52, right: 12, top: volumeTop, bottom: 6 },
     ];
 
   const xAxes = [
@@ -315,7 +354,9 @@ export function buildIntradayOption(input) {
         fontSize: 10,
         formatter: formatAxisPrice,
       },
-      splitLine: { lineStyle: { color: colors.line } },
+      splitNumber: INTRADAY_SPLIT_NUMBER,
+      splitLine: { show: true, lineStyle: { color: splitColor, width: 1 } },
+      minorSplitLine: { show: false },
       axisLine: { show: false },
     },
     {
@@ -349,7 +390,9 @@ export function buildIntradayOption(input) {
         fontSize: 10,
         formatter: (v) => (indicator === "rsi" ? String(Math.round(v)) : formatAxisPrice(v)),
       },
-      splitLine: { lineStyle: { color: colors.line } },
+      splitNumber: INTRADAY_SPLIT_NUMBER,
+      splitLine: { show: true, lineStyle: { color: splitColor, width: 1 } },
+      minorSplitLine: { show: false },
       axisLine: { show: false },
     });
     oscSeries.forEach((s) => {
@@ -365,13 +408,15 @@ export function buildIntradayOption(input) {
 
   return {
     animation: false,
+    animationDuration: 0,
+    animationDurationUpdate: 0,
     backgroundColor: "transparent",
     grid: grids,
     graphic: [{
       type: "text",
       silent: true,
-      left: 56,
-      top: osc ? "57%" : "80%",
+      left: osc ? 56 : 4,
+      top: volumeLabelTop,
       style: { text: "成交量", fill: colors.mute, fontSize: 10 },
     }],
     tooltip: {
@@ -401,6 +446,7 @@ export function buildIntradayOption(input) {
         data: geometry.points,
         showSymbol: false,
         lineStyle: { color: colors.series, width: 1.6 },
+        areaStyle: priceArea(colors.series),
         itemStyle: { color: colors.series },
         markLine: {
           symbol: "none",
@@ -434,5 +480,24 @@ export function buildIntradayOption(input) {
       ...overlays,
       ...oscSeries,
     ],
+  };
+}
+
+/**
+ * Per-frame update. Series styles stay put; only the moving data, the tip,
+ * and the y range are written. Callers must not pass `notMerge: true`.
+ */
+export function intradaySeriesPatch(option) {
+  const y0 = option?.yAxis?.[0] || {};
+  return {
+    animation: false,
+    animationDuration: 0,
+    animationDurationUpdate: 0,
+    yAxis: [{ min: y0.min, max: y0.max }],
+    series: (option?.series || []).map((s) => ({
+      data: s.data,
+      markLine: s.markLine,
+      markPoint: s.markPoint,
+    })),
   };
 }

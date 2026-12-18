@@ -108,14 +108,17 @@ export function equityCents(pos, priceCents) {
 
 /**
  * @returns {{ ok: true, pos: object } | { ok: false, reason: "full"|"cash"|"empty" }}
+ * `allowDebt` is the 分时对战 rule: a buy is legal whenever shares < 2, even if
+ * cash goes a little negative. Single-player leaves it off, so a higher price
+ * than the cash on hand still cannot buy.
  */
-export function applyTrade(pos, { side, priceCents, index }) {
+export function applyTrade(pos, { side, priceCents, index, allowDebt = false }) {
   if (!Number.isInteger(priceCents) || priceCents <= 0) {
     return { ok: false, reason: side === "sell" ? "empty" : "cash" };
   }
   if (side === "buy") {
     if (pos.shares >= INTRADAY_MAX_SHARES) return { ok: false, reason: "full" };
-    if (pos.cashCents < priceCents) return { ok: false, reason: "cash" };
+    if (!allowDebt && pos.cashCents < priceCents) return { ok: false, reason: "cash" };
     return {
       ok: true,
       pos: {
@@ -299,21 +302,28 @@ export function intradaySellAdvice(input) {
   const times = input.times || INTRADAY_TIMES;
   const trades = Array.isArray(input.trades) ? input.trades : [];
   const prices = bars.map((row) => (Array.isArray(row) ? row[0] : row));
-  const plan = bestSingleRoundTrip(prices, prev);
+  const allowDebt = input.allowDebt === true;
+  const plan = bestSingleRoundTrip(prices, prev, allowDebt);
   const yuan = (cents) => (Number.isInteger(cents) ? (cents / 100).toFixed(2) : "--");
   const at = (index) => times[index] || `第 ${index + 1} 分钟`;
   let theory;
   if (plan.kind === "hold") {
-    theory = "理论上这一天拿着底仓就好。开局 1 份，现金正好够再买 1 份，最多两份，当天买的当天能卖，成交价是那一分钟的收盘。按这些规则把当天每分钟走一遍，买进或卖出都没有比拿到收盘更好。";
+    theory = allowDebt
+      ? "理论上这一天拿着底仓就好。开局 1 份，最多两份，现价高于手头现金时仍可以再买一份，当天买的当天能卖，成交价是那一分钟的收盘。按这些规则把当天每分钟走一遍，买进或卖出都没有比拿到收盘更好。"
+      : "理论上这一天拿着底仓就好。开局 1 份，现金正好够再买 1 份，最多两份，当天买的当天能卖，成交价是那一分钟的收盘。按这些规则把当天每分钟走一遍，买进或卖出都没有比拿到收盘更好。";
   } else if (plan.kind === "sell-buy") {
-    theory = `理论上最好在 ${at(plan.sell)} 卖掉手里的一份（收盘 ${yuan(prices[plan.sell])}），再在 ${at(plan.buy)} 买回（收盘 ${yuan(prices[plan.buy])}）。开局就有 1 份可以卖，卖出后的现金够按更低的那一分钟收盘买回一整份，这两分钟的收盘差是当天最大的。`;
+    theory = allowDebt
+      ? `理论上最好在 ${at(plan.sell)} 卖掉手里的一份（收盘 ${yuan(prices[plan.sell])}），再在 ${at(plan.buy)} 买回（收盘 ${yuan(prices[plan.buy])}）。开局就有 1 份可以卖，这两分钟的收盘差是当天最大的。`
+      : `理论上最好在 ${at(plan.sell)} 卖掉手里的一份（收盘 ${yuan(prices[plan.sell])}），再在 ${at(plan.buy)} 买回（收盘 ${yuan(prices[plan.buy])}）。开局就有 1 份可以卖，卖出后的现金够按更低的那一分钟收盘买回一整份，这两分钟的收盘差是当天最大的。`;
   } else {
-    theory = `理论上最好先在 ${at(plan.buy)} 再买一份（收盘 ${yuan(prices[plan.buy])}，不高于昨收，现金够），再在 ${at(plan.sell)} 卖掉多出来的一份（收盘 ${yuan(prices[plan.sell])}）。当天买的当天就能卖，先买后卖的差价比先卖后买更大。`;
+    theory = allowDebt
+      ? `理论上最好先在 ${at(plan.buy)} 再买一份（收盘 ${yuan(prices[plan.buy])}），再在 ${at(plan.sell)} 卖掉多出来的一份（收盘 ${yuan(prices[plan.sell])}）。当天买的当天就能卖，先买后卖的差价比先卖后买更大。`
+      : `理论上最好先在 ${at(plan.buy)} 再买一份（收盘 ${yuan(prices[plan.buy])}，不高于昨收，现金够），再在 ${at(plan.sell)} 卖掉多出来的一份（收盘 ${yuan(prices[plan.sell])}）。当天买的当天就能卖，先买后卖的差价比先卖后买更大。`;
   }
   return { text: `${theory}${compareWithPlayer(trades, plan, prices, at, yuan)}`, plan };
 }
 
-function bestSingleRoundTrip(prices, prev) {
+function bestSingleRoundTrip(prices, prev, allowDebt = false) {
   const hold = { kind: "hold", extra: 0, sell: -1, buy: -1 };
   if (!Array.isArray(prices) || prices.length < 2 || !Number.isInteger(prev)) return hold;
   let best = hold;
@@ -322,7 +332,7 @@ function bestSingleRoundTrip(prices, prev) {
   for (let i = prices.length - 2; i >= 0; i -= 1) {
     const sell = prices[i];
     const buy = runMin;
-    if (Number.isInteger(sell) && Number.isInteger(buy) && buy <= prev + sell) {
+    if (Number.isInteger(sell) && Number.isInteger(buy) && (allowDebt || buy <= prev + sell)) {
       const extra = sell - buy;
       if (extra > best.extra) best = { kind: "sell-buy", extra, sell: i, buy: runMinAt };
     }
@@ -335,7 +345,7 @@ function bestSingleRoundTrip(prices, prev) {
   let runMaxAt = prices.length - 1;
   for (let i = prices.length - 2; i >= 0; i -= 1) {
     const buy = prices[i];
-    if (Number.isInteger(buy) && buy <= prev && Number.isInteger(runMax)) {
+    if (Number.isInteger(buy) && (allowDebt || buy <= prev) && Number.isInteger(runMax)) {
       const extra = runMax - buy;
       if (extra > best.extra) best = { kind: "buy-sell", extra, buy: i, sell: runMaxAt };
     }
