@@ -1,33 +1,55 @@
 /**
  * Live 分时对战 room. The chart only draws minutes the server has revealed.
  * Opponent trades stay hidden; the top bar shows their return only.
+ *
+ * The line tip eases between minute closes on requestAnimationFrame. A frame
+ * only patches series data — the axes and series styles stay mounted.
  */
 import { ensureEcharts } from "../echarts-loader.js";
-import { buildIntradayOption } from "../intraday-chart.js";
+import { syncTradeCtl } from "../controls.js";
+import { buildIntradayOption, intradaySeriesPatch, PVP_CHART_LAYOUT } from "../intraday-chart.js";
 import {
   INTRADAY_BAR_COUNT,
   INTRADAY_TIMES,
   formatReturnPct,
-  positionHint,
   returnTone,
 } from "../../shared/intraday.js";
 import {
   PVP_INTRADAY_BAR_MS,
   PVP_INTRADAY_DURATION_MS,
+  intradayTradeButtons,
+  pvpPlaybackProgress,
+  pvpPositionHint,
+  stepVisualProgress,
 } from "../../shared/pvpIntraday.js";
 import { actionKey, pvpFetch } from "./transport.js";
 import { setPvpAvatar } from "./bot-art.js";
 
+const PAINT_MS = 32;
+
 let chart = null;
 let chartMatch = "";
+let structureKey = "";
 let tradeN = 0;
 let sending = false;
+let liveView = null;
+let liveFetchedAt = 0;
+let visualProgress = 0;
+let visualMatch = "";
+let rafId = 0;
+let lastPaint = 0;
+let resizeObserver = null;
+let cachedColors = null;
+let cachedTheme = "";
 
 function themeColors() {
+  const theme = document.documentElement.getAttribute("data-theme") || "";
+  if (cachedColors && cachedTheme === theme) return cachedColors;
+  cachedTheme = theme;
   const cs = getComputedStyle(document.documentElement);
   const pick = (name, fallback) => (cs.getPropertyValue(name) || "").trim() || fallback;
-  const dark = document.documentElement.getAttribute("data-theme") === "dark";
-  return {
+  const dark = theme === "dark";
+  cachedColors = {
     up: pick("--gain-color", "#e05252"),
     down: pick("--loss-color", "#3db86a"),
     ink: pick("--ink", "#2c2824"),
@@ -36,7 +58,9 @@ function themeColors() {
     paper: pick("--card", "#f7f1e6"),
     series: dark ? "#8fb4d4" : "#2f6f9f",
     accent: pick("--terra", "#a24b2d"),
+    split: dark ? "rgba(232, 214, 186, 0.08)" : "rgba(90, 74, 58, 0.07)",
   };
+  return cachedColors;
 }
 
 function serverNow(view, fetchedAt) {
@@ -64,10 +88,23 @@ function paintFaces(view) {
   if (oppName) oppName.textContent = view?.opponent?.nickname || "对手";
 }
 
-export function stopIntradayRoom() {
+function disposeChart() {
   try { chart?.dispose(); } catch { /* ignore */ }
   chart = null;
   chartMatch = "";
+  structureKey = "";
+}
+
+export function stopIntradayRoom() {
+  if (rafId) cancelAnimationFrame(rafId);
+  rafId = 0;
+  liveView = null;
+  lastPaint = 0;
+  visualMatch = "";
+  visualProgress = 0;
+  try { resizeObserver?.disconnect(); } catch { /* ignore */ }
+  resizeObserver = null;
+  disposeChart();
   sending = false;
 }
 
@@ -76,43 +113,112 @@ function knownBars(view) {
   return Array.isArray(bars) ? bars : [];
 }
 
-function progressOf(view, fetchedAt) {
+function targetProgress(view, fetchedAt) {
   const bars = knownBars(view);
   const start = Number(view?.startedAt);
-  if (!Number.isFinite(start)) return 0;
+  if (!Number.isFinite(start) || !bars.length) return 0;
   const elapsed = serverNow(view, fetchedAt) - start;
-  if (elapsed <= 0) return 0;
-  const raw = elapsed / (Number(view?.barMs) || PVP_INTRADAY_BAR_MS);
-  return Math.max(0, Math.min(bars.length, raw));
+  return pvpPlaybackProgress(
+    elapsed,
+    bars.length,
+    INTRADAY_BAR_COUNT,
+    Number(view?.barMs) || PVP_INTRADAY_BAR_MS,
+  );
 }
 
-async function paintChart(view, fetchedAt) {
-  const node = document.getElementById("pvpIdChart");
-  const bars = knownBars(view);
-  const prev = view?.market?.prevCloseCents;
-  if (!node || !Number.isInteger(prev)) return;
-  if (!bars.length) {
-    node.replaceChildren();
-    return;
-  }
-  const echarts = await ensureEcharts();
-  if (chartMatch !== view.matchId) {
-    stopIntradayRoom();
-    chartMatch = view.matchId;
-  }
-  if (!chart) chart = echarts.init(node, null, { renderer: "canvas" });
-  const indicator = document.getElementById("pvpIdIndicator")?.value || "";
-  chart.setOption(buildIntradayOption({
-    bars,
+function watchChartBox(node) {
+  if (!node || resizeObserver || typeof ResizeObserver !== "function") return;
+  resizeObserver = new ResizeObserver(() => {
+    try { chart?.resize(); } catch { /* ignore */ }
+  });
+  resizeObserver.observe(node);
+}
+
+function chartInput(view, progress) {
+  return {
+    bars: knownBars(view),
     axisCount: INTRADAY_BAR_COUNT,
-    prevCloseCents: prev,
-    progress: progressOf(view, fetchedAt),
+    prevCloseCents: view?.market?.prevCloseCents,
+    progress,
     trades: view?.me?.trades || [],
     showNow: true,
     showPrevClose: true,
-    indicator,
+    indicator: document.getElementById("pvpIdIndicator")?.value || "",
     colors: themeColors(),
-  }), { replaceMerge: ["series"] });
+    ...PVP_CHART_LAYOUT,
+  };
+}
+
+function paintChartNow() {
+  const view = liveView;
+  if (!view || !chart) return;
+  const bars = knownBars(view);
+  const prev = view?.market?.prevCloseCents;
+  if (!bars.length || !Number.isInteger(prev)) return;
+  const input = chartInput(view, visualProgress);
+  const option = buildIntradayOption(input);
+  const key = `${view.matchId}|${option.series.length}|${input.indicator}`;
+  if (key !== structureKey) {
+    chart.setOption(option, { replaceMerge: ["series"], lazyUpdate: false });
+    structureKey = key;
+    try { chart.resize(); } catch { /* ignore */ }
+    return;
+  }
+  chart.setOption(intradaySeriesPatch(option), { lazyUpdate: false });
+}
+
+let chartLoading = null;
+
+function ensureChart(view) {
+  const node = document.getElementById("pvpIdChart");
+  if (!node || !view) return Promise.resolve(null);
+  if (chart && chartMatch === view.matchId) return Promise.resolve(chart);
+  if (chartLoading) return chartLoading;
+  chartLoading = ensureEcharts().then((echarts) => {
+    if (!liveView || liveView.matchId !== view.matchId) return null;
+    disposeChart();
+    chartMatch = view.matchId;
+    structureKey = "";
+    chart = echarts.init(node, null, { renderer: "canvas", useDirtyRect: true });
+    watchChartBox(node);
+    return chart;
+  }).finally(() => { chartLoading = null; });
+  return chartLoading;
+}
+
+function ensureLoop() {
+  if (rafId) return;
+  const tick = (now) => {
+    rafId = requestAnimationFrame(tick);
+    const view = liveView;
+    if (!view || view.mode !== "intraday" || view.status !== "playing") return;
+    if (!chart || chartMatch !== view.matchId) {
+      ensureChart(view).then(() => paintChartNow()).catch(() => {});
+      return;
+    }
+    if (visualMatch !== view.matchId) {
+      visualMatch = view.matchId;
+      visualProgress = targetProgress(view, liveFetchedAt);
+      structureKey = "";
+      lastPaint = now;
+      paintChartNow();
+      return;
+    }
+    if (lastPaint && now - lastPaint < PAINT_MS) return;
+    const dt = lastPaint ? now - lastPaint : PAINT_MS;
+    lastPaint = now;
+    visualProgress = stepVisualProgress(visualProgress, targetProgress(view, liveFetchedAt), dt);
+    paintChartNow();
+  };
+  rafId = requestAnimationFrame(tick);
+}
+
+function paintButton(el, disabled) {
+  if (!el) return;
+  const want = disabled ? "disabled" : "default";
+  if (el.dataset.state === "press" && !disabled) return;
+  if (el.disabled === disabled && el.dataset.state === want) return;
+  syncTradeCtl(el, { disabled });
 }
 
 function paintChrome(view, fetchedAt) {
@@ -132,6 +238,7 @@ function paintChrome(view, fetchedAt) {
   const sell = document.getElementById("pvpIdSell");
   const hint = document.getElementById("pvpIdHint");
   const elapsed = Number.isFinite(start) ? now - start : -1;
+  const shares = Number(view?.me?.shares);
   if (elapsed < 0) {
     const left = Math.max(1, Math.ceil(-elapsed / 1000));
     if (clock) clock.textContent = "即将开始";
@@ -139,88 +246,74 @@ function paintChrome(view, fetchedAt) {
       countdown.hidden = false;
       countdown.textContent = String(left);
     }
-    if (buy) buy.disabled = true;
-    if (sell) sell.disabled = true;
+    paintButton(buy, true);
+    paintButton(sell, true);
     if (hint) hint.textContent = "两边同时开跑";
     return;
   }
   if (countdown) countdown.hidden = true;
   const index = Math.min(
     (knownBars(view).length || 1) - 1,
-    Math.max(0, Math.floor(elapsed / (Number(view?.barMs) || PVP_INTRADAY_BAR_MS)))
+    Math.max(0, Math.floor(elapsed / (Number(view?.barMs) || PVP_INTRADAY_BAR_MS))),
   );
   const time = INTRADAY_TIMES[index] || "";
   const remain = Math.max(0, Math.ceil((PVP_INTRADAY_DURATION_MS - elapsed) / 1000));
   if (clock) clock.textContent = `${time} · 剩余 ${remain} 秒`;
-  const canBuy = !!view?.me?.canBuy && !sending;
-  const canSell = !!view?.me?.canSell && !sending;
-  if (buy) buy.disabled = !canBuy;
-  if (sell) sell.disabled = !canSell;
-  if (hint) {
-    const shares = Number(view?.me?.shares);
-    const price = knownBars(view)[index]?.[0];
-    if (Number.isInteger(shares) && Number.isInteger(view?.me?.cashCents) && Number.isInteger(view?.market?.prevCloseCents)) {
-      hint.textContent = positionHint({
-        shares,
-        cashCents: view.me.cashCents,
-        prevCloseCents: view.market.prevCloseCents,
-        trades: [],
-      }, price);
-    } else {
-      hint.textContent = "每次一整份 · 不能暂停";
-    }
-  }
+  const flags = intradayTradeButtons({
+    status: view?.status,
+    phase: view?.phase === "play" ? "play" : "closed",
+    shares,
+    sending,
+  });
+  paintButton(buy, !flags.buy);
+  paintButton(sell, !flags.sell);
+  if (hint) hint.textContent = Number.isInteger(shares) ? pvpPositionHint(shares) : "每次一整份 · 不能暂停";
 }
 
 export function syncIntradayRoom(view, fetchedAt) {
-  paintChrome(view, fetchedAt);
-  paintChart(view, fetchedAt).catch(() => {});
+  liveView = view;
+  liveFetchedAt = fetchedAt || Date.now();
+  paintChrome(view, liveFetchedAt);
+  ensureLoop();
 }
 
 export function tickIntradayRoom(view, fetchedAt) {
   if (!view || view.mode !== "intraday" || view.status !== "playing") return;
-  paintChrome(view, fetchedAt);
-  if (chart) {
-    const bars = knownBars(view);
-    const prev = view?.market?.prevCloseCents;
-    if (!bars.length || !Number.isInteger(prev)) return;
-    const indicator = document.getElementById("pvpIdIndicator")?.value || "";
-    chart.setOption(buildIntradayOption({
-      bars,
-      axisCount: INTRADAY_BAR_COUNT,
-      prevCloseCents: prev,
-      progress: progressOf(view, fetchedAt),
-      trades: view?.me?.trades || [],
-      showNow: true,
-      indicator,
-      colors: themeColors(),
-    }), { replaceMerge: ["series"] });
-  }
+  liveView = view;
+  liveFetchedAt = fetchedAt || Date.now();
+  paintChrome(view, liveFetchedAt);
+  ensureLoop();
 }
 
 export function onIntradayLive(msg, view, fetchedAtRef) {
   if (!view || msg?.matchId !== view.matchId) return view;
+  const prevBars = view.market?.bars || [];
+  const incoming = Array.isArray(msg.bars) ? msg.bars : null;
+  const bars = incoming && incoming.length >= prevBars.length ? incoming : prevBars;
+  const prevIndex = Number.isInteger(view.barIndex) ? view.barIndex : -1;
+  const nextIndex = Number.isInteger(msg.barIndex) && msg.barIndex >= prevIndex ? msg.barIndex : prevIndex;
   const next = {
     ...view,
     serverNow: msg.serverNow ?? view.serverNow,
     startedAt: msg.startedAt ?? view.startedAt,
-    barIndex: msg.barIndex,
-    phase: msg.phase,
+    barIndex: nextIndex,
+    phase: msg.phase || view.phase,
     revision: msg.revision ?? view.revision,
     market: {
       prevCloseCents: msg.prevCloseCents ?? view.market?.prevCloseCents,
-      bars: Array.isArray(msg.bars) ? msg.bars : (view.market?.bars || []),
+      bars,
     },
     me: {
       ...view.me,
-      returnRatio: msg.myReturn,
-      shares: msg.shares ?? view.me?.shares,
-      canBuy: msg.canBuy,
-      canSell: msg.canSell,
+      returnRatio: msg.myReturn ?? view.me?.returnRatio,
+      shares: Number.isInteger(msg.shares) ? msg.shares : view.me?.shares,
+      cashCents: Number.isInteger(msg.cashCents) ? msg.cashCents : view.me?.cashCents,
+      canBuy: typeof msg.canBuy === "boolean" ? msg.canBuy : view.me?.canBuy,
+      canSell: typeof msg.canSell === "boolean" ? msg.canSell : view.me?.canSell,
     },
     opponent: {
       ...view.opponent,
-      returnRatio: msg.opponentReturn,
+      returnRatio: msg.opponentReturn ?? view.opponent?.returnRatio,
     },
   };
   if (fetchedAtRef) fetchedAtRef.current = Date.now();
@@ -239,17 +332,25 @@ export function wireIntradayRoom(getView, setView, refresh) {
   buy?.addEventListener("click", () => { submit("buy", getView, setView, refresh).catch(() => {}); });
   sell?.addEventListener("click", () => { submit("sell", getView, setView, refresh).catch(() => {}); });
   indicator?.addEventListener("change", () => {
-    const view = getView();
-    if (view) paintChart(view, Date.now()).catch(() => {});
+    structureKey = "";
+    cachedColors = null;
+    paintChartNow();
   });
   msg?.addEventListener("click", () => {
     document.getElementById("pvpMsgOpen")?.click();
+  });
+  window.addEventListener("resize", () => {
+    try { chart?.resize(); } catch { /* ignore */ }
   });
 }
 
 async function submit(side, getView, setView, refresh) {
   const view = getView();
   if (!view || sending || view.status !== "playing" || view.phase === "countdown") return;
+  const shares = Number(view?.me?.shares);
+  const flags = intradayTradeButtons({ status: view.status, phase: view.phase, shares, sending: false });
+  if (side === "buy" && !flags.buy) return;
+  if (side === "sell" && !flags.sell) return;
   const index = Number.isInteger(view.barIndex) ? view.barIndex : null;
   if (index == null || index < 0) return;
   sending = true;
@@ -281,6 +382,8 @@ async function submit(side, getView, setView, refresh) {
           canSell: data.canSell,
         },
       });
+      liveView = getView();
+      structureKey = "";
     }
   } catch (err) {
     const note = document.getElementById("pvpIdHint");
@@ -289,6 +392,9 @@ async function submit(side, getView, setView, refresh) {
   } finally {
     sending = false;
     const latest = getView();
-    if (latest) paintChrome(latest, Date.now());
+    if (latest) {
+      liveView = latest;
+      paintChrome(latest, Date.now());
+    }
   }
 }

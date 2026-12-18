@@ -58,6 +58,13 @@ test("public list returns published seed newest-first; hides draft/archived", as
   const items = pub.json.data.items;
   assert.ok(Array.isArray(items));
   assert.ok(items.some((n) => n.body === SEED_BODY), "seed notice present");
+  const intraday = items.find((n) => n.title === "分时对战上线");
+  assert.ok(intraday, "分时对战 announcement is published");
+  assert.match(intraday.body, /分时对战/);
+  assert.match(intraday.body, /杭州小韭菜/);
+  assert.match(intraday.body, /段位分/);
+  const welcome = items.find((n) => n.body === SEED_BODY);
+  assert.ok(items.findIndex((n) => n.id === intraday.id) < items.findIndex((n) => n.id === welcome.id));
   for (const n of items) {
     assert.ok(n.id);
     assert.equal(typeof n.body, "string");

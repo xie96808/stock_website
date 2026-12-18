@@ -23,7 +23,14 @@ import {
   settleIntraday,
 } from "../shared/intraday.js";
 import { stakeSettlement } from "../shared/stake.js";
-import { buildIntradayOption, formatAxisPrice, intradayFrameGeometry } from "../js/intraday-chart.js";
+import {
+  INTRADAY_SPLIT_COLOR,
+  INTRADAY_SPLIT_NUMBER,
+  buildIntradayOption,
+  formatAxisPrice,
+  intradayFrameGeometry,
+  intradaySeriesPatch,
+} from "../js/intraday-chart.js";
 import { bollinger, macd, rsi, vwapApprox } from "../js/intraday-indicators.js";
 import { CLEAN_PRICE_BOTTOM, CLEAN_VOLUME_TOP } from "../js/kline-option.js";
 import { planStart, START_PLAN, GUEST_AUTH_REASON } from "../js/guest-play-pure.js";
@@ -68,6 +75,18 @@ test("one lot is fixed at the previous close; a higher price cannot buy", () => 
   assert.equal(blocked.reason, "cash");
   assert.equal(TRADE_REJECT.cash.includes("一整份"), true);
   assert.equal(pos.shares, 1);
+  const debt = applyTrade(pos, { side: "buy", priceCents: 1100, index: 3, allowDebt: true });
+  assert.equal(debt.ok, true);
+  assert.equal(debt.pos.shares, 2);
+  assert.equal(debt.pos.cashCents, -100);
+  const atFill = settleIntraday(debt.pos, 1100);
+  const held = settleIntraday(pos, 1100);
+  assert.equal(atFill.start, 2000);
+  assert.equal(atFill.end, held.end);
+  assert.equal(atFill.tReturn, 100 / 2000);
+  const later = settleIntraday(debt.pos, 1200);
+  assert.equal(later.end, -100 + 2400);
+  assert.ok(later.tReturn > settleIntraday(pos, 1200).tReturn);
   const bought = applyTrade(pos, { side: "buy", priceCents: 900, index: 4 });
   assert.equal(bought.ok, true);
   assert.equal(bought.pos.shares, 2);
@@ -146,7 +165,15 @@ test("the chart option hides the name and the date", () => {
   assert.equal(option.series[1].data.length, 238);
   assert.equal(option.grid[0].bottom, CLEAN_PRICE_BOTTOM);
   assert.equal(option.grid[1].top, CLEAN_VOLUME_TOP);
-  assert.equal(option.series[0].markLine.data.some((d) => d.label && d.label.formatter === "昨收" && d.label.position === "insideEndTop"), true);
+  assert.equal(option.yAxis[0].splitNumber, INTRADAY_SPLIT_NUMBER);
+  assert.equal(option.yAxis[0].splitLine.lineStyle.color, INTRADAY_SPLIT_COLOR);
+  assert.equal(option.series[0].areaStyle.color.type, "linear");
+  assert.equal(option.animationDurationUpdate, 0);
+  const patch = intradaySeriesPatch(option);
+  assert.equal(patch.animation, false);
+  assert.equal(patch.xAxis, undefined);
+  assert.equal(patch.series[0].data.length, option.series[0].data.length);
+  assert.equal(option.series[0].markLine.data.some((d) => d.label && d.label.formatter === "昨收" && d.label.position === "insideEndTop" && d.lineStyle.type === "dashed"), true);
   assert.equal(option.series[0].markLine.data.some((d) => d.yAxis === 10), true);
   assert.equal(formatAxisPrice(12.8142), "12.81");
   assert.equal(formatAxisPrice(1481.78), "1482");

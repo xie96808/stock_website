@@ -160,6 +160,7 @@ function themeColors() {
     paper: pick("--card", "#f7f1e6"),
     series: dark ? "#8fb4d4" : "#2f6f9f",
     accent: pick("--terra", "#a24b2d"),
+    split: dark ? "rgba(232, 214, 186, 0.08)" : "rgba(90, 74, 58, 0.07)",
   };
 }
 

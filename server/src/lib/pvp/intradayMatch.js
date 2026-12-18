@@ -274,10 +274,10 @@ function lockTradeInTx(db, { matchId, userId, side, barIndex, commandKey, now, s
   const priorTrades = loadTrades(db, matchId, userId);
   let pos = createPosition(snap.prevCloseCents);
   for (const t of priorTrades) {
-    const step = applyTrade(pos, { side: t.side, priceCents: t.priceCents, index: t.index });
+    const step = applyTrade(pos, { side: t.side, priceCents: t.priceCents, index: t.index, allowDebt: true });
     if (step.ok) pos = step.pos;
   }
-  const applied = applyTrade(pos, { side, priceCents: price, index: window.index });
+  const applied = applyTrade(pos, { side, priceCents: price, index: window.index, allowDebt: true });
   if (!applied.ok) return deny("TRADE_REJECTED", tradeRejectMessage(applied.reason), 409);
   const seqRow = db.prepare(
     `SELECT COALESCE(MAX(seq), 0) AS m FROM pvp_intraday_trades WHERE match_id = ? AND user_id = ?`
@@ -471,6 +471,7 @@ export function livePayloads(db, match, now) {
         myReturn: mine?.returnRatio ?? 0,
         opponentReturn: opp?.[1]?.returnRatio ?? 0,
         shares: mine?.shares ?? 1,
+        cashCents: Number.isInteger(mine?.cashCents) ? mine.cashCents : null,
         canBuy: !!mine?.canBuy,
         canSell: !!mine?.canSell,
         priceCents: mine?.priceCents ?? null,

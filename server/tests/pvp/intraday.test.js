@@ -13,7 +13,7 @@ const { config } = await import("../../src/lib/config.js");
 const { createChallenge, acceptChallenge, markReady } = await import("../../src/lib/pvp/challenges.js");
 const { createShareLink, joinShareLink } = await import("../../src/lib/pvp/shares.js");
 const { readMatchView, forfeitMatch } = await import("../../src/lib/pvp/match.js");
-const { lockIntradayTrade, setIntradaySessionPicker, settleIntradayMatch, tickIntraday } = await import("../../src/lib/pvp/intradayMatch.js");
+const { lockIntradayTrade, livePayloads, setIntradaySessionPicker, settleIntradayMatch, tickIntraday } = await import("../../src/lib/pvp/intradayMatch.js");
 const { ensureBotsSeeded, listBotUsers } = await import("../../src/lib/pvp/botUsers.js");
 const { listMyMatches } = await import("../../src/lib/pvp/lobby.js");
 const { adminOverview } = await import("../../src/lib/pvp/reports.js");
@@ -316,4 +316,69 @@ test("杭州小韭菜 sells a spike during 分时对战", () => {
     prevCloseCents: 1000,
     bars: barsForTie(),
   }));
+});
+
+test("a second lot and a buy after going flat ignore cash", () => {
+  const { a, matchId, startedAt } = startPair(NOW + 800_000);
+  const bars = Array.from({ length: 238 }, () => [1000, 10]);
+  bars[10] = [1500, 10];
+  bars[12] = [200, 10];
+  bars[14] = [100, 10];
+  bars[16] = [1800, 10];
+  bars[17] = [4242, 7];
+  const snap = {
+    kind: "intraday",
+    prevCloseCents: 1000,
+    bars,
+    stockCode: CODE,
+    stockName: SECRET,
+    tradeDate: DATE,
+    barMs: PVP_INTRADAY_BAR_MS,
+    countdownMs: PVP_INTRADAY_COUNTDOWN_MS,
+  };
+  db.prepare(`UPDATE pvp_matches SET snapshot_json = ? WHERE id = ?`).run(JSON.stringify(snap), matchId);
+  const at = (index) => startedAt + index * PVP_INTRADAY_BAR_MS + 20;
+  const before = readMatchView(db, { matchId, viewerId: a, now: at(10) });
+  assert.equal(before.me.shares, 1);
+  assert.equal(before.me.cashCents, 1000);
+  assert.equal(before.me.canBuy, true);
+  assert.equal(before.market.bars.length, 11);
+  assert.equal(JSON.stringify(before.market.bars).includes("4242"), false);
+
+  const bought = lockIntradayTrade(db, {
+    matchId, userId: a, side: "buy", barIndex: 10, commandKey: key("hi"), now: at(10),
+  });
+  assert.equal(bought.accepted, true, JSON.stringify(bought));
+  assert.equal(bought.shares, 2);
+  assert.equal(bought.cashCents, 1000 - 1500);
+  assert.equal(bought.canBuy, false);
+
+  assert.equal(lockIntradayTrade(db, {
+    matchId, userId: a, side: "sell", barIndex: 12, commandKey: key("s1"), now: at(12),
+  }).shares, 1);
+  const flat = lockIntradayTrade(db, {
+    matchId, userId: a, side: "sell", barIndex: 14, commandKey: key("s2"), now: at(14),
+  });
+  assert.equal(flat.accepted, true, JSON.stringify(flat));
+  assert.equal(flat.shares, 0);
+  assert.ok(flat.cashCents < 1800);
+  assert.equal(flat.canBuy, true);
+
+  const again = lockIntradayTrade(db, {
+    matchId, userId: a, side: "buy", barIndex: 16, commandKey: key("back"), now: at(16),
+  });
+  assert.equal(again.accepted, true, JSON.stringify(again));
+  assert.equal(again.shares, 1);
+  assert.ok(again.cashCents < 0);
+  assert.equal(again.canBuy, true);
+  assert.equal(again.canSell, true);
+
+  const row = db.prepare(`SELECT * FROM pvp_matches WHERE id = ?`).get(matchId);
+  const mine = livePayloads(db, row, at(16)).find((item) => item.userId === a).payload;
+  assert.equal(mine.barIndex, 16);
+  assert.equal(mine.bars.length, 17);
+  assert.equal(JSON.stringify(mine.bars).includes("4242"), false);
+  assert.equal(mine.shares, 1);
+  assert.equal(mine.canBuy, true);
+  assert.equal(mine.cashCents, again.cashCents);
 });
