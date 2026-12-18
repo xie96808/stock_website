@@ -122,6 +122,9 @@ export function reasonLabel(reason) {
 export function resultHeadline(view) {
   const reason = view?.terminal?.reason;
   const outcome = view?.me?.outcome;
+  if (view?.mode === "intraday" && reason === "completed_return") {
+    return outcome === "win" ? "本局获胜" : "本局惜败";
+  }
   if (reason === "completed_return" && outcome === "win") return "收益更高，你赢了";
   if (reason === "completed_return" && outcome === "loss") return "收益较低，你输了";
   if (reason === "completed_drawdown" && outcome === "win") return "收益相同，回撤更小，你赢了";

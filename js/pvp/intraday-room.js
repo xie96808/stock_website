@@ -19,7 +19,6 @@ import {
   PVP_INTRADAY_DURATION_MS,
   intradayTradeButtons,
   pvpPlaybackProgress,
-  pvpPositionHint,
   stepVisualProgress,
 } from "../../shared/pvpIntraday.js";
 import { actionKey, pvpFetch } from "./transport.js";
@@ -32,6 +31,7 @@ let chartMatch = "";
 let structureKey = "";
 let tradeN = 0;
 let sending = false;
+let tradeError = null;
 let liveView = null;
 let liveFetchedAt = 0;
 let visualProgress = 0;
@@ -106,6 +106,7 @@ export function stopIntradayRoom() {
   resizeObserver = null;
   disposeChart();
   sending = false;
+  tradeError = null;
 }
 
 function knownBars(view) {
@@ -239,6 +240,11 @@ function paintChrome(view, fetchedAt) {
   const hint = document.getElementById("pvpIdHint");
   const elapsed = Number.isFinite(start) ? now - start : -1;
   const shares = Number(view?.me?.shares);
+  const position = document.getElementById("pvpIdPosition");
+  const held = document.getElementById("pvpIdHeld");
+  const valid = Number.isInteger(shares) && shares >= 0 && shares <= 2;
+  if (position) position.dataset.held = valid ? String(shares) : "";
+  if (held) held.textContent = valid ? `持仓 ${shares} / 2 份` : "同步持仓中";
   if (elapsed < 0) {
     const left = Math.max(1, Math.ceil(-elapsed / 1000));
     if (clock) clock.textContent = "即将开始";
@@ -267,7 +273,9 @@ function paintChrome(view, fetchedAt) {
   });
   paintButton(buy, !flags.buy);
   paintButton(sell, !flags.sell);
-  if (hint) hint.textContent = Number.isInteger(shares) ? pvpPositionHint(shares) : "每次一整份 · 不能暂停";
+  const note = tradeError?.until > Date.now() ? tradeError.text : sending ? "成交确认中…" : !valid || view.phase !== "play" ? "等待行情"
+    : ["空仓 · 可买入", "可买可卖 · 每次一份", "满仓 · 可卖出"][shares];
+  if (hint && hint.textContent !== note) hint.textContent = note;
 }
 
 export function syncIntradayRoom(view, fetchedAt) {
@@ -328,16 +336,12 @@ export function wireIntradayRoom(getView, setView, refresh) {
   const buy = document.getElementById("pvpIdBuy");
   const sell = document.getElementById("pvpIdSell");
   const indicator = document.getElementById("pvpIdIndicator");
-  const msg = document.getElementById("pvpIdMsg");
   buy?.addEventListener("click", () => { submit("buy", getView, setView, refresh).catch(() => {}); });
   sell?.addEventListener("click", () => { submit("sell", getView, setView, refresh).catch(() => {}); });
   indicator?.addEventListener("change", () => {
     structureKey = "";
     cachedColors = null;
     paintChartNow();
-  });
-  msg?.addEventListener("click", () => {
-    document.getElementById("pvpMsgOpen")?.click();
   });
   window.addEventListener("resize", () => {
     try { chart?.resize(); } catch { /* ignore */ }
@@ -353,6 +357,7 @@ async function submit(side, getView, setView, refresh) {
   if (side === "sell" && !flags.sell) return;
   const index = Number.isInteger(view.barIndex) ? view.barIndex : null;
   if (index == null || index < 0) return;
+  tradeError = null;
   sending = true;
   paintChrome(view, Date.now());
   const key = actionKey(view.matchId, `intra-${Date.now()}-${tradeN += 1}`);
@@ -363,7 +368,7 @@ async function submit(side, getView, setView, refresh) {
       idempotencyKey: key,
     });
     const current = getView();
-    if (current && data?.accepted) {
+    if (current?.matchId === view.matchId && data?.accepted) {
       const trades = (current.me?.trades || []).concat([{
         side: data.side,
         index: data.barIndex,
@@ -386,8 +391,8 @@ async function submit(side, getView, setView, refresh) {
       structureKey = "";
     }
   } catch (err) {
-    const note = document.getElementById("pvpIdHint");
-    if (note) note.textContent = err.message || "这一笔没成交";
+    if (getView()?.matchId !== view.matchId) return;
+    tradeError = { text: err.message || "这一笔没成交", until: Date.now() + 2000 };
     refresh?.().catch(() => {});
   } finally {
     sending = false;

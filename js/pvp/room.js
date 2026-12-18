@@ -974,6 +974,7 @@ function closeMsgPicker() {
   const open = document.getElementById("pvpMsgOpen");
   if (picker) picker.hidden = true;
   if (open) open.setAttribute("aria-expanded", "false");
+  document.getElementById("pvpIdMsg")?.setAttribute("aria-expanded", "false");
 }
 
 function showTauntBubble(side, text, isCustom = false) {
@@ -1034,7 +1035,9 @@ async function sendCustomTaunt(presetText = null) {
   if (matchId !== sendingMatchId) return;
   customTauntSending = false;
   if (sent) {
-    if (presetText === null && input.value === draft) input.value = "";
+    const unchanged = input.value === draft;
+    if (presetText === null && unchanged) input.value = "";
+    if (view?.mode === "intraday" && unchanged) closeMsgPicker();
   }
   updateCustomTauntControls();
 }
@@ -1075,26 +1078,29 @@ function wireRoom() {
     const action = document.getElementById("pvpTradePrimary")?.dataset?.action;
     if (action === "buy" || action === "sell") postAction(action).catch(() => {});
   });
-  document.getElementById("pvpMsgOpen")?.addEventListener("click", () => {
+  function toggleMessages(event) {
     const picker = document.getElementById("pvpMsgPicker");
-    const open = document.getElementById("pvpMsgOpen");
+    const open = event.currentTarget;
     if (!picker) return;
     const next = picker.hidden;
     if (next) renderStickerTray();
     picker.hidden = !next;
-    open?.setAttribute("aria-expanded", next ? "true" : "false");
-  });
+    open.setAttribute("aria-expanded", String(next));
+  }
+  document.getElementById("pvpMsgOpen")?.addEventListener("click", toggleMessages);
+  document.getElementById("pvpIdMsg")?.addEventListener("click", toggleMessages);
   document.addEventListener("pointerdown", (event) => {
     const picker = document.getElementById("pvpMsgPicker");
     if (!picker || picker.hidden || picker.contains(event.target)
-      || document.getElementById("pvpMsgOpen")?.contains(event.target)) return;
+      || document.getElementById("pvpMsgOpen")?.contains(event.target)
+      || document.getElementById("pvpIdMsg")?.contains(event.target)) return;
     closeMsgPicker();
   });
   document.getElementById("pvpMsgPicker")?.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     closeMsgPicker();
-    document.getElementById("pvpMsgOpen")?.focus({ preventScroll: true });
+    document.getElementById(view?.mode === "intraday" ? "pvpIdMsg" : "pvpMsgOpen")?.focus({ preventScroll: true });
   });
   document.getElementById("pvpMsgPicker")?.addEventListener("click", (event) => {
     const btn = event.target?.closest?.(".pvp-msg-line");

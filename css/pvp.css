@@ -2733,9 +2733,11 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   position: fixed;
   left: 10px;
   right: 10px;
-  bottom: 12px;
+  bottom: calc(6.4rem + env(safe-area-inset-bottom, 0px));
+  margin: auto;
+  max-width: 32rem;
   z-index: 40;
-  max-height: 58vh;
+  max-height: min(50dvh, 22rem);
 }
 .pvp-id-play { position: relative; }
 .pvp-id-play[hidden] { display: none !important; }
@@ -2770,11 +2772,17 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   /* 覆盖 activateScreen 写入的内联 display:block，否则图表的剩余高度为 0。 */
   display: flex !important;
   flex-direction: column;
+  /* Anchor the whole column, not just the buttons: the chart takes the remainder. */
+  position: fixed;
+  inset: 0;
+  z-index: 10;
   height: 100dvh;
-  min-height: 100dvh;
+  height: calc(100dvh / var(--page-zoom, 1));
+  min-height: 0;
   overflow: hidden;
   box-sizing: border-box;
-  padding-bottom: 0.7rem;
+  padding-top: var(--mobile-chrome-top, 56px);
+  padding-bottom: max(0.7rem, env(safe-area-inset-bottom, 0px));
 }
 #pvpRoomScreen.pvp-room-intraday .pvp-wrap {
   flex: 1 1 auto;
@@ -2797,7 +2805,39 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   height: auto !important;
   width: 100%;
 }
-.pvp-id-hint { margin: 0.25rem 0 0.4rem; font-size: 0.75rem; color: var(--ink-soft); text-align: center; }
+.pvp-id-decision, .pvp-id-position {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.pvp-id-decision {
+  flex: none;
+  justify-content: space-between;
+  padding: 0.5rem 0.3rem;
+  font-size: 0.86rem;
+  border-top: 1px dashed var(--line);
+}
+.pvp-id-position { white-space: nowrap; }
+.pvp-id-position i {
+  display: inline-block;
+  border: 1.5px solid currentColor;
+  border-radius: 3px 5px 2px 4px;
+  width: 1.1em;
+  height: 0.75em;
+  margin-right: 3px;
+  transform: rotate(-4deg);
+}
+.pvp-id-position[data-held="1"] i:first-child,
+.pvp-id-position[data-held="2"] i { background: currentColor; }
+.pvp-id-hint { font-size: 0.75rem; color: var(--ink-soft); text-align: right; }
+.pvp-id-trade, .pvp-id-tools { flex: none; }
+@media (max-height: 480px) {
+  #pvpRoomScreen.pvp-room-intraday.active { padding-top: 2.6rem; }
+  #pvpRoomScreen.pvp-room-intraday .pvp-head { position: absolute; top: -2.3rem; left: 42%; }
+  #pvpRoomScreen.pvp-room-intraday .pvp-wrap { position: relative; }
+  #pvpRoomScreen.pvp-room-intraday #pvpRoomHeadline { display: none; }
+  .pvp-id-decision { padding-block: 0.15rem; }
+}
 .pvp-id-trade { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .pvp-id-trade .action-btn { min-height: 3rem; font-size: 1.05rem; }
 .pvp-id-countdown {
@@ -2921,7 +2961,7 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 .pvp-id-report-row { margin: 0.15rem 0 0.35rem; text-align: center; }
 .pvp-id-report { margin: 0 auto; }
 @media (max-width: 420px) {
-  #pvpRoomScreen.pvp-room-intraday.active { padding-bottom: 0.55rem; }
+  #pvpRoomScreen.pvp-room-intraday.active { padding-bottom: max(0.55rem, env(safe-area-inset-bottom, 0px)); }
   .pvp-id-result-chart { height: 340px; }
   .pvp-id-headline { font-size: 1.6rem; }
   .pvp-mode-card { min-height: 8.2rem; padding: 0.55rem 0.5rem; }
