@@ -2767,7 +2767,8 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 
 /* 分时对战把剩下的屏高交给图，成交量跟着落到按钮上方。 */
 #pvpRoomScreen.pvp-room-intraday.active {
-  display: flex;
+  /* 覆盖 activateScreen 写入的内联 display:block，否则图表的剩余高度为 0。 */
+  display: flex !important;
   flex-direction: column;
   height: 100dvh;
   min-height: 100dvh;
