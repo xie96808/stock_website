@@ -388,6 +388,7 @@ test("playback stays inside revealed bars and eases instead of jumping", () => {
   assert.match(roomJs, /intradayTradeButtons/);
   assert.doesNotMatch(roomJs, /setOption\(\s*[^,]+,\s*true\s*\)/);
   const css = readFileSync(new URL("css/pvp.css", root), "utf8");
+  assert.match(css, /#pvpRoomScreen\.pvp-room-intraday\.active\s*\{[^}]*display:\s*flex\s*!important/);
   assert.match(css, /#pvpRoomScreen\.pvp-room-intraday\.active[\s\S]*height:\s*100dvh/);
   assert.match(css, /#pvpRoomScreen\.pvp-room-intraday \.pvp-id-chart[\s\S]*flex:\s*1 1 0/);
 });
