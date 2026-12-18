@@ -31,7 +31,21 @@ function sample(over = {}) {
       peakHour: 21,
     },
     retention: { cohortFrom: '2026-09-27', d1: { cohort: 10, retained: 4, rate: 0.4 }, d7: { cohort: 0, retained: 0, rate: null }, activation: { registered: 20, played: 15, rate: 0.75 }, everPlayedRate: 0.8 },
-    games: { startedWindow: 200, perActiveUserDayWindow: 1.5, byKind: [{ kind: 'classic', started: 120, settled: 90 }, { kind: 'oneshot', started: 80, settled: 40 }], pvpMatchesWindow: 12 },
+    games: {
+      startedWindow: 252, perActiveUserDayWindow: 1.5,
+      byKind: [
+        { kind: 'classic', started: 120, settled: 90 },
+        { kind: 'oneshot', started: 80, settled: 40 },
+        { kind: 'stake', started: 40, settled: 20 },
+        { kind: 'intraday', started: 12, settled: 8 },
+      ],
+      intraday: {
+        started: 12, settled: 8, open: 3, forfeited: 1,
+        stakeTotal: 17650, openStake: 4000, settledStake: 3650, forfeitedStake: 10000,
+        profitTotal: 320, feeTotal: 40, payoutTotal: 3930, netTotal: 280, avgReturn: 0.015,
+      },
+      pvpMatchesWindow: 12,
+    },
     economy: { jiuCoinTotal: 5000, jiuCoinAvg: 42 },
     series,
     ...over,
@@ -69,6 +83,28 @@ test('renderAnalytics: every section is present, user text is escaped', () => {
   assert.match(out, /&lt;img src=x onerror=alert\(1\)&gt;/);
   assert.match(out, /已禁用/);
   assert.match(out, /一把梭/);
+  assert.match(out, /韭币局（日 K）/);
+  assert.match(out, /韭币局（分时） 12 局/);
+  assert.match(out, /已结算 66\.7%/);
+  assert.match(out, /完成 50\.0%/);
+  assert.match(out, /托管 17,650 韭币/);
+  assert.match(out, /进行中 3 · 已放弃 1/);
+  assert.match(out, /\+1\.50%/);
+  assert.match(out, /\+320<\/b><span>结算盈亏/);
+  assert.match(out, /手续费 40/);
+  assert.match(out, /3,930<\/b><span>结算到账/);
+  assert.match(out, /净变动 \+280/);
+  assert.match(out, /10,000<\/b><span>放弃没收/);
+  assert.match(out, /进行中仍托管 4,000/);
+  assert.match(out, /更早的 50、100、500 也同样计入/);
+  const loss = renderAnalytics(sample({
+    games: {
+      ...sample().games,
+      intraday: { ...sample().games.intraday, avgReturn: -0.004, profitTotal: -80, netTotal: -80 },
+    },
+  }));
+  assert.match(loss, /-0\.40%/);
+  assert.match(loss, /-80<\/b><span>结算盈亏/);
   assert.match(out, /高峰 <b>21:00–21:59<\/b>/);
   assert.match(out, /样本不足/);
   assert.doesNotMatch(out, /NaN|undefined/);
@@ -86,6 +122,9 @@ test('renderAnalytics survives a brand-new install (no data at all)', () => {
   const out = renderAnalytics(empty);
   assert.doesNotMatch(out, /NaN|undefined|null/);
   assert.match(out, /还没有收到任何心跳/);
+  assert.match(out, /韭币局（分时）/);
+  assert.match(out, /托管 0 韭币/);
+  assert.match(out, /平均收益率/);
 });
 
 test('admin page: new 「数据」 tab + panel exist, the old tabs are all still there', () => {
