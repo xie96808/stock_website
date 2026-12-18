@@ -156,6 +156,7 @@ function lineOnPrice(name, values, color, extra = {}) {
  *   prevCloseCents: number,
  *   trades?: { side: "buy"|"sell", index: number, priceCents: number }[],
  *   showNow?: boolean,
+ *   zeroBaseline?: boolean,
  *   indicator?: ""|"avg"|"macd"|"rsi"|"boll",
  *   colors: { up: string, down: string, ink: string, mute: string, line: string, paper: string, series: string, accent?: string },
  * }} input
@@ -275,7 +276,7 @@ export function buildIntradayOption(input) {
     markLineData.push({
       yAxis: prev,
       label: {
-        formatter: "昨收",
+        formatter: input.zeroBaseline ? "0.00%" : "昨收",
         position: "insideEndTop",
         distance: 4,
         color: colors.mute,
@@ -285,7 +286,7 @@ export function buildIntradayOption(input) {
     });
   }
   if (Array.isArray(input.extraMarkLines)) markLineData.push(...input.extraMarkLines);
-  if (showNow && !geometry.settled) {
+  if (showNow && !geometry.settled && !input.zeroBaseline) {
     markLineData.push({
       xAxis: geometry.tradeIndex,
       label: { formatter: "当前", color: colors.up, fontSize: 10 },
@@ -355,7 +356,7 @@ export function buildIntradayOption(input) {
         formatter: formatAxisPrice,
       },
       splitNumber: INTRADAY_SPLIT_NUMBER,
-      splitLine: { show: true, lineStyle: { color: splitColor, width: 1 } },
+      splitLine: { show: !input.zeroBaseline, lineStyle: { color: splitColor, width: 1 } },
       minorSplitLine: { show: false },
       axisLine: { show: false },
     },

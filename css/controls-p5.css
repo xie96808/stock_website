@@ -208,8 +208,7 @@ html:not([data-theme="dark"]) .pvp-gift-row .pvp-gift-send {
 /* Optional: PvP person / score cards → paper (consistent with P4 cards) */
 html:not([data-theme="dark"]) :is(
   article.pvp-person,
-  .pvp-score,
-  #pvpResultRatingBox.pvp-explain
+  #pvpPlayPanel .pvp-score
 ) {
   border-style: solid;
   border-color: transparent;

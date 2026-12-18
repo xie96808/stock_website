@@ -256,9 +256,13 @@ test("settlement markup follows the approved sections", () => {
     bars: Array.from({ length: 10 }, (_, i) => [1000 + i, 20]),
     axisCount: INTRADAY_BAR_COUNT,
     progress: 8.2,
+    zeroBaseline: true,
     prevCloseCents: 1000,
     colors: { up: "#e05252", down: "#3db86a", ink: "#111", mute: "#888", line: "#ddd", paper: "#fff", series: "#2f6f9f" },
   });
+  assert.equal(live.yAxis[0].splitLine.show, false);
+  assert.deepEqual(live.series[0].markLine.data.map(m => [m.yAxis, m.label.formatter]), [[10, "0.00%"]]);
+  assert.equal(live.series.at(-1).data.length, 1);
   assert.equal(live.xAxis[0].max, INTRADAY_BAR_COUNT - 1);
   assert.equal(live.xAxis[1].data.length, INTRADAY_BAR_COUNT);
   assert.equal(live.xAxis[1].data[0], "09:31");

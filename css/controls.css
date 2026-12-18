@@ -1560,3 +1560,44 @@ html:not([data-theme="dark"]) .theme-toggle .pill[data-mode="light"]::before { b
 [data-theme="dark"] .ctl-ready[data-state="press"] { color: #5e1115 !important; }
 [data-theme="dark"] .action-btn.ctl.sell:active:not(:disabled),
 [data-theme="dark"] .action-btn.ctl.sell[data-state="press"] { color: #0a3a1e !important; }
+
+/* The fixed-width illustrated seat frame has no room for long names.
+   Use the full column below the portrait, keeping the centre timer independent. */
+#pvpRoomScreen #pvpBattleTop .pvp-seat.ctl-seat-panel {
+  align-self: start;
+  border: 0;
+  border-image: none;
+  height: auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  color: var(--ink);
+  text-align: center;
+}
+#pvpRoomScreen #pvpBattleTop .ctl-seat-panel .pvp-seat-face {
+  position: relative;
+  inset: auto;
+  width: 48px;
+  height: 48px;
+}
+#pvpRoomScreen #pvpBattleTop .ctl-seat-panel .pvp-seat-meta {
+  order: 0;
+  align-items: center;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  margin: 0;
+}
+#pvpRoomScreen #pvpBattleTop .ctl-seat-panel .pvp-seat-role { display: none; }
+#pvpRoomScreen #pvpBattleTop .pvp-seat.ctl-seat-panel strong {
+  text-wrap: balance;
+  font-size: 0.85rem;
+  color: var(--ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: visible;
+}
+#pvpRoomScreen #pvpBattleTop .ctl-seat-panel .pvp-taunt-bubble {
+  top: calc(100% + 1.6rem);
+}

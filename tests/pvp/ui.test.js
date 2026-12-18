@@ -217,7 +217,9 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.match(html, /id="pvpBuy"/);
   assert.match(html, /id="pvpSell"/);
   assert.match(html, /id="pvpTradeSegment"/);
-  assert.match(html, /assets\/pvp\/settle-rank-badge\.png/);
+  const [mainResult, settleDialog] = html.split('id="pvpWinDialog"');
+  assert.doesNotMatch(mainResult, /id="pvpResultRatingBox"/);
+  assert.match(settleDialog, /id="pvpResultRatingBox"[\s\S]*id="pvpWinOk"/);
   assert.match(html, /assets\/pvp\/settle-buy-hold\.png/);
   assert.doesNotMatch(html, /收益决胜/);
   assert.doesNotMatch(html, /嘲讽/);
