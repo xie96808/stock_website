@@ -24,6 +24,7 @@ test("the API package ships data/intraday inside server/", { timeout: 120_000 },
     const list = execFileSync("tar", ["-tzf", archive], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
     assert.match(list, /(^|\n)\.?\/?server\/data\/intraday\/index\.json\n/);
     assert.match(list, /(^|\n)\.?\/?server\/data\/intraday\/b\/[^/\n]+\.json\n/);
+    assert.ok(list.includes("server/data/intraday/premarket.json"));
     const indexRaw = execFileSync("tar", ["-xOzf", archive, "./server/data/intraday/index.json"], {
       encoding: "utf8",
       maxBuffer: 32 * 1024 * 1024,

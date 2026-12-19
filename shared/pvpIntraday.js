@@ -1,6 +1,6 @@
 /**
  * 分时对战 — pure rules shared by the API and the client.
- * Playback is half of single-player intraday: 4 one-minute bars per second.
+ * Spread the 238 minute closes evenly across two minutes of play.
  * Fills, position limits, and 做 T returns reuse shared/intraday.js.
  */
 import {
@@ -21,12 +21,13 @@ import {
 export const PVP_INTRADAY_MODE = "intraday";
 export const PVP_DAILY_MODE = "daily";
 export const PVP_INTRADAY_BAR_COUNT = INTRADAY_BAR_COUNT;
-export const PVP_INTRADAY_BARS_PER_SECOND = 4;
-export const PVP_INTRADAY_BAR_MS = 1000 / PVP_INTRADAY_BARS_PER_SECOND;
-export const PVP_INTRADAY_COUNTDOWN_MS = 3000;
+export const PVP_INTRADAY_DURATION_MS = 120_000;
+export const PVP_INTRADAY_BAR_MS = PVP_INTRADAY_DURATION_MS / PVP_INTRADAY_BAR_COUNT;
+export const PVP_INTRADAY_BARS_PER_SECOND = 1000 / PVP_INTRADAY_BAR_MS;
+export const PVP_INTRADAY_RESEARCH_MS = 10_000;
+export const PVP_INTRADAY_COUNTDOWN_MS = 3_000;
 /** Late taps still fill the minute the player saw. Future minutes never do. */
 export const PVP_INTRADAY_GRACE_MS = 500;
-export const PVP_INTRADAY_DURATION_MS = PVP_INTRADAY_BAR_COUNT * PVP_INTRADAY_BAR_MS;
 
 export function normalizePvpMode(raw) {
   if (raw == null || raw === "" || raw === PVP_DAILY_MODE) return PVP_DAILY_MODE;
@@ -34,19 +35,19 @@ export function normalizePvpMode(raw) {
   return null;
 }
 
-export function intradayPlaybackEnd(startedAt) {
-  return Number(startedAt) + PVP_INTRADAY_DURATION_MS + PVP_INTRADAY_GRACE_MS;
+export function intradayPlaybackEnd(startedAt, barMs = PVP_INTRADAY_BAR_MS) {
+  return Number(startedAt) + PVP_INTRADAY_BAR_COUNT * barMs + PVP_INTRADAY_GRACE_MS;
 }
 
 /**
- * Authoritative minute. `phase` is countdown before startedAt, play during the
+ * Authoritative minute. `phase` is research, then countdown before startedAt, play during the
  * 238 bars plus the grace tail, then closed.
  */
 export function intradayClock(now, startedAt, barMs = PVP_INTRADAY_BAR_MS) {
   const start = Number(startedAt);
   if (!Number.isFinite(start)) return { phase: "closed", index: -1, earliest: 0, latest: -1 };
   const elapsed = Number(now) - start;
-  if (elapsed < 0) return { phase: "countdown", index: -1, earliest: 0, latest: -1, elapsed };
+  if (elapsed < 0) return { phase: elapsed < -PVP_INTRADAY_COUNTDOWN_MS ? "research" : "countdown", index: -1, earliest: 0, latest: -1, elapsed };
   const duration = PVP_INTRADAY_BAR_COUNT * barMs;
   const serverIndex = Math.min(PVP_INTRADAY_BAR_COUNT - 1, Math.floor(elapsed / barMs));
   if (elapsed >= duration + PVP_INTRADAY_GRACE_MS) {
@@ -60,21 +61,21 @@ export function intradayClock(now, startedAt, barMs = PVP_INTRADAY_BAR_MS) {
 /**
  * @returns {{ ok: true, index: number } | { ok: false, reason: "early"|"closed"|"future"|"late"|"bad_index" }}
  */
-export function acceptableTradeBar(claimed, now, startedAt) {
+export function acceptableTradeBar(claimed, now, startedAt, barMs = PVP_INTRADAY_BAR_MS) {
   if (!Number.isInteger(claimed) || claimed < 0 || claimed >= PVP_INTRADAY_BAR_COUNT) {
     return { ok: false, reason: "bad_index" };
   }
-  const clock = intradayClock(now, startedAt);
-  if (clock.phase === "countdown") return { ok: false, reason: "early" };
+  const clock = intradayClock(now, startedAt, barMs);
+  if (clock.index < 0) return { ok: false, reason: "early" };
   if (clock.phase === "closed") return { ok: false, reason: "closed" };
   if (claimed > clock.latest) return { ok: false, reason: "future" };
   if (claimed < clock.earliest) return { ok: false, reason: "late" };
   return { ok: true, index: claimed };
 }
 
-export function revealedBarCount(now, startedAt) {
-  const clock = intradayClock(now, startedAt);
-  if (clock.phase === "countdown") return 0;
+export function revealedBarCount(now, startedAt, barMs = PVP_INTRADAY_BAR_MS) {
+  const clock = intradayClock(now, startedAt, barMs);
+  if (clock.index < 0) return 0;
   return clock.index + 1;
 }
 
@@ -240,12 +241,12 @@ function avg(closes, index) {
   return n ? sum / n : null;
 }
 
-/** Enough space between taps that a 60s game stays in a handful of round-trips. */
+/** Enough space between taps that a game stays in a handful of round-trips. */
 const BOT_TRADE_CAP = 6;
 
 /**
  * @returns {'buy'|'sell'|null}
- * Cooldown and deviation are in market minutes (one bar). 36 bars is about 9 seconds of playback.
+ * Cooldown and deviation are in market minutes (one bar). 36 bars is about 18 seconds of playback.
  */
 export function decideIntradayBotTrade({
   style = "mean-revert",

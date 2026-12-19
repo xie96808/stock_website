@@ -1,9 +1,11 @@
+import { premarketMarkup } from "../../js/pvp/premarket.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   PVP_INTRADAY_BAR_MS,
   PVP_INTRADAY_COUNTDOWN_MS,
+  PVP_INTRADAY_RESEARCH_MS,
   PVP_INTRADAY_GRACE_MS,
   acceptableTradeBar,
   decideIntradayBotTrade,
@@ -41,7 +43,11 @@ test("clock accepts the current minute and a short grace, never the future", () 
   assert.equal(acceptableTradeBar(lateClock.index, late, start).ok, true);
   assert.equal(acceptableTradeBar(0, late, start).reason, "late");
   assert.equal(PVP_INTRADAY_COUNTDOWN_MS, 3000);
-  assert.equal(PVP_INTRADAY_BAR_MS, 250);
+  assert.equal(PVP_INTRADAY_RESEARCH_MS, 10000);
+  assert.equal(intradayClock(start - 3001, start).phase, "research");
+  assert.equal(intradayClock(start - 3000, start).phase, "countdown");
+  assert.equal(acceptableTradeBar(0, start - 8000, start).reason, "early");
+  assert.equal(PVP_INTRADAY_BAR_MS * INTRADAY_BAR_COUNT, 120_000);
 });
 
 function playBot(style, closes) {
@@ -294,7 +300,7 @@ test("lobby markup has the mode switcher above 分享对战", () => {
   assert.match(member, /id="pvpInviteOpen"/);
   assert.match(member, /id="pvpModeDaily"/);
   assert.match(member, /id="pvpModeIntraday"/);
-  assert.match(member, /60 秒 · 实时做 T/);
+  assert.match(member, /120 秒 · 实时做 T/);
   assert.ok(member.indexOf("pvpStatsOpen") < member.indexOf("pvpModeDaily"));
   assert.ok(member.indexOf("pvpInviteOpen") < member.indexOf("pvpLobbyCount"));
   assert.ok(member.indexOf("duelSheet") < member.indexOf("pvpShareCopyBtn"));
@@ -454,4 +460,37 @@ test("invite requests coalesce for one mode and stale responses cannot overwrite
   await Promise.all([old, duplicate].map(p => assert.rejects(p, /邀请已切换/)));
   assert.equal((await getInvitePayload()).code, "abc23456");
   assert.equal(requests.length, 2);
+});
+
+test("pre-open chart contains only the previous close and full time axis", () => {
+  const option = buildIntradayOption({
+    bars: [], axisCount: INTRADAY_BAR_COUNT, prevCloseCents: 1234,
+    progress: 0, showNow: true, zeroBaseline: true,
+    colors: { series: "#315a70", up: "red", down: "green", mute: "gray" },
+  });
+  assert.equal(option.xAxis[1].data.length, INTRADAY_BAR_COUNT);
+  assert.ok(option.series.every(series => !series.data.length));
+  const [baseline] = option.series[0].markLine.data;
+  assert.equal(baseline.yAxis, 12.34);
+  assert.equal(baseline.label.formatter, "昨收 12.34 · 0.00%");
+});
+
+test("two minutes of playback plus the existing late-tap window", () => {
+  const start = 5000;
+  assert.equal(intradayClock(4999, start).phase, "countdown");
+  assert.equal(intradayClock(5000, start).index, 0);
+  assert.equal(intradayClock(start + 119999, start).index, INTRADAY_BAR_COUNT - 1);
+  assert.equal(intradayClock(start + 120000 + PVP_INTRADAY_GRACE_MS, start).phase, "closed");
+  assert.equal(acceptableTradeBar(10, start + 2510, start, 250).ok, true);
+});
+
+test("premarket shows five true candles, prior minutes and daily comparisons", () => {
+  const daily = Array.from({length:20}, () => [990,1000,1010,980,200]);
+  daily[19] = [1020,1050,1070,980,250];
+  const html = premarketMarkup({ daily, minutes: Array(238).fill(1050) });
+  assert.equal((html.match(/<rect /g) || []).length, 5);
+  assert.match(html, /[+]5.00%/);
+  assert.match(html, /9.00%/);
+  assert.match(html, /[+]25.00%/);
+  assert.equal(premarketMarkup({ daily, minutes: [] }), "");
 });

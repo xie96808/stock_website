@@ -38,8 +38,8 @@ tar -C shared -cf - . | tar -C "$STAGING/bundle/shared" -xf -
 # so this copy becomes /srv/stock-website/api/data/intraday (src/lib → ../../data/intraday).
 # The static tree at /srv/stock-website/current is a separate deploy and is not on that path.
 # server/data is gitignored and excluded from the tar above; copy the tracked repo files explicitly.
-if [[ ! -f data/intraday/index.json || ! -d data/intraday/b ]]; then
-  echo "missing data/intraday (need index.json and b/)" >&2
+if [[ ! -f data/intraday/index.json || ! -s data/intraday/premarket.json || ! -d data/intraday/b ]]; then
+  echo "missing data/intraday (need index.json, premarket.json and b/)" >&2
   exit 1
 fi
 mkdir -p "$STAGING/bundle/server/data/intraday"

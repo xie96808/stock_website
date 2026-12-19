@@ -38,7 +38,7 @@ function readyCopyFrom(economy, mode) {
   const net = winReward - entryCost;
   const money = `双方各付 ${stake(entryCost)}。胜者到账 ${stake(winReward)}（净赚 ${stake(net)}），负者净减 ${stake(entryCost)}，平局退回 ${stake(entryCost)}。`;
   if (mode === "intraday") {
-    return `分时对战，约 60 秒。${money}准备好后有 3 秒倒计时。切到后台不会认输，持仓会一直拿到收盘。`;
+    return `分时对战，120 秒。${money}双方准备后先看 10 秒昨日行情，再倒计时 3 秒开盘。切到后台不会认输，持仓会一直拿到收盘。`;
   }
   return `${money}一局最长约 15 分钟。切到后台后，计时仍按服务器继续。`;
 }
