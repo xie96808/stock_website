@@ -16,13 +16,14 @@ import { pvpFetch } from "./transport.js";
 
 let cached = null; // { payload, code, expiresAt, mode }
 let inviteMode = "daily";
+let pending = null;
 
 /** Lobby mode switch. A different mode must not reuse the previous share code. */
 export function setInviteMode(mode) {
   const next = mode === "intraday" ? "intraday" : "daily";
   if (next === inviteMode) return;
   inviteMode = next;
-  cached = null;
+  forgetInvitePayload();
 }
 
 function fresh(entry, now = Date.now()) {
@@ -34,15 +35,23 @@ function fresh(entry, now = Date.now()) {
 /** Resolves { title, text, url, clipboard, code }. Throws on server/link errors. */
 export async function getInvitePayload() {
   if (fresh(cached) && cached.mode === inviteMode) return cached.payload;
-  const { data } = await pvpFetch("/pvp/shares", { method: "POST", body: { mode: inviteMode } });
-  const payload = buildBattleSharePayload(data?.code, location.origin);
-  if (!payload.url) throw new Error("没能生成分享链接");
-  cached = { payload: { ...payload, code: data.code }, code: data.code, expiresAt: data.expiresAt, mode: inviteMode };
-  return cached.payload;
+  if (pending) return pending;
+  const mode = inviteMode;
+  const request = pvpFetch("/pvp/shares", { method: "POST", body: { mode } }).then(({ data }) => {
+    if (pending !== request) throw new Error("邀请已切换，请重试");
+    const payload = buildBattleSharePayload(data?.code, location.origin);
+    if (!payload.url) throw new Error("没能生成分享链接");
+    cached = { payload: { ...payload, code: data.code }, expiresAt: data.expiresAt, mode };
+    return cached.payload;
+  });
+  pending = request;
+  try { return await request; }
+  finally { if (pending === request) pending = null; }
 }
 
 export function forgetInvitePayload() {
   cached = null;
+  pending = null;
 }
 
 function execCopy(text) {
@@ -110,7 +119,7 @@ export async function copyInviteLink({ note } = {}) {
     showToast(res.error.message || "没能生成分享链接", "error");
     return "error";
   }
-  if (note && payload) note.textContent = payload.url;
+  if (note) note.textContent = res.ok ? "" : payload?.url || "";
   if (res.ok) {
     showToast("链接已复制", "success");
     return "copied";
@@ -173,7 +182,7 @@ const WECHAT_COPY = {
 export async function sendInviteToWeChat({ note } = {}, win = typeof window !== "undefined" ? window : null) {
   try {
     const payload = await getInvitePayload();
-    if (note) note.textContent = payload.url;
+    if (note) note.textContent = "";
     const { canvas } = await buildInviteCanvas(payload);
     const base64 = canvas.toDataURL("image/png").split(",")[1] || "";
     let res = "";
@@ -195,7 +204,7 @@ export async function sendInviteToWeChat({ note } = {}, win = typeof window !== 
 export async function saveInviteImage({ note } = {}) {
   try {
     const payload = await getInvitePayload();
-    if (note) note.textContent = payload.url;
+    if (note) note.textContent = "";
     const share = await import("../share-image.js");
     const { canvas } = await buildInviteCanvas(payload);
     const how = await share.deliverImage(canvas, `zaozhidao-pvp-invite-${payload.code}.png`, { text: PVP_INVITE_SHARE_TEXT });

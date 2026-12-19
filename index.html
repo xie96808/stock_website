@@ -618,9 +618,9 @@
                         <div class="sg-backbar" data-sg-back="pvp-lobby"></div>
                     </div>
                     <div class="pvp-title-block pvp-hub-title">
-                        <p class="pvp-kicker pvp-hub-kicker">在线对弈</p>
                         <h2 class="pvp-hub-h2">双人对战</h2>
                     </div>
+                    <button type="button" id="pvpRulesOpen" aria-haspopup="dialog">规则</button>
                 </div>
                 <div class="pvp-lobby-hero">
                     <svg class="pvp-sketch" viewBox="0 0 280 168" role="img" aria-label="两人对着同一张 K 线">
@@ -636,63 +636,98 @@
                         <path class="pvp-sketch-down" d="M152 74 h8 v28 h-8 z"/>
                         <path class="pvp-sketch-ink" d="M92 132 H188"/>
                     </svg>
-                    <div>
-                        <p id="pvpLobbyCount" aria-live="polite"></p>
-                    </div>
                 </div>
                 <p id="pvpLobbyClosed" hidden></p>
                 <p id="pvpLobbyLoading" class="ctl-loading-host" hidden>大厅加载中…</p>
                 <div id="pvpLobbyGuest" hidden>
+                    <p id="pvpGuestCount"></p>
                     <p>登录后才能约战。游客只能查看规则和在线人数。</p>
                     <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpLobbyLogin" data-ctl-kind="primary" data-state="default"><span class="ctl-label">登录</span></button>
                 </div>
                 <div id="pvpLobbyMember" hidden>
+                    <div class="duel-account">
+                        <button type="button" id="pvpSelfAvatar" aria-label="更换头像"><img id="pvpSelfPic" width="46" height="46" alt=""></button>
+                        <div class="duel-id">
+                            <strong id="pvpSelfName"></strong>
+                            <div><span id="pvpSelfRank"></span> · <span id="pvpSelfBalance"></span></div>
+                        </div>
+                        <button type="button" class="duel-tool" id="pvpStatsOpen" aria-haspopup="dialog"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 25C10 24 10 21 10 16L10 7C10 3 6 3 5 6L5 10H10M8 4L24 4Q28 4 27 10L27 20M4 21L22 21Q22 28 26 27L8 28Q4 28 4 21ZM22 21Q22 27 25 27Q28 27 27 20M14 10H23M14 15L21 15"/></svg>战绩</button>
+                        <button type="button" class="duel-tool" id="pvpCosmeticsBtn" data-cosmetic-entry data-cosmetic-open hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5Q16 13 21 5L30 10L26 17L22 15L23 28Q16 29 9 28L10 15L6 17L2 10ZM13 6Q16 8 19 6M18 14H21"/></svg>装扮</button>
+                    </div>
+                    <div id="pvpInbound"></div>
+                    <div id="pvpOutbound"></div>
+                    <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpActiveMatch" data-ctl-kind="primary" data-state="default" hidden><span class="ctl-label">回到对局</span></button>
                     <section class="pvp-mode-switch" id="pvpModeSwitch" aria-labelledby="pvpModeKicker">
                         <p class="pvp-mode-kicker" id="pvpModeKicker">选择对战模式</p>
                         <div class="pvp-mode-cards">
                             <button type="button" class="pvp-mode-card is-active" id="pvpModeDaily" data-mode="daily" aria-pressed="true">
                                 <span class="pvp-mode-art" aria-hidden="true"><svg viewBox="0 0 76 36"><rect x="4" y="14" width="8" height="16" class="is-up"/><rect x="16" y="6" width="8" height="24" class="is-down"/><rect x="28" y="12" width="8" height="18" class="is-up"/><rect x="40" y="4" width="8" height="26" class="is-down"/><rect x="52" y="16" width="8" height="14" class="is-up"/><rect x="64" y="9" width="8" height="21" class="is-down"/></svg></span>
                                 <span class="pvp-mode-name">日 K 对战</span>
-                                <span class="pvp-mode-sub">29 回合 · 每回合 30 秒<br>一局最长约 15 分钟</span>
+                                <span class="pvp-mode-sub">29 回合 · 约 15 分钟</span>
                                 <span class="pvp-mode-state">当前选择</span>
                             </button>
                             <button type="button" class="pvp-mode-card" id="pvpModeIntraday" data-mode="intraday" aria-pressed="false">
-                                <span class="pvp-mode-badge">新</span>
                                 <span class="pvp-mode-art" aria-hidden="true"><svg viewBox="0 0 76 36"><path d="M4 24 C14 22 18 10 28 14 C38 18 44 8 54 12 C62 15 68 20 72 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
                                 <span class="pvp-mode-name">分时对战</span>
-                                <span class="pvp-mode-sub">一天分时实时播放<br>约 60 秒 · 随时买卖做 T</span>
+                                <span class="pvp-mode-sub">60 秒 · 实时做 T</span>
                                 <span class="pvp-mode-state">点击切换</span>
                             </button>
                         </div>
                         <p class="pvp-mode-next" id="pvpModeNext">接下来发起的约战 / 分享按：日 K 对战</p>
                     </section>
                     <p id="pvpLobbyEligibility" hidden></p>
-                    <div class="pvp-share-row" id="pvpShareRow" hidden>
-                        <button type="button" class="pvp-btn ctl ctl-secondary pvp-share-big" id="pvpShareBtn" data-ctl-kind="secondary" data-state="default" hidden><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M4.5 15.8 C10 13.2 19.5 8.6 27.4 4.6 C25.2 11.8 22.6 20.4 20.3 27.2 C18.4 23.6 16.6 20.6 14.6 17.8 C11.2 17.2 7.8 16.6 4.5 15.8 Z"/><path d="M14.6 17.8 C18.2 14.4 22.4 9.8 27.4 4.6 M14.6 17.8 L14 24.6 C15.4 23.2 16.6 22 17.8 21"/></svg><span class="ctl-label">分享对战</span></button>
-                        <button type="button" class="pvp-share-mini" id="pvpShareCopyBtn" title="复制邀请链接" aria-label="复制邀请链接"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="pvp-mini-fill" d="M5.6 9.2 C5.5 7.1 7 5.7 9.1 5.8 L23.2 5.5 C25.2 5.5 26.6 6.9 26.5 8.9 L26.3 18.4 C26.2 20.4 24.8 21.7 22.8 21.7 L14.6 21.9 L9.4 26.3 C9.1 26.6 8.7 26.4 8.8 26 L9.6 21.9 L9 21.9 C7.1 21.9 5.8 20.6 5.8 18.6 Z"/><path d="M14.2 16.6 L12.9 17.9 C11.8 19 10.1 19 9.1 17.9 C8.1 16.9 8.1 15.3 9.2 14.2 L11.4 12.1 C12.4 11.1 14 11.1 15 12.1"/><path d="M17.6 10.8 L18.9 9.5 C20 8.4 21.7 8.5 22.7 9.5 C23.7 10.5 23.6 12.1 22.6 13.1 L20.4 15.3 C19.4 16.3 17.8 16.3 16.8 15.3"/><path d="M13.6 15 L18.2 12.4"/></svg></button>
-                        <button type="button" class="pvp-share-mini" id="pvpShareImageBtn" title="保存邀请图（含二维码）" aria-label="保存邀请图"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="pvp-mini-fill" d="M5.4 8.6 C5.4 6.9 6.6 5.8 8.3 5.8 L23.9 5.4 C25.6 5.4 26.7 6.5 26.7 8.2 L26.5 23.7 C26.5 25.4 25.4 26.4 23.7 26.4 L8.2 26.7 C6.5 26.7 5.5 25.6 5.5 23.9 Z"/><path d="M7.6 22.9 L12.8 15.9 C13.1 15.5 13.6 15.5 13.9 15.9 L17.4 20.6 L19.6 17.9 C19.9 17.5 20.4 17.5 20.7 17.9 L24.6 22.8"/><circle cx="20.6" cy="11.3" r="2.3"/></svg></button>
+                    <div id="pvpShareRow" hidden>
+                        <button type="button" class="ctl ctl-primary" data-ctl-kind="primary" data-state="default" id="pvpInviteOpen" aria-haspopup="dialog"><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M4.5 15.8 C10 13.2 19.5 8.6 27.4 4.6 C25.2 11.8 22.6 20.4 20.3 27.2 C18.4 23.6 16.6 20.6 14.6 17.8 C11.2 17.2 7.8 16.6 4.5 15.8 Z"/><path d="M14.6 17.8 C18.2 14.4 22.4 9.8 27.4 4.6 M14.6 17.8 L14 24.6 C15.4 23.2 16.6 22 17.8 21"/></svg><span class="ctl-label">邀请好友来一局</span></button>
                     </div>
-                    <button type="button" class="pvp-btn ctl ctl-secondary pvp-share-wechat" id="pvpShareWeChatBtn" data-ctl-kind="secondary" data-state="default" hidden><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="pvp-mini-fill" d="M4.6 12.6 C4.6 8.1 8.6 5 13.5 5 C18.5 5 22.4 8.1 22.4 12.5 C22.4 16.9 18.4 20 13.5 20 C12.3 20 11.2 19.8 10.1 19.5 L6.4 21.6 L7.2 18 C5.6 16.6 4.6 14.7 4.6 12.6 Z"/><path d="M23.6 13.4 C26 14.4 27.6 16.4 27.6 18.9 C27.6 20.6 26.8 22.1 25.5 23.2 L26.1 26.2 L23.1 24.5 C22.2 24.8 21.2 24.9 20.2 24.9 C16.9 24.9 14.1 23.2 13.1 20.8"/><path d="M10.4 11.9 L10.6 12 M16.4 11.8 L16.6 11.9"/></svg><span class="ctl-label">发给微信好友</span></button>
-                    <p id="pvpShareNote"></p>
-                    <div id="pvpInbound"></div>
-                    <div id="pvpOutbound"></div>
-                    <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpActiveMatch" data-ctl-kind="primary" data-state="default" hidden><span class="ctl-label">回到对局</span></button>
-                    <h3 class="pvp-kicker">可约的人</h3>
+                    <div class="duel-list-head">
+                        <h3>可约战对手 <span id="pvpLobbyCount" aria-live="polite"></span></h3>
+                        <button type="button" id="pvpRefresh">↻ 刷新</button>
+                    </div>
                     <div id="pvpLobbyList"></div>
                     <p id="pvpLobbyEmpty" hidden>现在没有可约战的对手。也可以去玩幽灵对局，或稍后再来。</p>
                     <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpLobbyModes" data-ctl-kind="secondary" data-state="default" hidden><span class="ctl-label">去玩幽灵对局</span></button>
-                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpCosmeticsBtn" data-ctl-kind="secondary" data-state="default" data-cosmetic-entry data-cosmetic-open hidden><span class="ctl-label">对战装扮 · 表情与出场特效</span></button>
-                    <div id="pvpLobbyMe" class="pvp-dossier" hidden></div>
-                    <p id="pvpLobbyBalance" class="pvp-dossier-balance"></p>
-                </div>
-                <div class="pvp-hub-about">
-                    <p class="pvp-lead" id="pvpLobbyLead">同一段行情，两个人各做各的决定。打开应用就能被约到。</p>
-                    <ul class="pvp-rules">
-                    <li>双方各付 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="14"></span></span>。</li>
-                    <li>胜者到账 <span class="jiu-coin-amt"><span class="jiu-price-num">35</span><span data-jiu-coin-icon data-size="14"></span></span>（净赚 <span class="jiu-coin-amt"><span class="jiu-price-num">15</span><span data-jiu-coin-icon data-size="14"></span></span>），负者净减 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="14"></span></span>。</li>
-                    </ul>
+                    <p id="pvpCostLine"></p>
                 </div>
                 <p id="pvpLobbyError" role="status"></p>
+            </div>
+            <div id="duelSheet" class="pvp-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="duelHeading">
+                <div class="duel-paper">
+                    <h3 id="duelHeading" tabindex="-1"></h3>
+                    <div id="duelInvite" hidden>
+                        <div class="duel-ticket">
+                            <img src="assets/pvp/battle-hero-light-600.png" width="220" height="110" alt="">
+                            <strong id="duelHost"></strong>
+                            <span id="duelMode"></span>
+                            <div class="duel-ticket-foot">
+                                <div>早知道当初不炒了<small>扫码接受对战邀请</small></div>
+                                <button id="duelQr" type="button">显示二维码</button>
+                            </div>
+                        </div>
+                        <div class="duel-actions">
+                            <button type="button" id="pvpShareWeChatBtn" hidden><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="pvp-mini-fill" d="M4.6 12.6 C4.6 8.1 8.6 5 13.5 5 C18.5 5 22.4 8.1 22.4 12.5 C22.4 16.9 18.4 20 13.5 20 C12.3 20 11.2 19.8 10.1 19.5 L6.4 21.6 L7.2 18 C5.6 16.6 4.6 14.7 4.6 12.6 Z"/><path d="M23.6 13.4 C26 14.4 27.6 16.4 27.6 18.9 C27.6 20.6 26.8 22.1 25.5 23.2 L26.1 26.2 L23.1 24.5 C22.2 24.8 21.2 24.9 20.2 24.9 C16.9 24.9 14.1 23.2 13.1 20.8"/><path d="M10.4 11.9 L10.6 12 M16.4 11.8 L16.6 11.9"/></svg>微信好友</button>
+                            <button type="button" id="pvpShareCopyBtn"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20L20 12M13 11L18 6C25 -1 34 9 27 16L22 21M10 11L5 16C-2 23 8 33 15 26L20 21"/></svg>复制链接</button>
+                            <button type="button" id="pvpShareImageBtn"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12V27H27V12M16 3V20M10 14L16 20L22 14"/></svg>保存图片</button>
+                            <button type="button" id="pvpShareBtn" hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3A13 13 0 1 0 16.01 3M9 16h1M15 16h1M21 16h1"/></svg><span class="ctl-label">更多分享</span></button>
+                        </div>
+                        <p id="pvpShareNote" role="status"></p>
+                    </div>
+                    <div id="duelStats" hidden>
+                        <div id="pvpLobbyMe" class="pvp-dossier" hidden></div>
+                        <p id="pvpLobbyBalance" class="pvp-dossier-balance"></p>
+                        <button type="button" class="duel-menu" id="duelHistory"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 25C10 24 10 21 10 16L10 7C10 3 6 3 5 6L5 10H10M8 4L24 4Q28 4 27 10L27 20M4 21L22 21Q22 28 26 27L8 28Q4 28 4 21ZM22 21Q22 27 25 27Q28 27 27 20M14 10H23M14 15L21 15"/></svg>对战档案</button>
+                        <button type="button" class="duel-menu" data-cosmetic-entry data-cosmetic-open hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5Q16 13 21 5L30 10L26 17L22 15L23 28Q16 29 9 28L10 15L6 17L2 10ZM13 6Q16 8 19 6M18 14H21"/></svg>对战装扮 · 表情与出场特效</button>
+                    </div>
+                    <div id="duelRules" hidden>
+                        <div class="pvp-hub-about">
+                            <p class="pvp-lead" id="pvpLobbyLead">同一段行情，两个人各做各的决定。打开应用就能被约到。</p>
+                            <ul class="pvp-rules">
+                            <li>双方各付 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="14"></span></span>。</li>
+                            <li>胜者到账 <span class="jiu-coin-amt"><span class="jiu-price-num">35</span><span data-jiu-coin-icon data-size="14"></span></span>（净赚 <span class="jiu-coin-amt"><span class="jiu-price-num">15</span><span data-jiu-coin-icon data-size="14"></span></span>），负者净减 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="14"></span></span>。</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <button type="button" id="duelClose" aria-label="关闭">关闭</button>
+                </div>
             </div>
         </section>
 
