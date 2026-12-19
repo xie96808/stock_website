@@ -291,11 +291,14 @@ test("lobby markup has the mode switcher above 分享对战", () => {
   assert.match(member, /选择对战模式/);
   assert.match(member, /日 K 对战/);
   assert.match(member, /分时对战/);
-  assert.match(member, /pvp-mode-badge">新</);
+  assert.match(member, /id="pvpInviteOpen"/);
   assert.match(member, /id="pvpModeDaily"/);
   assert.match(member, /id="pvpModeIntraday"/);
-  assert.match(member, /约 60 秒 · 随时买卖做 T/);
-  assert.doesNotMatch(member, /随时买卖 T</);
+  assert.match(member, /60 秒 · 实时做 T/);
+  assert.ok(member.indexOf("pvpStatsOpen") < member.indexOf("pvpModeDaily"));
+  assert.ok(member.indexOf("pvpInviteOpen") < member.indexOf("pvpLobbyCount"));
+  assert.ok(member.indexOf("duelSheet") < member.indexOf("pvpShareCopyBtn"));
+  assert.match(member, /data-cosmetic-entry data-cosmetic-open/);
   assert.ok(member.indexOf("选择对战模式") < member.indexOf("pvpShareRow") || !member.includes("pvpShareRow"));
   assert.match(html, /id="pvpIntradayPanel"/);
   assert.match(html, /id="pvpIdOppReturn"/);
@@ -423,4 +426,32 @@ test("flat, empty and forfeited matches do not invent signals", () => {
   assert.doesNotMatch(text, /VWAP|NaN|Infinity/);
   assert.equal(technicalReview({market, terminal: {reason: "forfeit"}}).length, 1);
   assert.match(technicalReview({market, terminal: {reason: "completed_drawdown"}}).flat().join(" "), /回撤决胜/);
+});
+
+test("invite requests coalesce for one mode and stale responses cannot overwrite a new mode", async (t) => {
+  const { getInvitePayload, setInviteMode, forgetInvitePayload } = await import("../../js/pvp/invite-share.js");
+  const requests = [];
+  const oldLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
+  t.after(() => {
+    if (oldLocation) Object.defineProperty(globalThis, "location", oldLocation);
+    else delete globalThis.location;
+    setInviteMode("daily");
+    forgetInvitePayload();
+  });
+  globalThis.location = { origin: "https://example.org" };
+  t.mock.method(globalThis, "fetch", (_url, opts) => new Promise(resolve => {
+    requests.push({ mode: JSON.parse(opts.body).mode, finish: code => resolve(Response.json({ data: { code } })) });
+  }));
+  setInviteMode("intraday");
+  const old = getInvitePayload();
+  const duplicate = getInvitePayload();
+  setInviteMode("daily");
+  const daily = getInvitePayload();
+  assert.deepEqual(requests.map(r => r.mode), ["intraday", "daily"]);
+  requests[1].finish("abc23456");
+  assert.equal((await daily).code, "abc23456");
+  requests[0].finish("bcd34567");
+  await Promise.all([old, duplicate].map(p => assert.rejects(p, /邀请已切换/)));
+  assert.equal((await getInvitePayload()).code, "abc23456");
+  assert.equal(requests.length, 2);
 });

@@ -1,11 +1,11 @@
 import { displayAvatarUrl, getAuthState, openAuthModal, showToast } from "../auth.js";
 import { coinIconHtml } from "../jiu-coin.js";
-import { setCtlState, shakeError, ensureCastbar } from "../controls.js";
+import { openCtlOverlay, closeCtlOverlay, setCtlState, shakeError, ensureCastbar } from "../controls.js";
 import { Route, prepareScreen, activateScreen, setRouteHash } from "../screen-router.js";
 import { escapeHtml, formatRemain, remainingMs } from "./copy.js";
 import { buildInviteCanvas, canSendToWeChat, copyInviteLink, forgetInvitePayload, getInvitePayload, saveInviteImage, sendInviteToWeChat } from "./invite-share.js";
 import { mountRankHelp } from "./rank-help.js";
-import { fillDossier, rankTitleWithIcon } from "./profile-battle.js";
+import { fillDossier } from "./profile-battle.js";
 import { mountBattleCover, setPvpAvatar } from "./bot-art.js";
 import { holdPvpSocket, pvpEnabled, pvpFetch, startPoll, whenAuthReady } from "./transport.js";
 import { setInviteMode } from "./invite-share.js";
@@ -171,6 +171,7 @@ function wirePresence() {
 
 export function leavePvpLobby() {
   showing = false;
+  closeLobbySheet();
   forgetInvitePayload();
   stopLoops();
   document.getElementById("pvpLobbyScreen")?.classList.remove("pvp-instant");
@@ -297,7 +298,6 @@ async function shareBattle() {
   try {
     // Same invite link as 复制链接 / 保存邀请图 (buildBattleSharePayload inside).
     const payload = await getInvitePayload();
-    if (note) note.textContent = payload.url;
 
     if (nativeAppShare(payload)) {
       showToast("已打开系统分享，可选微信发给朋友", "success");
@@ -320,12 +320,13 @@ async function shareBattle() {
     if (shared === "cancelled") return;
 
     const copied = await copyText(payload.clipboard);
+    if (!copied && note) note.textContent = payload.url;
     showToast(
       copied ? "链接已复制，可粘贴到微信发给好友" : "没能复制，请长按下方链接",
       copied ? "success" : "error",
     );
   } catch (err) {
-    setError(err.message || "没能生成分享链接");
+    if (note) note.textContent = err.message || "没能生成分享链接";
   } finally {
     sharePending = false;
     if (label) label.textContent = idleText;
@@ -445,7 +446,7 @@ function renderList(entries, state) {
   if (empty) empty.hidden = !showEmpty;
   if (modes) modes.hidden = !showEmpty;
   document.getElementById("pvpLobbyScreen")?.classList.toggle("pvp-lobby-empty", showEmpty);
-  const blocked = !acceptingNew || !state?.eligibility?.ok || !!state?.outbound;
+  const blocked = !acceptingNew || !state?.eligibility?.ok || !!state?.outbound || !!state?.activeMatchId;
   for (const entry of rows) {
     if (!list) break;
     const item = document.createElement("article");
@@ -459,7 +460,9 @@ function renderList(entries, state) {
     const body = document.createElement("div");
     const name = document.createElement("strong");
     name.textContent = entry.nickname || "对手";
-    const title = rankTitleWithIcon(entry.title || "", { className: "pvp-rank-title pvp-person-rank" });
+    const title = document.createElement("span");
+    title.className = "pvp-person-rank";
+    title.textContent = entry.title || "";
     const recent = document.createElement("span");
     recent.className = "pvp-recent";
     const marks = (entry.recent || []).map(outcomeGlyph).join("");
@@ -486,33 +489,29 @@ function renderList(entries, state) {
   }
 }
 
-let balanceEl = null;
-/** 余额 lives inside the rank card; fillDossier() rebuilds the card, so re-dock it. */
-function dockBalance(node) {
-  balanceEl = balanceEl || document.getElementById("pvpLobbyBalance");
-  if (!balanceEl) return;
-  if (node && !node.hidden) {
-    if (balanceEl.parentNode !== node) node.append(balanceEl);
-  } else {
-    const member = document.getElementById("pvpLobbyMember");
-    if (member && balanceEl.parentNode !== member) member.append(balanceEl);
-  }
+function drawProfile(node, profile) {
+  const played = Number(profile.wins || 0) + Number(profile.losses || 0) + Number(profile.draws || 0);
+  // fillDossier rebuilds its children on every lobby refresh.
+  const balance = document.getElementById("pvpLobbyBalance");
+  fillDossier(node, { ...profile, winRate: profile.winRate ?? (played ? profile.wins / played : null) });
+  if (node && balance) node.append(balance);
+  setText("pvpSelfName", profile.nickname || "我");
+  setText("pvpSelfRank", profile.title || "定级中");
+  setPvpAvatar(document.getElementById("pvpSelfPic"), profile);
 }
 
 function paintLobbyMe(state) {
   const node = document.getElementById("pvpLobbyMe");
   if (state?.me) {
-    fillDossier(node, state.me);
-    dockBalance(node);
+    drawProfile(node, state.me);
     return;
   }
   const auth = getAuthState().user;
   if (!auth) {
     if (node) node.hidden = true;
-    dockBalance(node);
     return;
   }
-  fillDossier(node, {
+  drawProfile(node, {
     nickname: auth.nickname,
     avatarId: auth.avatarId || 1,
     avatarUrl: auth.avatarUrl || null,
@@ -522,10 +521,9 @@ function paintLobbyMe(state) {
     inPlacement: true,
     empty: true,
   });
-  dockBalance(node);
   pvpFetch("/me/pvp/stats").then(({ data }) => {
-    if (!showing) return;
-    fillDossier(node, {
+    if (!showing || latestState !== state || getAuthState().user?.id !== auth.id) return;
+    drawProfile(node, {
       nickname: auth.nickname,
       avatarId: auth.avatarId || 1,
       avatarUrl: auth.avatarUrl || null,
@@ -540,7 +538,6 @@ function paintLobbyMe(state) {
       winRate: data?.winRate,
       empty: !data || data.empty,
     });
-    dockBalance(node);
   }).catch(() => {});
 }
 
@@ -561,7 +558,7 @@ function paintModeSwitch() {
     btn.classList.toggle("is-active", on);
     btn.setAttribute("aria-pressed", on ? "true" : "false");
     const state = btn.querySelector(".pvp-mode-state");
-    if (state) state.textContent = on ? "当前选择" : "点击切换";
+    if (state) state.textContent = on ? "已选" : "";
   }
   if (intra) {
     intra.disabled = !intradayOpen;
@@ -577,6 +574,7 @@ function paintLobbyRules(economy) {
   const entryCost = Number.isFinite(entry) && entry > 0 ? entry : 20;
   const winReward = Number.isFinite(win) && win > 0 ? win : 35;
   const net = winReward - entryCost;
+  setText("pvpCostLine", `每人 ${entryCost} 韭币入场 · 胜者得 ${winReward} 韭币`);
   const coin = (n) => `<span class="jiu-coin-amt"><span class="jiu-price-num">${n}</span>${coinIconHtml({ size: 14 })}</span>`;
   const list = document.querySelector("#pvpLobbyScreen .pvp-rules");
   if (!list) return;
@@ -587,13 +585,13 @@ function paintLobbyRules(economy) {
   ];
   if (selectedMode === "intraday") {
     list.innerHTML = [
-      `<li>分时对战：同一天的分时走势，两个人同时做 T，比收盘时的做 T 收益。</li>`,
+      `<li>分时对战：约 60 秒。双方在同一天的分时行情中做 T，比收盘时的收益。</li>`,
       ...pay,
       shared,
     ].join("");
   } else {
     list.innerHTML = [
-      `<li>日 K 对战：同一段日 K，两个人各做各的决定，比最终收益。</li>`,
+      `<li>日 K 对战：共 29 回合，每回合 30 秒。双方交易同一段行情，比最终收益。</li>`,
       ...pay,
       shared,
     ].join("");
@@ -616,25 +614,29 @@ function renderState(state) {
     eligibility.textContent = state.eligibility?.ok ? "" : (state.eligibility?.message || "");
   }
   const shareBtn = document.getElementById("pvpShareBtn");
-  const shareOk = !!state.eligibility?.ok && acceptingNew;
+  const shareOk = !!state.eligibility?.ok && acceptingNew && !state.activeMatchId && !state.outbound;
   if (shareBtn) {
     shareBtn.hidden = !shareOk;
     shareBtn.disabled = !shareOk || sharePending;
   }
   const shareRow = document.getElementById("pvpShareRow");
   if (shareRow) shareRow.hidden = !shareOk;
+  if (!shareOk && !document.getElementById("duelInvite").hidden) {
+    closeLobbySheet();
+  }
   const weChatBtn = document.getElementById("pvpShareWeChatBtn");
   if (weChatBtn) {
     // Android shell only; the web keeps 分享对战 / copy / save.
     weChatBtn.hidden = !(shareOk && canSendToWeChat());
     if (weChatBtn.getAttribute("aria-busy") !== "true") weChatBtn.disabled = !shareOk;
   }
-  for (const id of ["pvpShareCopyBtn", "pvpShareImageBtn"]) {
+  for (const id of ["pvpShareCopyBtn", "pvpShareImageBtn", "duelQr"]) {
     const mini = document.getElementById(id);
     if (mini && mini.getAttribute("aria-busy") !== "true") mini.disabled = !shareOk;
   }
   const balance = state.balance == null ? "—" : escapeHtml(state.balance);
-  const balanceNode = balanceEl || document.getElementById("pvpLobbyBalance");
+  setText("pvpSelfBalance", `${state.balance ?? "—"} 韭币`);
+  const balanceNode = document.getElementById("pvpLobbyBalance");
   if (balanceNode) {
     balanceNode.innerHTML = `余额 <span class="jiu-coin-amt"><span class="jiu-price-num">${balance}</span>${coinIconHtml({ size: 12 })}</span>`;
     balanceNode.setAttribute("aria-label", `余额 ${state.balance ?? "—"} 韭币`);
@@ -655,7 +657,8 @@ async function refresh() {
     return;
   }
   acceptingNew = summary.data?.acceptingNew !== false;
-  setText("pvpLobbyCount", `当前可约战 ${summary.data.availableCount} 人`);
+  setText("pvpLobbyCount", `· ${summary.data.availableCount} 人`);
+  setText("pvpGuestCount", `当前可约战 ${summary.data.availableCount} 人`);
   const closed = document.getElementById("pvpLobbyClosed");
   if (closed) {
     closed.hidden = !summary.data.disabledReason;
@@ -676,6 +679,7 @@ async function refresh() {
   }
   if (loading) loading.hidden = true;
   if (!auth.user) {
+    if (document.getElementById("duelRules").hidden) closeLobbySheet();
     if (guest) guest.hidden = false;
     if (member) member.hidden = true;
     return;
@@ -713,6 +717,96 @@ function onSocket(msg) {
     if (!newerPush(msg.matchId, msg.revision)) return;
     refresh().catch((err) => setError(err.message || ""));
   }
+}
+
+function closeLobbySheet(restoreFocus = showing) {
+  const sheet = document.getElementById("duelSheet");
+  if (!sheet || sheet.hidden) return;
+  sheet.closest(".pvp-screen").querySelector(".pvp-wrap").inert = false;
+  closeCtlOverlay(sheet, { ms: 0, restoreFocus });
+}
+
+function openLobbySheet(id, heading) {
+  const sheet = document.getElementById("duelSheet");
+  for (const key of ["duelInvite", "duelStats", "duelRules"]) {
+    document.getElementById(key).hidden = key !== id;
+  }
+  if (id === "duelInvite") {
+    setText("duelHost", (getAuthState().user?.nickname || "我") + "邀你来一局");
+    setText("duelMode", selectedMode === "intraday" ? "分时对战 · 60 秒" : "日 K 对战 · 29 回合");
+    setText("pvpShareNote", "");
+    setText("duelQr", "显示二维码");
+    document.getElementById("duelQr").disabled = false;
+  }
+  setText("duelHeading", heading);
+  setText("duelClose", id === "duelInvite" ? "取消" : "关闭");
+  openCtlOverlay(sheet, { focusSelector: "#duelHeading" });
+  sheet.closest(".pvp-screen").querySelector(".pvp-wrap").inert = true;
+  sheet.querySelector(".duel-paper").scrollTop = 0;
+}
+
+// Creating a code can invalidate an invitation for the other mode. Don't
+// create one merely because the user previewed the sharing options.
+async function displayInviteQr(button) {
+  const mode = selectedMode;
+  button.textContent = "生成中…";
+  try {
+    const [payload, share] = await Promise.all([getInvitePayload(), import("../share-image.js")]);
+    const image = new Image();
+    image.alt = "对战邀请二维码";
+    image.src = await share.qrDataUrl(payload.url);
+    if (mode === selectedMode && showing) button.replaceChildren(image);
+  } catch {
+    button.textContent = "重试二维码";
+  }
+}
+
+function wireLobbySheets() {
+  const sheet = document.getElementById("duelSheet");
+  const click = (id, fn) => document.getElementById(id).addEventListener("click", fn);
+  click("pvpStatsOpen", () => openLobbySheet("duelStats", "我的战绩"));
+  click("pvpRulesOpen", () => openLobbySheet("duelRules", "对战规则"));
+  click("pvpInviteOpen", () => openLobbySheet("duelInvite", "邀请好友对战"));
+  click("pvpSelfAvatar", () => openAuthModal("settings"));
+  click("duelClose", () => closeLobbySheet());
+  click("duelHistory", () => {
+    leavePvpLobby();
+    window.showPvpHistory();
+  });
+  click("duelQr", ({ currentTarget }) => withMiniBusy(currentTarget, () => displayInviteQr(currentTarget)));
+  click("pvpRefresh", async ({ currentTarget }) => {
+    if (currentTarget.disabled) return;
+    currentTarget.disabled = true;
+    currentTarget.textContent = "刷新中";
+    setError("");
+    try { await refresh(); }
+    catch (err) { setError(err.message || "刷新失败"); }
+    finally {
+      currentTarget.disabled = false;
+      currentTarget.textContent = "↻ 刷新";
+    }
+  });
+  sheet.addEventListener("click", (event) => {
+    if (event.target === sheet) closeLobbySheet();
+    if (event.target.closest("[data-cosmetic-open], .pvp-dossier-avatar-btn, .pvp-dossier-place-btn, #pvpRankHelpBtn")) {
+      closeLobbySheet(false);
+    }
+  });
+  sheet.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      closeLobbySheet();
+    }
+    if (event.key !== "Tab") return;
+    const buttons = [...sheet.querySelectorAll("button:not(:disabled)")].filter(b => b.getClientRects().length);
+    if (event.shiftKey && (event.target === buttons[0] || event.target.id === "duelHeading")) {
+      event.preventDefault();
+      buttons.at(-1)?.focus();
+    } else if (!event.shiftKey && event.target === buttons.at(-1)) {
+      event.preventDefault();
+      buttons[0]?.focus();
+    }
+  });
 }
 
 function wireLobby() {
@@ -759,8 +853,16 @@ function wireLobby() {
     paintModeSwitch();
     paintLobbyRules(latestState?.economy);
   });
-  mountRankHelp();
+  const back = document.getElementById("pvpLobbyBack");
+  if (back) {
+    back.setAttribute("aria-label", "返回首页");
+    const label = back.querySelector(".ctl-label") || back;
+    label.textContent = "返回";
+  }
+  wireLobbySheets();
+  mountRankHelp(document.getElementById("duelRules"));
   document.addEventListener("stockgame:auth-changed", () => {
+    forgetInvitePayload();
     if (showing) refresh().catch(() => {});
   });
   document.addEventListener("pvp:refresh-lobby", () => {
