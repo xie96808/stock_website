@@ -75,6 +75,7 @@ function yuan(cents) {
  */
 export function intradayFrameGeometry(bars, prevCloseCents, progress) {
   const n = bars.length;
+  if (!n) return { points: [], tip: null, tradeIndex: -1, revealed: 0, frac: 0, settled: false };
   const p = Math.max(0, Math.min(n, Number(progress) || 0));
   const settled = p >= n && n > 0;
   if (settled) {
@@ -266,7 +267,9 @@ export function buildIntradayOption(input) {
   }
 
   const span = ys.length ? Math.max(...ys) - Math.min(...ys) : 0;
-  const pad = Math.max(span * 0.08, prev * 0.002, 0.01);
+  const pad = bars.length
+    ? Math.max(span * 0.08, prev * 0.002, 0.01)
+    : Math.max(Math.ceil(prev) / 100, 0.01);
   const yMin = Math.min(...ys) - pad;
   const yMax = Math.max(...ys) + pad;
   const xMax = Math.max(0, axisCount - 1);
@@ -276,7 +279,7 @@ export function buildIntradayOption(input) {
     markLineData.push({
       yAxis: prev,
       label: {
-        formatter: input.zeroBaseline ? "0.00%" : "昨收",
+        formatter: input.zeroBaseline ? (bars.length ? "0.00%" : `昨收 ${prev.toFixed(2)} · 0.00%`) : "昨收",
         position: "insideEndTop",
         distance: 4,
         color: colors.mute,
@@ -286,7 +289,7 @@ export function buildIntradayOption(input) {
     });
   }
   if (Array.isArray(input.extraMarkLines)) markLineData.push(...input.extraMarkLines);
-  if (showNow && !geometry.settled && !input.zeroBaseline) {
+  if (showNow && geometry.tip && !geometry.settled && !input.zeroBaseline) {
     markLineData.push({
       xAxis: geometry.tradeIndex,
       label: { formatter: "当前", color: colors.up, fontSize: 10 },
@@ -353,6 +356,8 @@ export function buildIntradayOption(input) {
       axisLabel: {
         color: colors.mute,
         fontSize: 10,
+        showMinLabel: bars.length > 0,
+        showMaxLabel: bars.length > 0,
         formatter: formatAxisPrice,
       },
       splitNumber: INTRADAY_SPLIT_NUMBER,
@@ -471,7 +476,7 @@ export function buildIntradayOption(input) {
       {
         name: "现价",
         type: "scatter",
-        data: showNow && !geometry.settled ? [geometry.tip] : [],
+        data: showNow && geometry.tip && !geometry.settled ? [geometry.tip] : [],
         symbol: "circle",
         symbolSize: 9,
         itemStyle: { color: colors.up, borderColor: colors.paper, borderWidth: 1.5 },

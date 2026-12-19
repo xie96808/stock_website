@@ -990,7 +990,8 @@
 }
 
 .pvp-invite-dialog {
-  z-index: 130;
+  --ctl-z-invite: 12100;
+  z-index: var(--ctl-z-invite);
 }
 
 .pvp-invite-dialog .pvp-seat-avatar {
@@ -2675,16 +2676,45 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 .pvp-id-trade .action-btn { min-height: 3rem; font-size: 1.05rem; }
 .pvp-id-countdown {
   position: absolute;
-  inset: 2.2rem 0 4.8rem;
+  inset: 2.4rem 0 35%;
   z-index: 3;
   display: grid;
   place-items: center;
-  height: auto;
-  font-family: var(--kaiti);
-  font-size: 4.5rem;
-  color: var(--ink);
+  align-content: center;
+  gap: 10px;
   pointer-events: none;
-  text-shadow: 0 2px 0 rgba(243, 234, 216, 0.9);
+}
+.pvp-start-lights {
+  display: flex;
+  gap: 6px;
+  padding: 6px 10px;
+  background: #392f29;
+  border: 2px solid #201915;
+  border-radius: 14px 11px 15px 10px;
+  box-shadow: 0 2px #937559;
+}
+.pvp-start-lights i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #6e6056;
+  box-shadow: inset 0 2px 1px #211710;
+}
+.pvp-start-lights .on {
+  background: #ff553a;
+  box-shadow: inset 0 2px #ffb781, 0 0 7px #fa4020;
+}
+#pvpStartDigit {
+  font: italic 1000 clamp(56px, 12dvh, 108px)/1 Arial, sans-serif;
+  color: #ffcb51;
+  -webkit-text-stroke: 6px #34231a;
+  paint-order: stroke fill;
+  text-shadow: 0 5px #e36c32, 0 8px #34231a;
+}
+.pvp-id-countdown[data-left="1"] #pvpStartDigit { color: #ff7548; }
+@media (max-height: 480px) {
+  .pvp-id-countdown { inset: 2rem 0 6rem; gap: 2px; }
+  .pvp-start-lights { padding: 3px 7px; }
 }
 .pvp-id-countdown[hidden] { display: none !important; }
 
@@ -3026,3 +3056,62 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpLobbyScreen .pvp-invite { flex-wrap: wrap; }
 #pvpLobbyScreen .pvp-invite p { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
 #pvpLobbyScreen .pvp-invite button { flex: 1 0 auto; }
+
+/* Keep ECharts mounted and sized under the research sheet for a clean start. */
+.pvp-market-stage {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 0;
+  flex: 1 1 0;
+}
+#pvpResearch {
+  --pre-line: #306997;
+  position: absolute;
+  inset: 0;
+  background: var(--paper);
+  display: grid;
+  grid-template-rows: auto repeat(2, minmax(98px, 1fr));
+  gap: 8px;
+  padding: 5px 0;
+  overflow: auto;
+  z-index: 1;
+}
+[data-theme="dark"] #pvpResearch { --pre-line: #94bedf; }
+.pre-stats {
+  display: grid;
+  grid-template-columns: repeat(3,1fr);
+  border-block: 1px solid var(--line);
+  padding: 9px 0;
+  text-align: center;
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+.pre-stats div + div { border-left: 1px solid var(--line); }
+.pre-stats strong { display: block; margin-top: 3px; font: bold clamp(14px,4.4vw,21px) var(--mono); color: var(--ink); }
+#pvpResearch .positive { color: var(--gain-color); }
+#pvpResearch .negative { color: var(--loss-color); }
+.pre-plot { display: flex; flex-direction: column; min-height: 0; }
+.pre-plot h4 { display:flex; align-items: center; justify-content: space-between; margin: 0; font: bold 1rem var(--kaiti); }
+.pre-plot small { font: 0.76rem var(--sans); color: var(--ink-soft); }
+.pre-plot svg { width: 100%; flex: 1; min-height: 0; }
+.pre-plot text { fill: var(--ink-soft); font-size: 11px; }
+#pvpYesterday { font-size: 0.8rem; }
+#pvpYesterday[aria-pressed="true"] { color: var(--terra); border-color: currentColor; }
+@media (max-height: 710px) and (orientation: landscape) {
+  #pvpResearch { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: auto 1fr; gap: 4px; }
+  .pre-stats { grid-column: 1/-1; padding: 3px 0; }
+  .pre-plot h4 { display: block; font-size: .86rem; }
+  .pre-plot small { display: block; font-size: .7rem; }
+}
+@media (max-width: 370px) {
+  .pvp-id-tools { gap: .2rem; font-size: .8rem; }
+  .pvp-id-msg { padding: .2rem .35rem; }
+}
+
+@media (max-height: 710px) and (orientation: portrait) {
+  #pvpResearch { gap: 3px; grid-template-rows: auto repeat(2,minmax(0,1fr)); }
+  .pre-stats { padding: 3px 0; }
+  .pre-plot h4 { font-size: .88rem; }
+  .pre-plot text { font-size: 15px; }
+}

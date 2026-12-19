@@ -5,6 +5,7 @@
  * The line tip eases between minute closes on requestAnimationFrame. A frame
  * only patches series data — the axes and series styles stay mounted.
  */
+import { premarketMarkup } from "./premarket.js";
 import { ensureEcharts } from "../echarts-loader.js";
 import { syncTradeCtl } from "../controls.js";
 import { buildIntradayOption, intradaySeriesPatch, PVP_CHART_LAYOUT } from "../intraday-chart.js";
@@ -16,7 +17,7 @@ import {
 } from "../../shared/intraday.js";
 import {
   PVP_INTRADAY_BAR_MS,
-  PVP_INTRADAY_DURATION_MS,
+  PVP_INTRADAY_COUNTDOWN_MS,
   intradayTradeButtons,
   pvpPlaybackProgress,
   stepVisualProgress,
@@ -26,6 +27,8 @@ import { setPvpAvatar } from "./bot-art.js";
 
 const PAINT_MS = 32;
 
+let researchMatch = "";
+let reviewing = false;
 let chart = null;
 let chartMatch = "";
 let structureKey = "";
@@ -96,6 +99,9 @@ function disposeChart() {
 }
 
 export function stopIntradayRoom() {
+  reviewing = false;
+  researchMatch = "";
+  document.getElementById("pvpResearch")?.replaceChildren();
   if (rafId) cancelAnimationFrame(rafId);
   rafId = 0;
   liveView = null;
@@ -156,10 +162,11 @@ function paintChartNow() {
   if (!view || !chart) return;
   const bars = knownBars(view);
   const prev = view?.market?.prevCloseCents;
-  if (!bars.length || !Number.isInteger(prev)) return;
+  if (!Number.isInteger(prev) || prev <= 0) return;
+  if (!bars.length && structureKey === `pre:${view.matchId}`) return;
   const input = chartInput(view, visualProgress);
   const option = buildIntradayOption(input);
-  const key = `${view.matchId}|${option.series.length}|${input.indicator}`;
+  const key = !bars.length ? `pre:${view.matchId}` : `${view.matchId}|${option.series.length}|${input.indicator}`;
   if (key !== structureKey) {
     chart.setOption(option, { replaceMerge: ["series"], lazyUpdate: false });
     structureKey = key;
@@ -246,12 +253,48 @@ function paintChrome(view, fetchedAt) {
   const valid = Number.isInteger(shares) && shares >= 0 && shares <= 2;
   if (position) position.dataset.held = valid ? String(shares) : "";
   if (held) held.textContent = valid ? `持仓 ${shares} / 2 份` : "同步持仓中";
+  const preview = document.getElementById("pvpResearch");
+  const toggle = document.getElementById("pvpYesterday");
+  const countdownMs = Number(view.countdownMs) || PVP_INTRADAY_COUNTDOWN_MS;
+  if (preview && researchMatch !== view.matchId) {
+    reviewing = false;
+    preview.innerHTML = premarketMarkup(view.research);
+    if (preview.childElementCount) researchMatch = view.matchId;
+  }
+  const studying = elapsed < -countdownMs;
+  if (preview) preview.hidden = !(studying || reviewing) || !preview.childElementCount;
+  if (toggle) {
+    toggle.hidden = elapsed < 0 || !preview?.childElementCount;
+    toggle.textContent = reviewing ? "返回" : "昨日";
+    toggle.setAttribute("aria-pressed", String(reviewing));
+  }
+  if (studying) {
+    if (countdown) countdown.hidden = true;
+    const seconds = Math.ceil((-elapsed - countdownMs) / 1000);
+    if (clock) clock.textContent = `盘前研判 · ${seconds} 秒`;
+    if (hint) hint.textContent = "研判结束后倒计时 3 秒开盘";
+    paintButton(buy, true);
+    paintButton(sell, true);
+    return;
+  }
   if (elapsed < 0) {
     const left = Math.max(1, Math.ceil(-elapsed / 1000));
-    if (clock) clock.textContent = "即将开始";
+    const prev = view.market?.prevCloseCents;
+    if (clock) clock.textContent = prev ? `昨收 ${(prev / 100).toFixed(2)}` : "即将开始";
     if (countdown) {
       countdown.hidden = false;
-      countdown.textContent = String(left);
+      if (countdown.dataset.left !== String(left)) {
+        countdown.dataset.left = String(left);
+        const digit = countdown.querySelector("strong");
+        digit.textContent = String(left);
+        digit.getAnimations?.().forEach(animation => animation.cancel());
+        digit.animate?.(
+          [{ transform: "scale(1.45) rotate(-9deg)", opacity: 0.4 }, { transform: "scale(.9)", offset: .65 }, { transform: "scale(1)" }],
+          { duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 290, easing: "ease-out" },
+        );
+        const lamps = countdown.querySelectorAll("i");
+        lamps.forEach((lamp, i) => lamp.classList.toggle("on", i <= lamps.length - left));
+      }
     }
     paintButton(buy, true);
     paintButton(sell, true);
@@ -264,7 +307,8 @@ function paintChrome(view, fetchedAt) {
     Math.max(0, Math.floor(elapsed / (Number(view?.barMs) || PVP_INTRADAY_BAR_MS))),
   );
   const time = INTRADAY_TIMES[index] || "";
-  const remain = Math.max(0, Math.ceil((PVP_INTRADAY_DURATION_MS - elapsed) / 1000));
+  const duration = INTRADAY_BAR_COUNT * (Number(view.barMs) || PVP_INTRADAY_BAR_MS);
+  const remain = Math.max(0, Math.ceil((duration - elapsed) / 1000));
   if (clock) clock.textContent = `${time} · 剩余 ${remain} 秒`;
   const flags = intradayTradeButtons({
     status: view?.status,
@@ -274,7 +318,7 @@ function paintChrome(view, fetchedAt) {
   });
   paintButton(buy, !flags.buy);
   paintButton(sell, !flags.sell);
-  const note = tradeError?.until > Date.now() ? tradeError.text : sending ? "成交确认中…" : !valid || view.phase !== "play" ? "等待行情"
+  const note = reviewing ? "回看昨日 · 计时继续" : tradeError?.until > Date.now() ? tradeError.text : sending ? "成交确认中…" : !valid || view.phase !== "play" ? "等待行情"
     : ["空仓 · 可买入", "可买可卖 · 每次一份", "满仓 · 可卖出"][shares];
   if (hint && hint.textContent !== note) hint.textContent = note;
 }
@@ -337,6 +381,11 @@ export function wireIntradayRoom(getView, setView, refresh) {
   const buy = document.getElementById("pvpIdBuy");
   const sell = document.getElementById("pvpIdSell");
   const indicator = document.getElementById("pvpIdIndicator");
+  document.getElementById("pvpYesterday")?.addEventListener("click", () => {
+    if (!liveView || liveView.phase !== "play") return;
+    reviewing = !reviewing;
+    paintChrome(liveView, liveFetchedAt);
+  });
   buy?.addEventListener("click", () => { submit("buy", getView, setView, refresh).catch(() => {}); });
   sell?.addEventListener("click", () => { submit("sell", getView, setView, refresh).catch(() => {}); });
   indicator?.addEventListener("change", () => {
@@ -351,7 +400,7 @@ export function wireIntradayRoom(getView, setView, refresh) {
 
 async function submit(side, getView, setView, refresh) {
   const view = getView();
-  if (!view || sending || view.status !== "playing" || view.phase === "countdown") return;
+  if (!view || sending || view.status !== "playing" || view.phase !== "play") return;
   const shares = Number(view?.me?.shares);
   const flags = intradayTradeButtons({ status: view.status, phase: view.phase, shares, sending: false });
   if (side === "buy" && !flags.buy) return;

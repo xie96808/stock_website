@@ -1,5 +1,5 @@
 import { setPvpAvatar } from "./bot-art.js";
-import { displayAvatarUrl, getAuthState } from "../auth.js";
+import { showToast, getAuthState } from "../auth.js";
 import { parseRouteHash } from "../screen-router.js";
 import { openCtlOverlay, closeCtlOverlay, setCtlState } from "../controls.js";
 import { holdPvpSocket, pvpEnabled, pvpFetch, pvpSocketHealthy, whenAuthReady } from "./transport.js";
@@ -46,7 +46,7 @@ function dialog() {
 
 function hideInvite() {
   const node = dialog();
-  if (node && !node.hidden) closeCtlOverlay(node);
+  if (node && !node.hidden) closeCtlOverlay(node, { restoreFocus: !pulling });
   showingId = "";
 }
 
@@ -83,6 +83,39 @@ export function showGift(event) {
   window.setTimeout(() => node.remove(), GIFT_MS);
 }
 
+// The global invitation can be accepted over a sheet, not just the lobby.
+// Dismiss the underlying UI only after the server has accepted the challenge.
+async function enterInvitedRoom(id) {
+  if (pulling) return;
+  pulling = true;
+  try {
+    const [lobby, room] = await Promise.all([
+      loadChunk(() => import("./lobby.js")),
+      loadChunk(() => import("./room.js")),
+    ]);
+    lobby.leavePvpLobby();
+    hideInvite();
+    const tutorialSkip = document.getElementById("sgTutSkip");
+    if (tutorialSkip?.getClientRects().length) tutorialSkip.click();
+    document.querySelector(".cg-overlay.is-open #cgOk")?.click();
+    if (document.getElementById("fillModeModal")?.hidden === false) window.cancelFillModeModal?.();
+    if (document.getElementById("gameScreen")?.classList.contains("active")) {
+      const game = await import("../game.js");
+      game.leaveGameScreen();
+    }
+    for (const el of document.querySelectorAll('.is-open:not([hidden])')) {
+      if (el === dialog() || !el.matches('[aria-modal="true"], .ctl-overlay, .auth-modal, .announcements-modal, .feedback-modal, .jiu-coin-modal, .pvp-dialog, .pvp-rank-help-modal')) continue;
+      const close = el.querySelector('.auth-close, .announcements-close-x, .feedback-close-x, .lw-close, .pvp-rank-help-close, .jiu-coin-close-x');
+      if (close) close.click();
+      else await closeCtlOverlay(el, { ms: 0, restoreFocus: false });
+    }
+    await room.showPvpRoom(id);
+    pulledMatch = id;
+  } finally {
+    pulling = false;
+  }
+}
+
 async function maybeEnterReady(data) {
   const id = data?.activeMatchId || "";
   const status = data?.activeMatchStatus || "";
@@ -96,19 +129,8 @@ async function maybeEnterReady(data) {
     pulledMatch = id;
     return;
   }
-  if (pulledMatch === id || pulling) return;
-  pulling = true;
-  pulledMatch = id;
-  try {
-    const lobby = await loadChunk(() => import("./lobby.js"));
-    lobby.leavePvpLobby();
-    const room = await loadChunk(() => import("./room.js"));
-    await room.showPvpRoom(id);
-  } catch {
-    pulledMatch = "";
-  } finally {
-    pulling = false;
-  }
+  if (pulledMatch === id || pulling || busy) return;
+  await enterInvitedRoom(id);
 }
 
 function nowServer() {
@@ -124,18 +146,20 @@ function nextInvite() {
 function showInvite(card) {
   const node = dialog();
   if (!node || !card) return;
-  if (showingId === card.challengeId && !node.hidden) return;
+  if (showingId === card.challengeId && !node.hidden && !node.classList.contains("is-leaving")) return;
   showingId = card.challengeId;
+  setCtlState(document.getElementById("pvpInviteAccept"), "default", { clearDisabled: true, syncImg: false });
   const img = document.getElementById("pvpInviteAvatar");
   if (img) setPvpAvatar(img, card, { size: 64 });
   const copy = document.getElementById("pvpInviteCopy");
   if (copy) copy.textContent = `${card.nickname || "对手"} 邀请你对战`;
   const note = document.getElementById("pvpInviteNote");
   if (note) note.textContent = "";
-  if (node.hidden) openCtlOverlay(node, { focusSelector: "#pvpInviteAccept" });
+  if (node.hidden || node.classList.contains("is-leaving")) openCtlOverlay(node, { focusSelector: "#pvpInviteAccept" });
 }
 
 function refreshInvite() {
+  if (busy || pulling) return;
   const card = nextInvite();
   if (!card) {
     hideInvite();
@@ -177,38 +201,49 @@ async function respond(accept) {
   busy = true;
   const note = document.getElementById("pvpInviteNote");
   const busyBtn = document.getElementById(accept ? "pvpInviteAccept" : "pvpInviteDecline");
-  if (accept) setCtlState(busyBtn, "loading", { syncImg: false });
+  const buttons = dialog().querySelectorAll("button");
+  for (const button of buttons) button.disabled = true;
+  setCtlState(busyBtn, "loading", { syncImg: false });
   try {
     const { data } = await pvpFetch(`/pvp/challenges/${encodeURIComponent(id)}/respond`, {
       method: "POST",
       body: { accept },
     });
+    if (accept && !data?.matchId) throw new Error("未获取到对战房间，请重试");
     ignored.add(String(id));
     saveIgnored();
-    hideInvite();
-    if (accept && data?.matchId) {
-      const lobby = await loadChunk(() => import("./lobby.js"));
-      lobby.leavePvpLobby();
-      const room = await loadChunk(() => import("./room.js"));
-      await room.showPvpRoom(data.matchId);
+    if (accept) {
+      await enterInvitedRoom(data.matchId);
       return;
     }
+    hideInvite();
     document.dispatchEvent(new Event("pvp:refresh-lobby"));
     await poll();
   } catch (err) {
-    if (note) note.textContent = err.message || "没能处理这条约战";
+    if (accept && ignored.has(String(id))) {
+      hideInvite();
+      showToast("已接受约战，正在重新进入房间", "error");
+      window.setTimeout(() => poll().catch(() => {}), 300);
+    } else if (note) note.textContent = err.message || "没能处理这条约战";
   } finally {
     busy = false;
+    setCtlState(busyBtn, "default", { clearDisabled: true, syncImg: false });
+    for (const button of buttons) button.disabled = false;
+    if (!accept && ignored.has(String(id))) refreshInvite();
   }
 }
 
 function wire() {
+  const node = dialog();
+  if (!node || node.dataset.wired) return;
+  node.dataset.wired = "1";
+  // Keep the invitation out of transformed or inert screen containers.
+  document.body.append(node);
   document.getElementById("pvpInviteIgnore")?.addEventListener("click", () => {
     if (showingId) {
       ignored.add(String(showingId));
       saveIgnored();
     }
-    hideInvite();
     refreshInvite();
   });
   document.getElementById("pvpInviteDecline")?.addEventListener("click", () => { respond(false).catch(() => {}); });

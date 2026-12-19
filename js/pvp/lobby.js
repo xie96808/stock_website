@@ -585,7 +585,7 @@ function paintLobbyRules(economy) {
   ];
   if (selectedMode === "intraday") {
     list.innerHTML = [
-      `<li>分时对战：约 60 秒。双方在同一天的分时行情中做 T，比收盘时的收益。</li>`,
+      `<li>分时对战：10 秒盘前研判，3 秒倒计时，开盘后交易 120 秒。双方在同一天的分时行情中做 T，比收盘时的收益。</li>`,
       ...pay,
       shared,
     ].join("");
@@ -733,7 +733,7 @@ function openLobbySheet(id, heading) {
   }
   if (id === "duelInvite") {
     setText("duelHost", (getAuthState().user?.nickname || "我") + "邀你来一局");
-    setText("duelMode", selectedMode === "intraday" ? "分时对战 · 60 秒" : "日 K 对战 · 29 回合");
+    setText("duelMode", selectedMode === "intraday" ? "分时对战 · 120 秒" : "日 K 对战 · 29 回合");
     setText("pvpShareNote", "");
     setText("duelQr", "显示二维码");
     document.getElementById("duelQr").disabled = false;

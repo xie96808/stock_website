@@ -669,7 +669,7 @@
                             <button type="button" class="pvp-mode-card" id="pvpModeIntraday" data-mode="intraday" aria-pressed="false">
                                 <span class="pvp-mode-art" aria-hidden="true"><svg viewBox="0 0 76 36"><path d="M4 24 C14 22 18 10 28 14 C38 18 44 8 54 12 C62 15 68 20 72 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>
                                 <span class="pvp-mode-name">分时对战</span>
-                                <span class="pvp-mode-sub">60 秒 · 实时做 T</span>
+                                <span class="pvp-mode-sub">120 秒 · 实时做 T</span>
                                 <span class="pvp-mode-state">点击切换</span>
                             </button>
                         </div>
@@ -836,9 +836,13 @@
                     <p class="pvp-mark-legend"><span class="is-me">红「买」/绿「卖」· 我</span><span class="is-opp">蓝△买 / 紫▽卖 · 对手</span></p>
                 </div>
                 <div id="pvpIntradayPanel" class="pvp-id-play" hidden>
-                    <div class="pvp-id-countdown" id="pvpIdCountdown" hidden>3</div>
+                    <div class="pvp-id-countdown" id="pvpIdCountdown" hidden>
+                        <div class="pvp-start-lights" aria-hidden="true"><i></i><i></i><i></i></div>
+                        <strong id="pvpStartDigit">3</strong>
+                    </div>
                     <div class="pvp-id-tools">
                         <span id="pvpIdMine" class="pvp-id-mine neutral">我 +0.00%</span>
+                        <button type="button" id="pvpYesterday" class="pvp-id-msg" aria-controls="pvpResearch" aria-pressed="false" hidden>昨日</button>
                         <label class="pvp-id-ind">指标
                             <select id="pvpIdIndicator" aria-label="分时指标">
                                 <option value="">关闭</option>
@@ -850,7 +854,10 @@
                         </label>
                         <button type="button" class="pvp-id-msg" id="pvpIdMsg" aria-haspopup="dialog" aria-expanded="false" aria-controls="pvpMsgPicker" aria-label="给对手发消息">发消息</button>
                     </div>
-                    <div id="pvpIdChart" class="pvp-id-chart"></div>
+                    <div class="pvp-market-stage">
+                        <div id="pvpIdChart" class="pvp-id-chart"></div>
+                        <section id="pvpResearch" aria-label="盘前研判" hidden></section>
+                    </div>
                     <div class="pvp-id-decision">
                         <span class="pvp-id-position" id="pvpIdPosition" data-held="1">
                             <span aria-hidden="true"><i></i><i></i></span>

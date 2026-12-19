@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { prepareTestEnv } from "../helpers.js";
 import { NOW, balanceOf, seedUser } from "./fixture.js";
-import { PVP_INTRADAY_BAR_MS, PVP_INTRADAY_COUNTDOWN_MS, intradayPlaybackEnd } from "../../../shared/pvpIntraday.js";
+import { PVP_INTRADAY_RESEARCH_MS, PVP_INTRADAY_BAR_MS, PVP_INTRADAY_COUNTDOWN_MS, intradayPlaybackEnd } from "../../../shared/pvpIntraday.js";
 
 prepareTestEnv();
 
@@ -45,6 +45,7 @@ setIntradaySessionPicker(() => ({
   date: DATE,
   prevCloseCents: 1000,
   bars: barsForTie(),
+  research: { daily: Array.from({length:20}, () => [990,1000,1010,980,200]), minutes: Array(238).fill(1000) },
 }));
 
 let keyN = 0;
@@ -82,7 +83,7 @@ function startPair(now = NOW) {
   const row = db.prepare(`SELECT mode, started_at, status, round_deadline_at FROM pvp_matches WHERE id = ?`).get(accepted.matchId);
   assert.equal(row.mode, "intraday");
   assert.equal(row.status, "playing");
-  assert.equal(row.started_at, now + PVP_INTRADAY_COUNTDOWN_MS);
+  assert.equal(row.started_at, now + PVP_INTRADAY_RESEARCH_MS + PVP_INTRADAY_COUNTDOWN_MS);
   assert.equal(row.round_deadline_at, null);
   return { a, b, matchId: accepted.matchId, startedAt: row.started_at };
 }
@@ -105,6 +106,29 @@ test("playing view is anonymized and the clock rejects future or stale minutes",
   const early = readMatchView(db, { matchId, viewerId: a, now: startedAt - 1000 });
   assert.equal(early.mode, "intraday");
   assert.equal(early.phase, "countdown");
+  assert.equal(early.countdownMs, 3000);
+  const preview = readMatchView(db, {matchId, viewerId:a, now:startedAt - 13000});
+  const other = readMatchView(db, {matchId, viewerId:b, now:startedAt - 3001});
+  assert.equal(preview.phase, "research");
+  assert.equal(other.phase, "research");
+  assert.equal(preview.research.daily.length, 20);
+  assert.equal(preview.research.minutes.length, 238);
+  assert.deepEqual(preview.research, other.research);
+  assert.deepEqual(preview.market.bars, []);
+  assert.equal(preview.me.canBuy, false);
+  assert.equal(preview.me.canSell, false);
+  assert.equal(readMatchView(db, {matchId,viewerId:b,now:startedAt - 3000}).phase,"countdown");
+  const match = db.prepare("SELECT * FROM pvp_matches WHERE id = ?").get(matchId);
+  for (const {payload} of livePayloads(db,match,startedAt - 8000)) {
+    assert.equal(payload.phase, "research");
+    assert.deepEqual(payload.bars, []);
+    assert.equal(payload.canSell, false);
+    assert.equal(payload.canBuy, false);
+  }
+  assert.equal(early.market.prevCloseCents, 1000);
+  assert.equal(early.barMs * early.barCount, 120000);
+  assert.equal(readMatchView(db, {matchId, viewerId:a, now:startedAt+60000}).market.bars.length, 120);
+  assert.equal(settleIntradayMatch(db, matchId, startedAt+119999).waiting, true);
   assert.equal(early.market.bars.length, 0);
   assert.equal(early.identity, undefined);
   const blob = JSON.stringify(early);
@@ -381,4 +405,19 @@ test("a second lot and a buy after going flat ignore cash", () => {
   assert.equal(mine.shares, 1);
   assert.equal(mine.canBuy, true);
   assert.equal(mine.cashCents, again.cashCents);
+});
+
+test("real history pack selects only preceding dates, matching the minute close", async () => {
+  const { researchPool, researchFor } = await import("../../src/lib/pvp/premarket.js");
+  const { fileURLToPath } = await import("node:url");
+  const dir = fileURLToPath(new URL("../../../data/intraday/", import.meta.url));
+  const pack = researchPool(dir);
+  assert.ok(pack.index.pool.length > 0);
+  const [code, date, prev] = pack.index.pool[0];
+  const research = researchFor(pack, code, date, prev);
+  const end = pack.history[code].findIndex(row => row[0] === date);
+  assert.deepEqual(research.daily, pack.history[code].slice(end-20, end).map(row => row.slice(1)));
+  assert.equal(research.minutes.length, 238);
+  assert.equal(research.minutes.at(-1), prev);
+  assert.equal(researchFor(pack, code, date, prev + 1), null);
 });

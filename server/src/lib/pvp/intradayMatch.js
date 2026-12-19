@@ -3,8 +3,7 @@
  * round deadline, and disconnects do not forfeit. Only 认输 or the clock does.
  */
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
+import { researchPool, researchFor } from "./premarket.js";
 import { ensureDatasetLoaded } from "../dataset.js";
 import { intradayDataDir, readIntradayDay } from "../intraday.js";
 import { pickIntradaySession } from "../../../../shared/intraday.js";
@@ -14,6 +13,7 @@ import {
   PVP_INTRADAY_BAR_COUNT,
   PVP_INTRADAY_BAR_MS,
   PVP_INTRADAY_COUNTDOWN_MS,
+  PVP_INTRADAY_RESEARCH_MS,
   acceptableTradeBar,
   decideIntradayBotTrade,
   intradayBotStyle,
@@ -79,19 +79,23 @@ function pickSession() {
     const session = sessionPicker();
     return sessionOk(session) ? session : null;
   }
-  let index;
+  let pack;
   const dir = intradayDataDir();
   try {
-    index = JSON.parse(fs.readFileSync(path.join(dir, "index.json"), "utf8"));
-  } catch {
+    pack = researchPool(dir);
+  } catch (err) {
+    console.error("Missing PvP premarket data:", err.message);
     return null;
   }
   for (let i = 0; i < 8; i += 1) {
-    const session = pickIntradaySession(index, Math.random);
+    const session = pickIntradaySession(pack.index, Math.random);
     if (!session) break;
     const day = readIntradayDay(dir, session.code, session.date);
     if (!day || day.prev !== session.prevCloseCents) continue;
+    const research = researchFor(pack, session.code, session.date, day.prev);
+    if (!research) continue;
     const picked = {
+      research,
       code: session.code,
       name: session.name || session.code,
       date: session.date,
@@ -160,7 +164,7 @@ function economyOf(match, now) {
 /**
  * Called inside the ready transaction, after both seats are marked ready and
  * rating_before is stored. Charges both entries. started_at is the playback
- * start (after the 3s countdown), not the moment 准备 completed.
+ * start (after research and countdown), not the moment 准备 completed.
  */
 export function startIntradayPlayingInTx(db, { match, players, economy, gate, now }) {
   const session = pickSession();
@@ -168,6 +172,7 @@ export function startIntradayPlayingInTx(db, { match, players, economy, gate, no
   const loaded = ensureDatasetLoaded();
   const snapshot = {
     kind: "intraday",
+    research: session.research,
     prevCloseCents: session.prevCloseCents,
     bars: session.bars,
     stockCode: session.code,
@@ -177,7 +182,7 @@ export function startIntradayPlayingInTx(db, { match, players, economy, gate, no
     countdownMs: PVP_INTRADAY_COUNTDOWN_MS,
   };
   const snapshotJson = JSON.stringify(snapshot);
-  const startedAt = now + PVP_INTRADAY_COUNTDOWN_MS;
+  const startedAt = now + PVP_INTRADAY_RESEARCH_MS + PVP_INTRADAY_COUNTDOWN_MS;
   const started = db.prepare(
     `UPDATE pvp_matches SET
        status = 'playing',
@@ -267,7 +272,7 @@ function lockTradeInTx(db, { matchId, userId, side, barIndex, commandKey, now, s
       return ack;
     }
   }
-  const window = acceptableTradeBar(barIndex, now, match.started_at);
+  const window = acceptableTradeBar(barIndex, now, match.started_at, snap.barMs);
   if (!window.ok) return deny("TRADE_REJECTED", tradeRejectMessage(window.reason), 409);
   const price = barCloseCents(snap.bars, window.index);
   if (!Number.isInteger(price)) return deny("BAD_MARKET", "这一分钟没有价格", 500);
@@ -324,8 +329,8 @@ export function settleIntradayMatch(db, matchId, now) {
   if (!match || match.status !== "playing" || (match.mode || "daily") !== "intraday") {
     return { ok: true, unchanged: true };
   }
-  if (now < intradayPlaybackEnd(match.started_at)) return { ok: true, waiting: true };
   const snap = parseSnapshot(match);
+  if (now < intradayPlaybackEnd(match.started_at, snap?.barMs)) return { ok: true, waiting: true };
   if (!snap) {
     return finishMatch(db, { matchId, terminalType: "aborted", reason: "mtm_mismatch", now });
   }
@@ -415,7 +420,7 @@ export function tickIntraday(db, now = Date.now()) {
   ).all();
   const events = [];
   for (const match of rows) {
-    const clock = intradayClock(now, match.started_at);
+    const clock = intradayClock(now, match.started_at, parseSnapshot(match)?.barMs);
     if (clock.phase === "closed") {
       const finished = settleIntradayMatch(db, match.id, now);
       events.push({ matchId: match.id, finished: true, ok: finished?.ok !== false, live: null });
@@ -443,7 +448,7 @@ export function tickIntraday(db, now = Date.now()) {
 export function livePayloads(db, match, now) {
   const snap = parseSnapshot(match);
   if (!snap) return [];
-  const clock = intradayClock(now, match.started_at);
+  const clock = intradayClock(now, match.started_at, snap.barMs);
   const index = clock.phase === "play" ? clock.index : -1;
   const players = db.prepare(`SELECT user_id FROM pvp_match_players WHERE match_id = ?`).all(match.id);
   const marks = new Map();
@@ -472,8 +477,8 @@ export function livePayloads(db, match, now) {
         opponentReturn: opp?.[1]?.returnRatio ?? 0,
         shares: mine?.shares ?? 1,
         cashCents: Number.isInteger(mine?.cashCents) ? mine.cashCents : null,
-        canBuy: !!mine?.canBuy,
-        canSell: !!mine?.canSell,
+        canBuy: index >= 0 && !!mine?.canBuy,
+        canSell: index >= 0 && !!mine?.canSell,
         priceCents: mine?.priceCents ?? null,
         revision: match.revision,
       },
@@ -513,10 +518,10 @@ export function buildIntradayView(db, { match, players, viewerId, serverNow, ter
   const snap = parseSnapshot(match);
   const settled = match.status === "settled";
   const playing = match.status === "playing";
-  const clock = playing ? intradayClock(serverNow, match.started_at) : null;
+  const clock = playing ? intradayClock(serverNow, match.started_at, snap?.barMs) : null;
   const revealN = settled
     ? PVP_INTRADAY_BAR_COUNT
-    : (playing ? revealedBarCount(serverNow, match.started_at) : 0);
+    : (playing ? revealedBarCount(serverNow, match.started_at, snap?.barMs) : 0);
   const bars = snap ? snap.bars.slice(0, revealN) : [];
   const mineTrades = snap ? loadTrades(db, match.id, me.user_id) : [];
   const oppTrades = snap && settled ? loadTrades(db, match.id, opponent.user_id) : [];
@@ -552,8 +557,9 @@ export function buildIntradayView(db, { match, players, viewerId, serverNow, ter
     revision: match.revision ?? 0,
     serverNow,
     startedAt: match.started_at ?? null,
-    countdownMs: PVP_INTRADAY_COUNTDOWN_MS,
-    barMs: PVP_INTRADAY_BAR_MS,
+    research: playing ? snap?.research : undefined,
+    countdownMs: snap?.countdownMs ?? PVP_INTRADAY_COUNTDOWN_MS,
+    barMs: snap?.barMs ?? PVP_INTRADAY_BAR_MS,
     barCount: PVP_INTRADAY_BAR_COUNT,
     barIndex: index,
     phase: clock?.phase || (settled ? "closed" : null),

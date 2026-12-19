@@ -16,7 +16,8 @@ for path in index.html invite.html favicon.ico favicon.png site.webmanifest sw.j
   [[ -e "$path" ]] || { echo "missing $path" >&2; exit 1; }
   cp -a "$path" "$STAGING/release/"
 done
-find "$STAGING/release" -name .DS_Store -delete
+# The daily history pack is read by the API only, never by the browser.
+find "$STAGING/release" \( -name .DS_Store -o -path "$STAGING/release/data/intraday/premarket.json" \) -delete
 
 # Content-hash fingerprint js/css (+ HTML-referenced images) into filenames
 # for immutable long-cache. Replaces ?v= stamping (release tree only).
