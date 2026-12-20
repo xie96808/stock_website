@@ -40,3 +40,10 @@ test('result button: a finished 韭币局 opens the 龙虎榜, never the 韭币�
 test('the 韭币榜 is still reachable from the balance chip', () => {
   assert.match(read('js/jiu-coin.js'), /coin-board\.js/);
 });
+
+test("intraday net coins have their own tab and skip daily return settings", () => {
+  assert.match(lb, /data-kind="intraday"[^>]*>分时盈亏/);
+  assert.match(lb, /gameKind, metric: "net"/);
+  assert.match(lb, /单人分时/);
+  assert.doesNotMatch(lb, /myDuelNet|双人分时/);
+});

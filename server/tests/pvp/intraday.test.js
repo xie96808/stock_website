@@ -45,7 +45,7 @@ setIntradaySessionPicker(() => ({
   date: DATE,
   prevCloseCents: 1000,
   bars: barsForTie(),
-  research: { daily: Array.from({length:20}, () => [990,1000,1010,980,200]), minutes: Array(238).fill(1000) },
+  research: { daily: Array.from({length:30}, () => [990,1000,1010,980,200]), minutes: Array(238).fill(1000) },
 }));
 
 let keyN = 0;
@@ -111,7 +111,7 @@ test("playing view is anonymized and the clock rejects future or stale minutes",
   const other = readMatchView(db, {matchId, viewerId:b, now:startedAt - 3001});
   assert.equal(preview.phase, "research");
   assert.equal(other.phase, "research");
-  assert.equal(preview.research.daily.length, 20);
+  assert.equal(preview.research.daily.length, 30);
   assert.equal(preview.research.minutes.length, 238);
   assert.deepEqual(preview.research, other.research);
   assert.deepEqual(preview.market.bars, []);
@@ -416,8 +416,28 @@ test("real history pack selects only preceding dates, matching the minute close"
   const [code, date, prev] = pack.index.pool[0];
   const research = researchFor(pack, code, date, prev);
   const end = pack.history[code].findIndex(row => row[0] === date);
-  assert.deepEqual(research.daily, pack.history[code].slice(end-20, end).map(row => row.slice(1)));
+  assert.deepEqual(research.daily, pack.history[code].slice(end-30, end).map(row => row.slice(1)));
   assert.equal(research.minutes.length, 238);
   assert.equal(research.minutes.at(-1), prev);
   assert.equal(researchFor(pack, code, date, prev + 1), null);
+});
+
+test("solo intraday leaderboard ignores both seats of a settled PvP match", async () => {
+  const { getLeaderboard } = await import("../../src/lib/leaderboard.js");
+  const { a,b,matchId,startedAt } = startPair(NOW + 990_000);
+  db.prepare("UPDATE users SET leaderboard_opt_in=1 WHERE id IN (?,?)").run(a,b);
+  const board = id => getLeaderboard({ gameKind:"intraday",metric:"net" },{id,leaderboardOptIn:true}).data;
+  assert.equal(board(a).myRank,null);
+  const done = forfeitMatch(db, {matchId,userId:b,commandKey:key("ff"),now:startedAt+1000});
+  assert.equal(done.ok,true);
+  assert.equal(board(a).myRank, null);
+  assert.equal(board(b).myRank, null);
+  assert.equal(board(b).myNet, null);
+  db.prepare(`INSERT INTO intraday_sessions
+    (id,user_id,idempotency_key,code,trade_date,stock_name,prev_close_cents,stake,status,payout,created_ms,settled_at)
+    VALUES ('solo',?,'solo','000001','2026-12-02','测试',1000,1000,'settled',1050,1,datetime('now'))`).run(a);
+  assert.equal(board(a).myGameCount,1);
+  assert.equal(board(a).myNet,50);
+  db.prepare("UPDATE users SET is_bot=1 WHERE id=?").run(a);
+  assert.equal(board(a).myRank,null);
 });

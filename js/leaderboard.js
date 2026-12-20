@@ -18,6 +18,7 @@ import { hidePlayModesPanel } from "./home-ia.js";
 import { captureOrigin, mountBackBars } from "./nav-back.js";
 
 const REASON_TEXT = {
+  no_intraday_game: "尚无单人分时战绩，完成一局韭币局（分时）即可上榜",
   not_opted_in: "尚未列入排行榜，打开资料设置并保存即可参与",
   no_eligible_game: "暂无有效上榜战绩（需至少一笔买入的已结算局）",
   admin_role: "管理员成绩不进入公共榜",
@@ -41,15 +42,21 @@ let gameRewindEnabled = false;
 let activeMetric = "best";
 /** @type {"next_open"|"same_close"} */
 let activeFillMode = "next_open";
-/** @type {"classic"|"oneshot"|"survival"} */
+/** @type {"classic"|"oneshot"|"survival"|"intraday"} */
 let activeGameKind = "classic";
 let oneshotModeEnabled = false;
 let survivalModeEnabled = false;
+let intradayEnabled = false;
 
 function panelKey(metric, fillMode, assistClass = activeAssist, gameKind = activeGameKind) {
+  if (gameKind === "intraday") return "intraday|net";
   return `${metric}|${fillMode}|${assistClass || "_all"}|${gameKind || "classic"}`;
 }
 
+
+function fmtCoins(value) {
+  return Number(value).toLocaleString("zh-CN", { signDisplay: "exceptZero" });
+}
 
 function fmtPct(ppm, pct) {
   if (pct != null && pct !== "") {
@@ -118,7 +125,10 @@ function syncMetricNote(metric) {
   syncAssistNote();
   const note = document.getElementById("leaderboardMetricNote");
   if (!note) return;
-  if (activeGameKind === "survival" && metric === "best") {
+  if (activeGameKind === "intraday") {
+    note.hidden = false;
+    note.textContent = "净盈亏 = 到账韭币 − 投入韭币。弃局计入损失，进行中的对局不计。盈利率为净赚韭币的局数占比。";
+  } else if (activeGameKind === "survival" && metric === "best") {
     note.hidden = false;
     note.textContent =
       "生存榜优先排「活穿」局（未爆仓），同档再按收益率。爆仓局仍可上榜，但排在活穿之后。";
@@ -156,9 +166,12 @@ function renderPanel(data) {
   const listEl = document.getElementById("leaderboardList");
   const metaEl = document.getElementById("leaderboardMeta");
   const mineEl = document.getElementById("leaderboardMine");
+  const intra = data.gameKind === "intraday";
   const metric = data.metric === "average" ? "average" : "best";
   syncMetricNote(metric);
-  if (metaEl) {
+  if (metaEl && intra) {
+    metaEl.textContent = "单人分时 · 按累计净盈亏排名";
+  } else if (metaEl) {
     const metricLabel = metric === "average" ? "平均收益" : "最佳单局";
     const kindLabel =
       data.gameKind === "oneshot"
@@ -188,7 +201,9 @@ function renderPanel(data) {
           <button type="button" class="leaderboard-link" id="lbLoginBtn">登录 / 注册</button></div>`;
       mineEl.querySelector("#lbLoginBtn")?.addEventListener("click", () => openAuthModal("login"));
     } else if (data.myRank != null) {
-      const stats = fmtWinStats(data.myGameCount, data.myWinRate);
+      const stats = intra
+        ? `累计 ${fmtCoins(data.myNet)} 韭币 · ${data.myGameCount} 局`
+        : fmtWinStats(data.myGameCount, data.myWinRate);
       mineEl.innerHTML = `<div class="mine-card">你的名次：<strong>#${data.myRank}</strong>
           <span class="mine-stats">${escapeHtml(stats)} · 共 ${Number(data.total || 0)} 人上榜</span></div>`;
     } else {
@@ -208,13 +223,13 @@ function renderPanel(data) {
     listEl.innerHTML = `<li class="leaderboard-empty">还没有有效成绩，完成一局试试</li>`;
     return;
   }
-  const label = retLabel(metric);
+  const label = intra ? "净盈亏 · 韭币" : retLabel(metric);
   const survivalBoard = data.gameKind === "survival";
   const meRank = auth.user ? data.myRank : null;
   const rowHtml = (row, extraCls = "") => {
-      const cls =
-        row.returnPpm > 0 ? "pos" : row.returnPpm < 0 ? "neg" : "";
-      const stats = fmtWinStats(row.gameCount, row.winRate);
+      const value = intra ? row.netCoins : row.returnPpm;
+      const cls = value > 0 ? "pos" : value < 0 ? "neg" : "";
+      const stats = intra ? `盈利率 ${row.winRate}% · ${row.gameCount} 局` : fmtWinStats(row.gameCount, row.winRate);
       const survBadge = survivalBoard
         ? row.busted
           ? `<small class="lb-survive-badge lb-survive-bust">爆仓</small>`
@@ -224,7 +239,7 @@ function renderPanel(data) {
           <span class="lb-rank">#${row.rank}</span>
           ${wrapAvatarHtml(`<img class="lb-avatar" src="${avatarUrl(row)}" alt="" loading="lazy" decoding="async" width="40" height="40">`, row.avatarFrame, row.avatarMedal)}
           <span class="lb-nick"><span class="lb-nick-name">${escapeHtml(row.nickname)}${titleChipHtml(row.shopTitle)}${extraCls ? '<small class="lb-me-tag">我</small>' : ""}${survBadge}</span><small class="lb-stats">${escapeHtml(stats)}</small></span>
-          <span class="lb-ret ${cls}" title="${escapeHtml(label)}"><small class="lb-ret-label">${escapeHtml(label)}</small>${fmtPct(row.returnPpm, row.returnPct)}</span>
+          <span class="lb-ret ${cls}" title="${escapeHtml(label)}"><small class="lb-ret-label">${escapeHtml(label)}</small>${intra ? fmtCoins(value) : fmtPct(row.returnPpm, row.returnPct)}</span>
           <span class="lb-time">${fmtFinished(row.finishedAt)}</span>
         </li>`;
   };
@@ -238,10 +253,12 @@ async function fetchLeaderboard(metric, fillMode, assistClass = activeAssist, ga
   const key = panelKey(metric, fillMode, assistClass, gameKind);
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
-    const qs = new URLSearchParams({ fillMode, metric, gameKind: gameKind || "classic" });
+    const qs = new URLSearchParams(gameKind === "intraday"
+      ? { gameKind, metric: "net" }
+      : { fillMode, metric, gameKind: gameKind || "classic" });
     if (gameKind === "classic" && gameRewindEnabled && assistClass) qs.set("assistClass", assistClass);
     const { data } = await api(`/leaderboard?${qs.toString()}`);
-    panelCache.set(key, { data, fetchedAt: Date.now() });
+    if (gameKind !== "intraday") panelCache.set(key, { data, fetchedAt: Date.now() });
     return data;
   })().finally(() => {
     inflight.delete(key);
@@ -300,7 +317,8 @@ function bindTabHandlers(screen) {
         b.setAttribute("aria-selected", on ? "true" : "false");
       });
       const k = btn.dataset.kind;
-      activeGameKind = k === "oneshot" || k === "survival" ? k : "classic";
+      activeGameKind = k === "oneshot" || k === "survival" || k === "intraday" ? k : "classic";
+      syncKindTabsVisibility(screen);
       syncAssistTabsVisibility(screen);
       loadLeaderboardPanel(activeMetric, activeFillMode);
     };
@@ -322,7 +340,7 @@ function syncAssistTabsVisibility(screen) {
 function syncKindTabsVisibility(screen) {
   const wrap = screen?.querySelector("#leaderboardKindTabs");
   if (!wrap) return;
-  const showExtra = oneshotModeEnabled || survivalModeEnabled;
+  const showExtra = oneshotModeEnabled || survivalModeEnabled || intradayEnabled;
   wrap.hidden = !showExtra;
   wrap.querySelectorAll('[data-kind="oneshot"]').forEach((b) => {
     b.hidden = !oneshotModeEnabled;
@@ -330,6 +348,9 @@ function syncKindTabsVisibility(screen) {
   wrap.querySelectorAll('[data-kind="survival"]').forEach((b) => {
     b.hidden = !survivalModeEnabled;
   });
+  wrap.querySelector('[data-kind="intraday"]').hidden = !intradayEnabled;
+  if (activeGameKind === "intraday" && !intradayEnabled) activeGameKind = "classic";
+  screen.classList.toggle("lb-kind-intraday", activeGameKind === "intraday");
   if (activeGameKind === "oneshot" && !oneshotModeEnabled) activeGameKind = "classic";
   if (activeGameKind === "survival" && !survivalModeEnabled) activeGameKind = "classic";
   wrap.querySelectorAll(".leaderboard-kind-tab").forEach((b) => {
@@ -374,6 +395,7 @@ export async function showLeaderboard(preferred) {
         </div>
         <div class="leaderboard-kind-tabs" id="leaderboardKindTabs" role="tablist" aria-label="玩法榜" hidden>
           <button type="button" class="leaderboard-kind-tab active" data-kind="classic" role="tab" aria-selected="true">经典练习</button>
+          <button type="button" class="leaderboard-kind-tab" data-kind="intraday" role="tab" aria-selected="false" hidden>分时盈亏</button>
           <button type="button" class="leaderboard-kind-tab lb-kind-tab-oneshot" data-kind="oneshot" role="tab" aria-selected="false" hidden>一把梭</button>
           <button type="button" class="leaderboard-kind-tab lb-kind-tab-survival" data-kind="survival" role="tab" aria-selected="false" hidden>活过三十日</button>
         </div>
@@ -408,12 +430,15 @@ export async function showLeaderboard(preferred) {
     gameRewindEnabled = !!(json?.data?.features?.gameRewind);
     oneshotModeEnabled = !!(json?.data?.features?.oneshotMode);
     survivalModeEnabled = !!(json?.data?.features?.survivalMode);
+    intradayEnabled = !!json?.data?.features?.intradayMode;
   } catch {
     gameRewindEnabled = false;
     oneshotModeEnabled = false;
     survivalModeEnabled = false;
+    intradayEnabled = false;
   }
-  if (preferredGameKind === "oneshot" || preferredGameKind === "survival" || preferredGameKind === "classic") {
+  if (preferredFillMode && !preferredGameKind) preferredGameKind = "classic";
+  if (preferredGameKind === "intraday" || preferredGameKind === "oneshot" || preferredGameKind === "survival" || preferredGameKind === "classic") {
     activeGameKind = preferredGameKind;
   }
   syncKindTabsVisibility(screen);
@@ -478,6 +503,8 @@ async function loadLeaderboardPanel(metric, fillMode) {
     setBusy(screen, true);
   } else {
     if (listEl) listEl.innerHTML = `<li class="leaderboard-empty">加载中…</li>`;
+    if (mineEl) mineEl.replaceChildren();
+    if (metaEl) metaEl.textContent = "加载中…";
     syncMetricNote(metric);
     setBusy(screen, true);
   }
@@ -486,7 +513,7 @@ async function loadLeaderboardPanel(metric, fillMode) {
     const data = await fetchLeaderboard(metric, fillMode);
     if (token !== activeLoadToken) return;
     renderPanel(data);
-    prefetchOtherPanels(metric, fillMode);
+    if (activeGameKind !== "intraday") prefetchOtherPanels(metric, fillMode);
   } catch (e) {
     if (token !== activeLoadToken) return;
     if (!cached?.data) {
