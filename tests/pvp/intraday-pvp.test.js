@@ -484,11 +484,11 @@ test("two minutes of playback plus the existing late-tap window", () => {
   assert.equal(acceptableTradeBar(10, start + 2510, start, 250).ok, true);
 });
 
-test("premarket shows five true candles, prior minutes and daily comparisons", () => {
-  const daily = Array.from({length:20}, () => [990,1000,1010,980,200]);
-  daily[19] = [1020,1050,1070,980,250];
+test("premarket shows thirty true candles, prior minutes and daily comparisons", () => {
+  const daily = Array.from({length:30}, () => [990,1000,1010,980,200]);
+  daily[29] = [1020,1050,1070,980,250];
   const html = premarketMarkup({ daily, minutes: Array(238).fill(1050) });
-  assert.equal((html.match(/<rect /g) || []).length, 5);
+  assert.equal((html.match(/<rect /g) || []).length, 30);
   assert.match(html, /[+]5.00%/);
   assert.match(html, /9.00%/);
   assert.match(html, /[+]25.00%/);

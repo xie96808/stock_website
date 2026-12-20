@@ -338,3 +338,13 @@
   transition: transform 90ms ease;
 }
 .cloud-save-retry:active { transform: scale(0.96); }
+
+/* Intraday coin amounts do not use the 30-day return or fill settings. */
+.lb-kind-intraday :is(.leaderboard-tabs, .leaderboard-assist-tabs, .leaderboard-metric-tabs),
+.lb-kind-intraday .leaderboard-note:not(.leaderboard-metric-note),
+.leaderboard-kind-tabs[hidden], .leaderboard-kind-tab[hidden] { display: none; }
+.lb-kind-intraday .lb-ret { white-space: nowrap; }
+@media (max-width: 560px) {
+  .leaderboard-kind-tabs { gap: 4px; }
+  .leaderboard-kind-tab { flex: 1 0 auto; padding: 0.5rem 0.25rem; font-size: 0.85rem; }
+}

@@ -13,16 +13,22 @@ export function premarketMarkup(data) {
       !Array.isArray(minutes) || minutes.length !== INTRADAY_BAR_COUNT || !minutes.every(Number.isFinite)) return "";
   const [,close,high,low,volume] = daily.at(-1);
   const [,prior,,,prevVol] = daily.at(-2);
-  const five = daily.slice(-5);
-  const top = Math.max(...five.map(row => row[2]));
-  const bottom = Math.min(...five.map(row => row[3]));
+  // In-progress matches may still carry the previous 20-day snapshot.
+  const candlesData = daily.slice(-30);
+  const step = 280 / candlesData.length;
+  const width = Math.min(20, step * 0.68);
+  const top = Math.max(...candlesData.map(row => row[2]));
+  const bottom = Math.min(...candlesData.map(row => row[3]));
   const y = v => 10 + (top - v) / Math.max(1, top - bottom) * 105;
-  const candles = five.map(([o,c,h,l],i) => {
-    const x = 72 + i * 57;
+  const candles = candlesData.map(([o,c,h,l],i) => {
+    const x = 46 + step * (i + 0.5);
+    const ago = candlesData.length - i;
+    const label = ago === 1 ? "昨日" : [10,20,30].includes(ago) ? `前${ago}日` : "";
+    const anchor = i === 0 ? "start" : ago === 1 ? "end" : "middle";
     return `<g class="${tone(c-o)}">
-      <path d="M${x} ${y(h)}V${y(l)}" stroke="currentColor" stroke-width="1.6"/>
-      <rect x="${x-12}" y="${y(Math.max(o,c))}" width="24" height="${Math.max(2,Math.abs(y(c)-y(o)))}" fill="currentColor"/>
-      <text x="${x}" y="135" text-anchor="middle">${i === 4 ? "昨日" : "前"+(5-i)+"日"}</text>
+      <path d="M${x} ${y(h)}V${y(l)}" stroke="currentColor" stroke-width="1.2"/>
+      <rect x="${x-width/2}" y="${y(Math.max(o,c))}" width="${width}" height="${Math.max(1.3,Math.abs(y(c)-y(o)))}" fill="currentColor"/>
+      <text x="${x}" y="135" text-anchor="${anchor}">${label}</text>
     </g>`;
   }).join("");
   const range = Math.max(1,...minutes.map(v=>Math.abs(v-prior)));
@@ -32,8 +38,8 @@ export function premarketMarkup(data) {
     <div>昨日振幅<strong>${((high-low)*100/prior).toFixed(2)}%</strong></div>
     <div>成交量较前日<strong>${prevVol > 0 ? formatReturnPct(volume / prevVol - 1) : "—"}</strong></div>
   </div>
-  <div class="pre-plot"><h4>近 5 日 K 线 <small>昨收 ${price(close)}</small></h4>
-    <svg viewBox="0 0 336 142" role="img" aria-label="近五个交易日开高低收">
+  <div class="pre-plot"><h4>近 ${candlesData.length} 日 K 线 <small>昨收 ${price(close)}</small></h4>
+    <svg viewBox="0 0 336 142" role="img" aria-label="近 ${candlesData.length} 个交易日开高低收">
       <text y="14">${price(top)}</text><text y="116">${price(bottom)}</text>
       <path d="M46 10H326M46 115H326" stroke="var(--line)" stroke-opacity=".45" stroke-dasharray="3 4"/>
       ${candles}

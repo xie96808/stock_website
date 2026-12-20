@@ -42,7 +42,7 @@ if __name__ == "__main__":
     pack = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
         for i, (code, rows) in enumerate(pool.map(fetch, codes), 1):
-            if len(rows) >= 21:
+            if len(rows) >= 31:
                 pack[code] = rows
             if i % 100 == 0:
                 print(i, len(pack), flush=True)

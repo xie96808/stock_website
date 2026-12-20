@@ -147,8 +147,10 @@ function publicEntry(row, { includeBusted = false } = {}) {
     ...frameProp(row.avatar_frame),
     ...medalProp(row.user_id),
     ...titleProp(row.user_id),
-    returnPpm: row.return_ppm,
-    returnPct: ppmToPct(row.return_ppm),
+    ...(row.net != null ? { netCoins: row.net } : {
+      returnPpm: row.return_ppm,
+      returnPct: ppmToPct(row.return_ppm),
+    }),
     finishedAt: row.finished_at,
     gameCount: row.game_count != null ? Number(row.game_count) : 0,
     winRate: row.win_rate != null ? Number(row.win_rate) : null,
@@ -430,7 +432,7 @@ function getSharedBoard(db, board) {
   return { ...payload, _cacheHit: false };
 }
 
-function userIneligibility(db, user, board) {
+function accountIneligibility(user) {
   if (!user) return null;
   if (user.status && user.status !== "active") {
     return "account_not_active";
@@ -444,7 +446,13 @@ function userIneligibility(db, user, board) {
   if (!optIn) {
     return "not_opted_in";
   }
+  return null;
+}
 
+function userIneligibility(db, user, board) {
+  if (!user) return null;
+  const reason = accountIneligibility(user);
+  if (reason) return reason;
   const row = db
     .prepare(
       `SELECT r.game_id
@@ -697,12 +705,60 @@ function loadMyRecent(db, viewer, board, bestGameId) {
   });
 }
 
+// Intraday is denominated in coins, not the 30-day boards' return %. Use
+// finalized net amounts once, never the escrow and payout as separate games.
+function intradayBoard(db, viewer) {
+  const rows = db.prepare(`
+    WITH totals AS (
+      SELECT user_id, SUM(payout - stake) AS net, COUNT(*) AS game_count,
+             MAX(settled_at) AS latest,
+             ROUND(100.0 * SUM(payout > stake) / COUNT(*), 2) AS win_rate
+      FROM intraday_sessions
+      WHERE status IN ('settled','forfeited') AND payout IS NOT NULL
+      GROUP BY user_id
+    ), ranked AS (
+      SELECT t.*, ROW_NUMBER() OVER (ORDER BY net DESC, latest ASC, user_id ASC) AS rank,
+             COUNT(*) OVER () AS total
+      FROM totals t JOIN users u ON u.id = t.user_id
+      WHERE u.status = 'active' AND u.role = 'user' AND u.is_bot = 0
+        AND u.is_guest = 0 AND u.leaderboard_opt_in = 1
+    )
+    SELECT r.*, u.nickname, u.avatar_id, u.avatar_frame, u.avatar_custom_path,
+           r.latest AS finished_at
+    FROM ranked r JOIN users u ON u.id = r.user_id
+    WHERE r.rank <= ? OR r.user_id = ? ORDER BY r.rank
+  `).all(TOP_N, viewer?.id ?? null);
+  const mine = rows.find(r => r.user_id === viewer?.id);
+  return {
+    status: 200,
+    data: {
+      gameKind: "intraday", metric: "net", asOf: new Date().toISOString(),
+      total: rows[0]?.total ?? 0,
+      top10: rows.filter(row => row.rank <= TOP_N).map(row => publicEntry(row)),
+      myEntry: mine?.rank > TOP_N ? publicEntry(mine) : null,
+      myRank: mine?.rank ?? null, myGameCount: mine?.game_count ?? null,
+      myWinRate: mine?.win_rate ?? null,
+      myNet: mine?.net ?? null,
+      ineligibilityReason: viewer && !mine ? accountIneligibility(viewer) || "no_intraday_game" : null,
+    },
+  };
+}
+
 /**
  * GET /leaderboard payload.
  * @param {{ fillMode, metric?, ruleVersion?, datasetVersion? }} query
  * @param {object|null} viewerUser publicUser-shaped or null
  */
 export function getLeaderboard(query = {}, viewerUser = null) {
+  if (query.gameKind === "intraday") {
+    if (!config.intradayModeEnabled) {
+      return { error: { status: 403, code: "FEATURE_DISABLED", message: "分时榜暂未开放" } };
+    }
+    if (query.metric != null && query.metric !== "net") {
+      return { error: { status: 400, code: "INVALID_METRIC", message: "分时榜按净盈亏排名" } };
+    }
+    return intradayBoard(openDb(), viewerUser);
+  }
   const board = resolveBoardKey(query);
   if (board.error) return { error: board.error };
 

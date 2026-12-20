@@ -296,3 +296,36 @@ test("the flag hides new sessions without blocking one that already started", as
     config.intradayModeEnabled = true;
   }
 });
+
+test("intraday board uses net coins including losses, no open stakes or private seats", async () => {
+  const auth = await register("net" + Date.now().toString(36));
+  const db = openDb();
+  const uid = auth.user.id;
+  const url = "/api/v1/leaderboard?gameKind=intraday&metric=net";
+  db.prepare("UPDATE users SET leaderboard_opt_in=1 WHERE id=?").run(uid);
+  const insert = db.prepare(`INSERT INTO intraday_sessions
+    (id,user_id,idempotency_key,code,trade_date,stock_name,prev_close_cents,stake,status,profit,payout,created_ms,settled_at)
+    VALUES (?,?,?,'000001','2026-12-02','测试',1000,1000,?,?,?,?,datetime('now'))`);
+  insert.run("a",uid,"a","settled",50,1045,1);
+  insert.run("b",uid,"b","settled",-30,970,2);
+  insert.run("c",uid,"c","open",null,null,3);
+  let res = await api(url);
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.equal(res.json.data.myNet, 15);
+  assert.equal(res.json.data.myGameCount, 2);
+  assert.equal(res.json.data.myWinRate, 50);
+  insert.run("d",uid,"d","forfeited",-1000,0,4);
+  res = await api(url);
+  assert.equal(res.json.data.myNet, -985);
+  assert.equal(res.json.data.myDuelNet, undefined);
+  assert.equal(res.json.data.myGameCount, 3);
+  const row = res.json.data.top10.find(r => r.rank === res.json.data.myRank) || res.json.data.myEntry;
+  assert.equal(row.netCoins, -985);
+  assert.equal(row.user_id, undefined);
+  assert.equal(row.returnPpm, undefined);
+  db.prepare("UPDATE users SET leaderboard_opt_in=0 WHERE id=?").run(uid);
+  const hidden = await api(url);
+  assert.equal(hidden.json.data.myRank, null);
+  assert.equal(hidden.json.data.total, res.json.data.total - 1);
+  assert.equal(hidden.json.data.ineligibilityReason, "not_opted_in");
+});
