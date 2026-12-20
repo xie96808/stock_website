@@ -9,12 +9,12 @@ import { listLobby, listMyMatches, lobbySummary, readMyStats, readPvpState } fro
 import { blockPlayer, fileReport, listBlocks, unblockPlayer } from "../lib/pvp/reports.js";
 import { forfeitMatch, lockAction, noteHeartbeat, readMatchView } from "../lib/pvp/match.js";
 import { livePayloads, lockIntradayTrade } from "../lib/pvp/intradayMatch.js";
-import { listIncoming, sendReaction } from "../lib/pvp/reactions.js";
+import { giftOptions, listIncoming, sendReaction } from "../lib/pvp/reactions.js";
 import { sendTaunt } from "../lib/pvp/taunts.js";
 import { sendSticker } from "../lib/pvp/stickers.js";
 import { isChallengeableTarget } from "../lib/pvp/botUsers.js";
 import { isAvailable, setAvailable, touchPresence } from "../lib/pvp/presence.js";
-import { issueWsTicket, noteChallengeChanged, noteIntradayLive, noteLobbyChanged, noteMatchChanged, noteMatchSticker, noteMatchTaunt } from "../lib/pvp/realtime.js";
+import { issueWsTicket, noteGiftReceived, noteChallengeChanged, noteIntradayLive, noteLobbyChanged, noteMatchChanged, noteMatchSticker, noteMatchTaunt } from "../lib/pvp/realtime.js";
 import { requireUser } from "../middleware/request.js";
 
 const router = Router();
@@ -90,6 +90,7 @@ router.get("/pvp/matches/:id", requireUser, (req, res) => {
     now: Date.now(),
   });
   if (!view) return fail(res, 404, "NOT_FOUND", "对局不存在");
+  if (view.status === "settled") view.gifts = giftOptions(openDb(), req.params.id, req.user.id);
   return ok(res, view);
 });
 
@@ -394,7 +395,7 @@ router.post("/pvp/matches/:id/stickers", requireUser, (req, res) => {
 router.post("/pvp/matches/:id/reactions", requireUser, (req, res) => {
   const body = objectBody(req, res);
   if (!body) return;
-  const extra = Object.keys(body).filter((key) => key !== "kind");
+  const extra = Object.keys(body).filter((key) => key !== "kind" && key !== "expectedCost");
   if (extra.length || typeof body.kind !== "string") return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
   const perUser = consumeRateLimit(`pvp:react:u:${req.user.id}`, 20, 60_000);
   if (!perUser.ok) return rateLimitFail(res, perUser.retryAfterSec, "送得太快了");
@@ -402,16 +403,18 @@ router.post("/pvp/matches/:id/reactions", requireUser, (req, res) => {
     matchId: req.params.id,
     fromUserId: req.user.id,
     kind: body.kind,
+    expectedCost: body.expectedCost,
     now: Date.now(),
   });
   if (!result?.ok) return sendDeny(res, result);
+  noteGiftReceived(result.recipient);
   return ok(res, result.event, 201);
 });
 
 router.get("/pvp/reactions", requireUser, (req, res) => {
   const after = Number(req.query.after || 0);
   if (!Number.isFinite(after) || after < 0) return fail(res, 400, "BAD_PAYLOAD", "游标无效");
-  return ok(res, listIncoming(req.user.id, after, Date.now()));
+  return ok(res, listIncoming(openDb(), req.user.id, after, Date.now()));
 });
 
 router.post("/pvp/matches/:id/report", requireUser, (req, res) => {

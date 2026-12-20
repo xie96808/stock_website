@@ -1,5 +1,5 @@
 import { setPvpAvatar } from "./bot-art.js";
-import { displayAvatarUrl, getAuthState, openAuthModal } from "../auth.js";
+import { displayAvatarUrl, getAuthState, openAuthModal, showToast } from "../auth.js";
 import { ensureEcharts } from "../echarts-loader.js";
 import { buildKlineOption, relaxPvpMarkers } from "../kline-option.js";
 import { Route, prepareScreen, activateScreen, setRouteHash } from "../screen-router.js";
@@ -9,7 +9,7 @@ import { colorReturnHtml, escapeHtml, formatCoin, formatPpm, formatWindow, marks
 import { appendRankProgress, rankTitleWithIcon } from "./profile-battle.js";
 import { actionKey, pvpFetch, whenAuthReady } from "./transport.js";
 import { loadChunk } from "../chunk-reload.js";
-import { hydrateGiftButton } from "./gift-art.js";
+import { GIFT_ART, hydrateGiftButton } from "./gift-art.js";
 import { playGiftThrow } from "./gift-throw.js";
 
 let chart = null;
@@ -463,35 +463,73 @@ function wireReport(view) {
 function wireGifts(view) {
   const box = document.getElementById("pvpGifts");
   const note = document.getElementById("pvpGiftNote");
-  if (note) note.textContent = "";
-  const buttons = [...document.querySelectorAll("#pvpGifts .pvp-gift-send")];
-  for (const button of buttons) hydrateGiftButton(button);
+  const confirm = document.getElementById("pvpGiftConfirm");
+  if (!box || !note || !confirm) return;
   const canSend = !!view?.opponent?.userId && !!view?.matchId && !isUnplayedAbort(view);
-  if (box) box.hidden = !canSend;
+  const gifts = view.gifts;
+  box.hidden = !canSend || !gifts;
+  if (box.hidden) return;
+  const row = box.querySelector(".pvp-gift-row");
+  const buttons = [...row.querySelectorAll(".pvp-gift-send")];
+  let selected = null;
+  let pending = false;
+  function paint() {
+    row.hidden = !!gifts.sent;
+    confirm.hidden = !selected || !!gifts.sent;
+    confirm.disabled = pending;
+    note.textContent = gifts.sent ? "已送出" : "";
+    if (selected) {
+      const price = gifts.prices[selected];
+      confirm.querySelector(".ctl-label").textContent = pending ? "送出中…" :
+        `送出${GIFT_ART[selected].name} · ${price ? price + " 韭币" : "免费"}`;
+    }
+    for (const button of buttons) {
+      const kind = button.dataset.kind;
+      const price = gifts.prices[kind];
+      button.hidden = !Number.isInteger(price);
+      button.disabled = pending || !!gifts.sent;
+      button.setAttribute("aria-pressed", String(selected === kind));
+      if (button.hidden) continue;
+      const label = price ? price + " 韭币" : "免费";
+      button.setAttribute("aria-label", GIFT_ART[kind].name + "，" + label);
+      button.querySelector(".pvp-gift-price").textContent = label;
+    }
+  }
   for (const button of buttons) {
-    button.disabled = !canSend;
-    button.onclick = async () => {
-      if (!canSend || button.disabled) return;
-      button.classList.remove("is-sent");
-      void button.offsetWidth;
-      button.classList.add("is-sent");
-      for (const item of buttons) item.disabled = true;
-      try {
-        await pvpFetch(`/pvp/matches/${encodeURIComponent(view.matchId)}/reactions`, {
-          method: "POST",
-          body: { kind: button.dataset.kind },
-        });
-        try { playGiftThrow(button.dataset.kind, button); } catch { /* animation is cosmetic */ }
-        if (note) note.textContent = "已送出。";
-      } catch (err) {
-        if (note) note.textContent = err.message || "没能送出";
-      } finally {
-        window.setTimeout(() => {
-          for (const item of buttons) item.disabled = false;
-        }, 1300);
-      }
+    hydrateGiftButton(button);
+    button.onclick = () => {
+      if (pending || gifts.sent) return;
+      selected = selected === button.dataset.kind ? null : button.dataset.kind;
+      paint();
     };
   }
+  confirm.onclick = async () => {
+    if (!selected || pending || gifts.sent) return;
+    const kind = selected;
+    const button = buttons.find(item => item.dataset.kind === kind);
+    pending = true;
+    paint();
+    try {
+      const { data } = await pvpFetch(`/pvp/matches/${encodeURIComponent(view.matchId)}/reactions`, {
+        method: "POST", body: { kind, expectedCost: gifts.prices[kind] },
+      });
+      gifts.sent = kind;
+      if (data.cost > 0) {
+        showToast(`花费 ${data.cost} 韭币，剩余 ${data.balance} 韭币`, "success");
+        refreshJiuCoinStatus().catch(() => {});
+      }
+      if (shown === view) {
+        try { playGiftThrow(kind, button); } catch { /* nonessential animation */ }
+      }
+    } catch (err) {
+      if (err.code === "ALREADY_SENT") gifts.sent = true;
+      else showToast(err.message || "没能送出", "error");
+    } finally {
+      pending = false;
+      if (shown === view) paint();
+    }
+  };
+  paint();
 }
 
 function wireBlock(view) {

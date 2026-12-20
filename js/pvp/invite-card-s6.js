@@ -238,6 +238,65 @@ function roundRect(ctx, x, y, w, h, r) {
 
 const CHART = Object.freeze({ x0: 93, y0: 488, x1: 987, y1: 968, volFrac: 0.2, pad: 0.06, rows: 4, cols: 6, bodyFrac: 0.62 });
 
+// Illustrative path only; no stock data is selected until both players are ready.
+function drawMinuteChart(ctx) {
+  const { x0, x1, y0, y1 } = CHART;
+  const base = y0 + 230;
+  const values = Array.from({length:238}, (_,i) =>
+    0.59*i - 20 + 46*Math.sin(i/23) - 30*Math.sin(i/10) + 13*Math.sin(i/3.1) + 6*Math.sin(i*1.75));
+  const x = i => x0 + i * (x1 - x0) / (values.length - 1);
+  ctx.save();
+  ctx.fillStyle = C.panel;
+  ctx.fillRect(x0-3, y0-3, x1-x0+6, y1-y0+6);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = C.grey;
+  ctx.setLineDash([9,8]);
+  ctx.beginPath();
+  ctx.moveTo(x0,base);
+  ctx.lineTo(x1,base);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.lineJoin = "round";
+  const plot = (data, color, width) => {
+    ctx.beginPath();
+    data.forEach((v,i) => ctx.lineTo(x(i),base-v));
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  plot(values, C.ma10, 4);
+  const wash = ctx.createLinearGradient(0,y0,0,y1-120);
+  wash.addColorStop(0,"rgba(70,110,180,0.20)");
+  wash.addColorStop(1,"rgba(70,110,180,0)");
+  ctx.lineTo(x1,y1-120);
+  ctx.lineTo(x0,y1-120);
+  ctx.fillStyle = wash;
+  ctx.fill();
+  let sum = 0;
+  plot(values.map((v,i) => (sum += v)/(i+1)), C.ma5, 3);
+  values.forEach((v,i) => {
+    ctx.fillStyle = v >= (values[i-1] ?? 0) ? C.up : C.down;
+    ctx.fillRect(x(i), y1-43, 2.5, -(12+Math.abs(Math.sin(i*1.3))*(28+48*Math.exp(-i/25))));
+  });
+  ctx.fillStyle = C.grey2;
+  font(ctx, STACK.plex, 23, 400);
+  spaced(ctx,"09:31",x0,y1-6,0);
+  spaced(ctx,"11:30 / 13:00",540,y1-6,0,"center");
+  spaced(ctx,"15:00",x1,y1-6,0,"right");
+  ctx.restore();
+}
+
+export function drawInvitePreview(canvas, mode) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.save();
+  ctx.scale(canvas.width / (CHART.x1 - CHART.x0), canvas.height / (CHART.y1 - CHART.y0));
+  ctx.translate(-CHART.x0, -CHART.y0);
+  if (mode === "intraday") drawMinuteChart(ctx);
+  else drawChart(ctx, S6_SAMPLE_BARS.slice(-30));
+  ctx.restore();
+}
+
 function drawChart(ctx, bars) {
   const { x0, y0, x1, y1 } = CHART;
   // Cover the art's baked sample chart; the panel interior is flat #FFFAF0.
@@ -397,8 +456,9 @@ export async function renderInviteCardS6({
   nickname = "我",
   avatarSources = [],
   scale = 2,
-  bars = S6_SAMPLE_BARS,
-  headline = PVP_INVITE_SHARE_TEXT,
+  mode = "daily",
+  bars = S6_SAMPLE_BARS.slice(-30),
+  headline = mode === "intraday" ? "给你 120 秒，敢不敢做个 T？" : PVP_INVITE_SHARE_TEXT,
   doc = document,
 } = {}) {
   if (!url) throw new Error("missing invite url");
@@ -419,7 +479,8 @@ export async function renderInviteCardS6({
   // header
   ctx.fillStyle = C.grey;
   font(ctx, STACK.serif, 30, 400);
-  spaced(ctx, "双人对战 · 邀请", 73, 92, 9);
+  const intra = mode === "intraday";
+  spaced(ctx, intra ? "分时对战 · 邀请" : "日 K 对战 · 邀请", 73, 92, 9);
   ctx.fillStyle = C.ink;
   font(ctx, STACK.serif, 30, 700);
   spaced(ctx, MASKED_STOCK_LABEL, 1007, 92, 0, "right");
@@ -440,25 +501,24 @@ export async function renderInviteCardS6({
   const baselines = lines.length === 1 ? [276] : [234, 318.48];
   lines.slice(0, 2).forEach((line, i) => ctx.fillText(line, 73, baselines[i]));
 
-  // tabs (pill for 日K is in the art)
-  [["分时", 158], ["日K", 288], ["周K", 418], ["月K", 548], ["五日", 678]].forEach(([t, x], k) => {
-    ctx.fillStyle = k === 1 ? C.paper : C.grey;
-    font(ctx, STACK.serif, 24, k === 1 ? 700 : 400);
-    spaced(ctx, t, x, 406, 0, "center");
+  // The selected pill is part of the common hand-drawn background.
+  const tabs = intra ? ["日K", "分时", "实时做 T", "120 秒"] : ["分时", "日K", "29 回合", "每回合 30 秒"];
+  tabs.forEach((label,i) => {
+    ctx.fillStyle = i === 1 ? C.paper : C.grey2;
+    font(ctx, STACK.serif, 25, i === 1 ? 700 : 400);
+    spaced(ctx, label, [158,288,457,699][i], 406, 0, "center");
   });
-
-  // O/H/L/C strip from the bars shown + MA legend (swatches are in the art)
   ctx.fillStyle = C.grey2;
   font(ctx, STACK.monoCjk, 22, 400);
-  const strip = ohlcText(bars);
+  const strip = intra ? "10 秒盘前研判　·　3 秒倒计时　·　120 秒交易" : ohlcText(bars);
   ctx.fillText(strip, 101, 472);
-  font(ctx, STACK.plex, 20, 400);
+  font(ctx, intra ? STACK.serif : STACK.plex, 20, 400);
   ctx.fillStyle = C.ma5;
-  ctx.fillText("MA5", 835, 472);
+  ctx.fillText(intra ? "均价" : "MA5", 835, 472);
   ctx.fillStyle = C.ma10;
-  ctx.fillText("MA10", 931, 472);
-
-  drawChart(ctx, bars);
+  ctx.fillText(intra ? "分时" : "MA10", 931, 472);
+  if (intra) drawMinuteChart(ctx);
+  else drawChart(ctx, bars);
 
   // players
   const avatar = await drawAvatar(ctx, avatarSources, 151, 1093, 50);
@@ -490,7 +550,7 @@ export async function renderInviteCardS6({
   spaced(ctx, S6_BRAND, 283, 1272, 6);
   ctx.fillStyle = C.grey2;
   font(ctx, STACK.serif, 26, 400);
-  ctx.fillText(S6_SUBLINE, 283, 1326);
+  ctx.fillText(intra ? "同一天的分时，谁能把差价做出来？" : S6_SUBLINE, 283, 1326);
   let urlSize = 25;
   let shown = url;
   font(ctx, STACK.plex, urlSize, 400);

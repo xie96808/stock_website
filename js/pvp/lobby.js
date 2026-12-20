@@ -732,8 +732,16 @@ function openLobbySheet(id, heading) {
     document.getElementById(key).hidden = key !== id;
   }
   if (id === "duelInvite") {
-    setText("duelHost", (getAuthState().user?.nickname || "我") + "邀你来一局");
-    setText("duelMode", selectedMode === "intraday" ? "分时对战 · 120 秒" : "日 K 对战 · 29 回合");
+    const intra = selectedMode === "intraday";
+    heading = intra ? "分时对战 · 邀请" : "日 K 对战 · 邀请";
+    setText("duelHost", (getAuthState().user?.nickname || "我") + (intra ? "邀你做个 T" : "邀你过招"));
+    const preview = document.getElementById("duelPreview");
+    preview.hidden = true;
+    import("./invite-card-s6.js").then(({drawInvitePreview}) => {
+      drawInvitePreview(preview, selectedMode);
+      preview.hidden = false;
+    }).catch(() => {});
+    setText("duelMode", intra ? "10 秒研判 · 120 秒实时交易" : "29 回合 · 每回合 30 秒");
     setText("pvpShareNote", "");
     setText("duelQr", "显示二维码");
     document.getElementById("duelQr").disabled = false;

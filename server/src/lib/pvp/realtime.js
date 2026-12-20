@@ -171,6 +171,11 @@ export function noteIntradayLive(payloads) {
   }
 }
 
+// Send an invalidation only to the receiving seat, after the gift commits.
+export function noteGiftReceived(userId) {
+  schedule(`gift:${userId}`, () => ({ userIds: [userId], payload: { t: "gift.received" } }));
+}
+
 export function noteMatchChanged(matchId) {
   if (!matchId) return;
   schedule(`match:${matchId}`, () => {
