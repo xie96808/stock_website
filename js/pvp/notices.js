@@ -4,6 +4,7 @@ import { parseRouteHash } from "../screen-router.js";
 import { openCtlOverlay, closeCtlOverlay, setCtlState } from "../controls.js";
 import { holdPvpSocket, pvpEnabled, pvpFetch, pvpSocketHealthy, whenAuthReady } from "./transport.js";
 import { loadChunk } from "../chunk-reload.js";
+import { refreshJiuCoinStatus } from "../jiu-coin.js";
 import { giftArtNode } from "./gift-art.js";
 
 const GIFT_MS = 1700;
@@ -78,6 +79,10 @@ export function showGift(event) {
   caption.className = "pvp-gift-caption";
   const who = event.nickname || "对手";
   caption.textContent = `${who} 送来${GIFT_NAME[kind]}`;
+  if (event.credit > 0) {
+    caption.textContent += `　+${event.credit} 韭币`;
+    refreshJiuCoinStatus().catch(() => {});
+  }
   node.append(art, caption);
   stage.append(node);
   window.setTimeout(() => node.remove(), GIFT_MS);
@@ -185,9 +190,15 @@ async function poll() {
     refreshInvite();
     await maybeEnterReady(data);
   } catch { /* the next tick retries */ }
-  if (!wantsReactions()) return;
+  if (wantsReactions()) await receiveGifts();
+}
+
+async function receiveGifts() {
+  const userId = getAuthState().user?.id;
+  if (!userId) return;
   try {
     const { data } = await pvpFetch(`/pvp/reactions?after=${afterGift}`);
+    if (getAuthState().user?.id !== userId) return;
     for (const event of data?.events || []) {
       if (event.id > afterGift) afterGift = event.id;
       showGift(event);
@@ -306,6 +317,7 @@ export function startPvpNotices() {
       window.clearTimeout(debounceTimer);
     };
     releaseSocket = holdPvpSocket((msg) => {
+      if (msg?.t === "gift.received") return receiveGifts();
       if (msg?.t === "challenge.changed" || msg?.t === "lobby.changed" || msg?.t === "match.changed") {
         debouncedBeat();
       }

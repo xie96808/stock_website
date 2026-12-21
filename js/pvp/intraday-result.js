@@ -148,8 +148,11 @@ function oppMarks(trades) {
 }
 
 let resultChart = null;
+let resultObserver = null;
 
 export function releaseIntradayResultChart() {
+  resultObserver?.disconnect();
+  resultObserver = null;
   try { resultChart?.dispose(); } catch { /* already gone */ }
   resultChart = null;
 }
@@ -161,8 +164,14 @@ async function paintChart(root, view) {
   const echarts = await ensureEcharts();
   if (!root.isConnected) return;
   if (!resultChart || resultChart.getDom() !== node) {
-    try { resultChart?.dispose(); } catch { /* ignore */ }
+    releaseIntradayResultChart();
     resultChart = echarts.init(node, null, { renderer: "canvas" });
+    if (typeof ResizeObserver === "function") {
+      resultObserver = new ResizeObserver(() => {
+        if (node.clientWidth && resultChart?.getDom() === node) resultChart.resize();
+      });
+      resultObserver.observe(node);
+    }
   }
   const colors = themeColors();
   const showMe = layerOn(root, "me");

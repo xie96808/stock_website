@@ -2992,8 +2992,8 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   box-shadow: 2px 2px var(--line);
   padding: 1rem;
 }
-.duel-ticket > img { display: block; max-width: 90%; height: auto; margin: 0 auto 0.5rem; }
-[data-theme="dark"] .duel-ticket > img { content: url("../assets/pvp/battle-hero-dark-600.png"); }
+#duelPreview { display: block; width: 100%; height: auto; border-radius: 8px; margin-bottom: .75rem; }
+#duelPreview[hidden] { display: none; }
 .duel-ticket strong { font: bold 1.2rem var(--kaiti); overflow-wrap: anywhere; }
 .duel-ticket-foot {
   border-top: 1px dashed var(--line);
@@ -3114,4 +3114,31 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   .pre-stats { padding: 3px 0; }
   .pre-plot h4 { font-size: .88rem; }
   .pre-plot text { font-size: 15px; }
+}
+
+/* Keep the painted gift shells and original glyphs, with a price below the name. */
+#pvpGifts .pvp-gift-row .pvp-gift-send:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  justify-content: center;
+  min-height: 58px;
+  column-gap: 5px;
+  row-gap: 2px;
+}
+#pvpGifts .pvp-gift-glyph { grid-row: span 2; }
+#pvpGifts .pvp-gift-name { text-align: left; }
+#pvpGifts .pvp-gift-price { font: 11px/1.1 var(--sans); opacity: .84; white-space: nowrap; }
+#pvpGifts .pvp-gift-send[aria-pressed="true"] {
+  outline: 2px solid var(--terra);
+  outline-offset: -2px;
+  border-radius: 12px 15px 11px 14px;
+}
+#pvpGiftConfirm { display: block; width: 100%; margin: .5rem auto 0; }
+#pvpGifts #pvpGiftNote { margin-left: 8px; color: var(--terra); }
+#pvpGifts .pvp-gift-row[hidden], #pvpGifts button[hidden] { display: none !important; }
+@media (max-width: 360px) {
+  #pvpGifts .pvp-gift-row .pvp-gift-send:not([hidden]) { padding-inline: 12px 2px; column-gap: 2px; }
+  #pvpGifts .pvp-gift-price { font-size: 10px; }
 }

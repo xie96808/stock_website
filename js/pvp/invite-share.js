@@ -41,7 +41,9 @@ export async function getInvitePayload() {
     if (pending !== request) throw new Error("邀请已切换，请重试");
     const payload = buildBattleSharePayload(data?.code, location.origin);
     if (!payload.url) throw new Error("没能生成分享链接");
-    cached = { payload: { ...payload, code: data.code }, expiresAt: data.expiresAt, mode };
+    const title = mode === "intraday" ? "分时对战 · 120 秒" : "日 K 对战 · 29 回合";
+    const text = mode === "intraday" ? "给你 120 秒，敢不敢做个 T？" : PVP_INVITE_SHARE_TEXT;
+    cached = { payload: { ...payload, mode, title, text, clipboard: `${title}｜${text}\n${payload.url}`, code: data.code }, expiresAt: data.expiresAt, mode };
     return cached.payload;
   });
   pending = request;
@@ -156,6 +158,8 @@ export async function buildInviteCanvas(payload, { user = getAuthState()?.user, 
   const { renderInviteCardS6 } = await import("./invite-card-s6.js");
   return renderInviteCardS6({
     url: payload.url,
+    mode: payload.mode,
+    headline: payload.text,
     nickname: user?.nickname || "我",
     avatarSources: inviteAvatarSources(user),
     scale,
@@ -207,7 +211,7 @@ export async function saveInviteImage({ note } = {}) {
     if (note) note.textContent = "";
     const share = await import("../share-image.js");
     const { canvas } = await buildInviteCanvas(payload);
-    const how = await share.deliverImage(canvas, `zaozhidao-pvp-invite-${payload.code}.png`, { text: PVP_INVITE_SHARE_TEXT });
+    const how = await share.deliverImage(canvas, `zaozhidao-pvp-invite-${payload.code}.png`, { text: payload.text });
     if (DONE_COPY[how]) showToast(DONE_COPY[how], "success");
     return how;
   } catch (err) {

@@ -124,3 +124,19 @@ test("S6 helpers: MA, headline split, nickname truncation", () => {
   assert.ok(cut.endsWith("…") && w(cut) <= 60);
   assert.equal(truncateToWidth("👨‍👩‍👧‍👦👨‍👩‍👧‍👦👨‍👩‍👧‍👦", 25, w), "👨‍👩‍👧‍👦…");
 });
+
+test("the invite preview and saved card both use the chosen battle mode", async () => {
+  const {drawInvitePreview} = await import("../../js/pvp/invite-card-s6.js");
+  function preview(mode) {
+    const labels = [];
+    const ctx = new Proxy({
+      fillText(text) { labels.push(text); },
+      createLinearGradient() { return {addColorStop(){}}; }
+    }, {get: (obj,key) => obj[key] ?? (()=>{})});
+    drawInvitePreview({width:900,height:480,getContext:()=>ctx},mode);
+    return labels;
+  }
+  assert.ok(preview("intraday").includes("15:00"));
+  assert.ok(!preview("daily").includes("15:00"));
+  assert.match(read("js/pvp/invite-share.js"), /mode: payload.mode/);
+});
