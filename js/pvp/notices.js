@@ -4,7 +4,8 @@ import { parseRouteHash } from "../screen-router.js";
 import { openCtlOverlay, closeCtlOverlay, setCtlState } from "../controls.js";
 import { holdPvpSocket, pvpEnabled, pvpFetch, pvpSocketHealthy, whenAuthReady } from "./transport.js";
 import { loadChunk } from "../chunk-reload.js";
-import { refreshJiuCoinStatus } from "../jiu-coin.js";
+import { coinIconHtml, refreshJiuCoinStatus } from "../jiu-coin.js";
+import { escapeHtml } from "../unit-icons.js";
 import { giftArtNode } from "./gift-art.js";
 
 const GIFT_MS = 1700;
@@ -78,10 +79,11 @@ export function showGift(event) {
   const caption = document.createElement("p");
   caption.className = "pvp-gift-caption";
   const who = event.nickname || "对手";
-  caption.textContent = `${who} 送来${GIFT_NAME[kind]}`;
   if (event.credit > 0) {
-    caption.textContent += `　+${event.credit} 韭币`;
+    caption.innerHTML = `${escapeHtml(who)} 送来${GIFT_NAME[kind]}　<span class="jiu-coin-amt">${coinIconHtml({ size: 14 })}<span class="jiu-price-num">+${event.credit}</span></span>`;
     refreshJiuCoinStatus().catch(() => {});
+  } else {
+    caption.textContent = `${who} 送来${GIFT_NAME[kind]}`;
   }
   node.append(art, caption);
   stage.append(node);

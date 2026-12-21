@@ -34,10 +34,10 @@ function seats(db, matchId, userId) {
 export function giftOptions(db, matchId, userId) {
   const pair = seats(db, matchId, userId);
   if (!pair?.allowed || pair.sender_bot || pair.status !== "settled") return null;
-  return { sent: pair.sent, prices: pair.recipient_bot ? { leaf: 0 } : PRICES };
+  return { sent: pair.sent, prices: PRICES, effectOnly: !!pair.recipient_bot };
 }
 
-export function sendReaction(db, { matchId, fromUserId, kind, expectedCost, now = Date.now() }) {
+export function sendReaction(db, { matchId, fromUserId, kind, expectedCost, effectOnly = false, now = Date.now() }) {
   if (!Object.hasOwn(PRICES, kind)) return deny("BAD_PAYLOAD", "未知礼物", 400);
   const cost = PRICES[kind];
   // Older clients send only a kind. Never silently charge them for a former free action.
@@ -46,33 +46,39 @@ export function sendReaction(db, { matchId, fromUserId, kind, expectedCost, now 
     const pair = seats(db, matchId, fromUserId);
     if (!pair) return deny("NOT_FOUND", "对局不存在", 404);
     if (pair.status !== "settled") return deny("NOT_FINISHED", "仅已结算的对局可以送礼");
-    if (!pair.allowed || pair.sender_bot || (cost && pair.recipient_bot)) {
+    if (!pair.allowed || pair.sender_bot) {
       return deny("GIFT_UNAVAILABLE", "当前无法赠送该礼物", 403);
     }
+    // A client that has not shown the practice-only notice must not spend coins.
+    if (cost && effectOnly !== !!pair.recipient_bot) {
+      return deny("GIFT_MODE_CHANGED", "请刷新页面，确认赠礼对象后再送");
+    }
     if (pair.sent) return deny("ALREADY_SENT", "本局已送出礼物");
-    if (pair.balance < cost) return deny("INSUFFICIENT_FUNDS", "韭币不足", 402);
+    if (pair.balance < cost) return deny("INSUFFICIENT_FUNDS", "余额不足", 402);
     const day = shanghaiYmd(new Date(now));
     if (cost) {
       const sent = db.prepare("SELECT count(*) n FROM pvp_gifts WHERE sender_id=? AND day=? AND cost>0").get(fromUserId, day);
-      const received = db.prepare("SELECT count(*) n FROM pvp_gifts WHERE recipient_id=? AND day=? AND cost>0").get(pair.recipient, day);
-      if (sent.n >= DAILY_PAID_LIMIT || received.n >= DAILY_PAID_LIMIT) {
+      const received = !pair.recipient_bot && db.prepare("SELECT count(*) n FROM pvp_gifts WHERE recipient_id=? AND day=? AND cost>0").get(pair.recipient, day);
+      if (sent.n >= DAILY_PAID_LIMIT || received?.n >= DAILY_PAID_LIMIT) {
         return deny("GIFT_LIMIT", "今日付费礼物收送已达上限", 429);
       }
     }
-    const credit = Math.round(cost * 7 / 10);
+    // Practice gifts buy the throw animation. Never credit a robot wallet.
+    const credit = pair.recipient_bot ? 0 : Math.round(cost * 7 / 10);
     const { lastInsertRowid: id } = db.prepare(`INSERT INTO pvp_gifts
       (match_id,sender_id,recipient_id,kind,cost,credit,day,created_ms) VALUES (?,?,?,?,?,?,?,?)`)
       .run(matchId, fromUserId, pair.recipient, kind, cost, credit, day, now);
     if (cost) {
       const update = db.prepare("UPDATE users SET jiu_coin_balance=jiu_coin_balance+? WHERE id=? RETURNING jiu_coin_balance AS balance");
       for (const [userId, delta, reason] of [[fromUserId, -cost, "gift_sent"], [pair.recipient, credit, "gift_received"]]) {
+        if (delta === 0) continue;
         const {balance} = update.get(delta, userId);
         insertJiuCoinLedger(db, { userId, delta, balanceAfter: balance, reason, refType:"pvp_gift", refId:String(id), meta:{kind,matchId} });
       }
     }
     return {
       ok: true,
-      recipient: pair.recipient,
+      recipient: pair.recipient_bot ? null : pair.recipient,
       event: { id: Number(id), kind, at: now, cost, balance: pair.balance - cost },
     };
   });

@@ -92,7 +92,7 @@ export function activeThrowCount() {
  * Play the throw. `from` is the element the gift leaves from (picker button).
  * Returns a promise that resolves once the nodes are removed.
  */
-export function playGiftThrow(kind, from) {
+export function playGiftThrow(kind, from, cost = 0) {
   const k = EMOJI[kind] ? kind : "flower";
   if (typeof document === "undefined" || !document.body) return Promise.resolve();
   // Cap concurrent throws: retire the oldest instantly.
@@ -107,6 +107,8 @@ export function playGiftThrow(kind, from) {
 
   const node = document.createElement("div");
   node.className = `pvp-throw pvp-throw-${k}`;
+  const paid = cost > 0;
+  if (paid) node.classList.add("is-premium");
   const proj = document.createElement("div");
   proj.className = "pvp-throw-proj";
   const art = giftArtNode(k, { size: 44, className: "pvp-throw-img" });
@@ -123,7 +125,8 @@ export function playGiftThrow(kind, from) {
 
   const entry = { node, anims: [], extra: [], done: false, timer: 0 };
   active.add(entry);
-  const total = reducedMotion() ? 360 : FLIGHT_MS + IMPACT_MS;
+  const burstMs = paid ? 720 : IMPACT_MS;
+  const total = reducedMotion() ? 360 : FLIGHT_MS + burstMs;
   entry.timer = window.setTimeout(() => finish(entry), total + 400); // safety net
 
   if (reducedMotion()) {
@@ -170,18 +173,25 @@ export function playGiftThrow(kind, from) {
       { transform: "scale(1.6)", opacity: 0 },
     ], { duration: IMPACT_MS, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" }));
     // Splat particles.
-    for (let i = 0; i < PARTICLES; i += 1) {
+    const count = paid ? (cost >= 50 ? 26 : 18) : PARTICLES;
+    for (let i = 0; i < count; i += 1) {
       const p = document.createElement("span");
       p.className = "pvp-throw-bit";
+      if (paid && i % 2 === 0) p.classList.add("is-spark");
       node.append(p);
-      const ang = (Math.PI * 2 * i) / PARTICLES + (i % 2 ? 0.3 : -0.2);
-      const dist = 26 + (i % 3) * 12;
+      const ang = (Math.PI * 2 * i) / count + (i % 2 ? 0.3 : -0.2);
+      const dist = paid ? 44 + (i % 4) * 14 : 26 + (i % 3) * 12;
       const px = Math.cos(ang) * dist;
       const py = Math.sin(ang) * dist + (k === "pipe" ? -14 : 8);
+      const spark = p.classList.contains("is-spark");
       entry.anims.push(p.animate([
         { transform: "translate3d(0,0,0) scale(1)", opacity: 1 },
+        ...(spark ? [{
+          transform: `translate3d(${px * .72}px, ${py * .72}px, 0) scale(1.1)`,
+          opacity: 1, offset: .48,
+        }] : []),
         { transform: `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) scale(${k === "pipe" ? 1.8 : 0.4})`, opacity: 0 },
-      ], { duration: IMPACT_MS + (i % 3) * 25, easing: "cubic-bezier(.15,.8,.3,1)", fill: "forwards" }));
+      ], { duration: burstMs + (i % 3) * 25, easing: spark ? "ease-out" : "cubic-bezier(.15,.8,.3,1)", fill: "forwards" }));
     }
     // Opponent avatar shake (transform only, cancelled on finish so styles restore).
     if (target.el && target.el.isConnected && typeof target.el.animate === "function") {

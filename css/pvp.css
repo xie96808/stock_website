@@ -3142,3 +3142,163 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   #pvpGifts .pvp-gift-row .pvp-gift-send:not([hidden]) { padding-inline: 12px 2px; column-gap: 2px; }
   #pvpGifts .pvp-gift-price { font-size: 10px; }
 }
+
+/* Gift cards: unified hand-drawn paper shells across free, gold and ink tiers.
+   Overrides controls-p5's 88x36 9-slice --p5-gift border-image so the baked-in gift box
+   is never stretched vertically on the 68px free-leaf card. */
+#pvpGifts .pvp-gift-row .pvp-gift-send[data-tier="free"]:not([hidden]) {
+  --gift-paper: var(--paper-soft, #f3e8d9);
+  --gift-text: var(--ink, #3a3530);
+  --gift-border: var(--ink, #3a3530);
+  --gift-shadow: rgba(58, 53, 48, 0.24);
+  --tag-bg: rgba(58, 53, 48, 0.1);
+  --tag-text: var(--ink, #3a3530);
+  position: relative;
+  overflow: hidden;
+  padding: 6px 4px;
+  min-height: 68px;
+  row-gap: 3px;
+  column-gap: 5px;
+  color: var(--gift-text);
+  font: bold 15px/1.1 var(--kaiti);
+  border-image: none;
+  border: 2px solid var(--gift-border);
+  border-radius: 12px 16px 10px 15px / 15px 10px 14px 11px;
+  background: var(--gift-paper);
+  box-shadow: 0 2px 0 var(--gift-shadow);
+}
+html[data-theme="dark"] #pvpGifts .pvp-gift-row .pvp-gift-send[data-tier="free"]:not([hidden]) {
+  --gift-paper: rgba(255, 250, 240, 0.08);
+  --gift-text: var(--ink, #f4ece0);
+  --gift-border: rgba(244, 236, 224, 0.35);
+  --gift-shadow: rgba(0, 0, 0, 0.35);
+  --tag-bg: rgba(244, 236, 224, 0.14);
+  --tag-text: var(--ink, #f4ece0);
+}
+#pvpGifts [data-tier="free"] .pvp-gift-price {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: max-content;
+  padding: 3px 6px;
+  letter-spacing: 0;
+  opacity: 1;
+  border-radius: 14px;
+  color: var(--tag-text);
+  background: var(--tag-bg);
+  font-weight: bold;
+}
+#pvpGifts [data-tier="free"] .pvp-gift-glyph {
+  --pvp-gift-glyph-box: clamp(23px,7vw,32px);
+}
+#pvpGifts .pvp-gift-row .pvp-gift-send:is([data-tier="gold"],[data-tier="ink"]):not([hidden]) {
+  --foil: #ad6a1a;
+  --inner: #c9943d;
+  --gift-text: #492d12;
+  --gift-paper: #fff2cc;
+  --tag-bg: #68401c;
+  --tag-text: #fff5cf;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 6px 4px;
+  min-height: 68px;
+  row-gap: 3px;
+  column-gap: 5px;
+  color: var(--gift-text);
+  font: bold 15px/1.1 var(--kaiti);
+  border-image: none;
+  border: 2px solid var(--foil);
+  border-radius: 12px 16px 10px 15px / 15px 10px 14px 11px;
+  background: linear-gradient(115deg, #e6a63c33, transparent 40%, #ffcf6330), var(--gift-paper);
+  box-shadow: 0 2px 0 #76451b, inset 0 0 0 2px #fff5ce, inset 0 0 0 3px var(--inner);
+}
+#pvpGifts .pvp-gift-row .pvp-gift-send[data-tier="ink"]:not([hidden]) {
+  --gift-paper: #38293a;
+  --gift-text: #ffe8a3;
+  --foil: #98611a;
+  --inner: #b68432;
+  --tag-bg: #ffdf91;
+  --tag-text: #392413;
+}
+#pvpGifts :is([data-tier="ink"],[data-tier="gold"]) .pvp-gift-price {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  width: max-content;
+  gap: 2px;
+  padding: 3px 5px;
+  letter-spacing: 0;
+  opacity: 1;
+  border-radius: 14px;
+  color: var(--tag-text);
+  background: var(--tag-bg);
+  font-weight: bold;
+}
+#pvpGifts :is([data-tier="ink"],[data-tier="gold"]) .pvp-gift-glyph {
+  --pvp-gift-glyph-box: clamp(23px,7vw,32px);
+  filter: drop-shadow(0 1px 1px #61300b52);
+}
+#pvpGifts :is([data-tier="ink"],[data-tier="gold"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg,transparent 36%,#fff9ce94 50%,transparent 64%);
+  transform: translateX(-115%);
+  pointer-events: none;
+}
+#pvpGifts :is([data-tier="ink"],[data-tier="gold"])::after {
+  content: "✦";
+  color: #eeb03c;
+  position: absolute;
+  font-size: 13px;
+  top: 5px;
+  right: 8px;
+  text-shadow: 0 1px 0 #995814;
+}
+#pvpGifts .pvp-gift-row .pvp-gift-send[aria-pressed="true"]:not([hidden]) {
+  outline: 2px solid #b84025;
+  outline-offset: 1px;
+}
+#pvpGifts .pvp-gift-send[aria-pressed="true"]::after {
+  content: "✓";
+  color: #fff9df;
+  background: #b84025;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font: bold 11px/1 sans-serif;
+  text-shadow: none;
+  position: absolute;
+  right: 3px;
+  top: 3px;
+}
+#pvpGifts #pvpGiftNote { font-size: .72rem; letter-spacing: 0; }
+#pvpGiftConfirm { margin-top: 12px; }
+#pvpGiftConfirm .ctl-label { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+.pvp-throw.is-premium .pvp-throw-proj {
+  filter: drop-shadow(0 0 3px #fff5c3) drop-shadow(0 0 9px #ffae2b);
+}
+.pvp-throw.is-premium .pvp-throw-ring {
+  border-color: #ffda71;
+  box-shadow: 0 0 10px #ed9b20, inset 0 0 6px #ffc744;
+}
+.pvp-throw.is-premium .pvp-throw-bit.is-spark {
+  left: -9px; top: -9px;
+  width: 18px; height: 18px;
+  border-radius: 0;
+  background: radial-gradient(#fffccd 15%,#ffc436 48%,#c36b11 80%);
+  clip-path: polygon(50% 0,63% 36%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 36%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #pvpGifts [data-tier="ink"]::before { animation: gift-foil 3.8s ease-out 2; }
+  #pvpGifts [data-tier="gold"][aria-pressed="true"]::before { animation: gift-foil 2.3s ease-out 1; }
+  @keyframes gift-foil { 0% {transform: translateX(-115%)} 42%,100% {transform: translateX(115%)} }
+}
+@media (max-width: 360px) {
+  #pvpGifts .pvp-gift-row .pvp-gift-send:is([data-tier="free"],[data-tier="gold"],[data-tier="ink"]):not([hidden]) { padding-inline: 4px; column-gap: 2px; font-size: 13px; }
+  #pvpGifts :is([data-tier="free"],[data-tier="ink"],[data-tier="gold"]) .pvp-gift-price { padding-inline: 4px; }
+}

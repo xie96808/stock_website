@@ -1,5 +1,6 @@
 import { setPvpAvatar } from "./bot-art.js";
 import { displayAvatarUrl, getAuthState, openAuthModal, showToast } from "../auth.js";
+import { showStampToast } from "../controls.js";
 import { ensureEcharts } from "../echarts-loader.js";
 import { buildKlineOption, relaxPvpMarkers } from "../kline-option.js";
 import { Route, prepareScreen, activateScreen, setRouteHash } from "../screen-router.js";
@@ -477,11 +478,13 @@ function wireGifts(view) {
     row.hidden = !!gifts.sent;
     confirm.hidden = !selected || !!gifts.sent;
     confirm.disabled = pending;
-    note.textContent = gifts.sent ? "已送出" : "";
+    note.textContent = gifts.sent ? "已送出" : gifts.effectOnly ? "陪练对局 · 付费礼物仅展示特效" : "";
     if (selected) {
       const price = gifts.prices[selected];
-      confirm.querySelector(".ctl-label").textContent = pending ? "送出中…" :
-        `送出${GIFT_ART[selected].name} · ${price ? price + " 韭币" : "免费"}`;
+      const confirmLabel = confirm.querySelector(".ctl-label");
+      if (pending) confirmLabel.textContent = "送出中…";
+      else if (price) confirmLabel.innerHTML = `送出${escapeHtml(GIFT_ART[selected].name)} · <span class="jiu-coin-amt">${coinIconHtml({ size: 14 })}<span class="jiu-price-num">${price}</span></span>`;
+      else confirmLabel.textContent = `送出${GIFT_ART[selected].name} · 免费`;
     }
     for (const button of buttons) {
       const kind = button.dataset.kind;
@@ -490,9 +493,11 @@ function wireGifts(view) {
       button.disabled = pending || !!gifts.sent;
       button.setAttribute("aria-pressed", String(selected === kind));
       if (button.hidden) continue;
-      const label = price ? price + " 韭币" : "免费";
-      button.setAttribute("aria-label", GIFT_ART[kind].name + "，" + label);
-      button.querySelector(".pvp-gift-price").textContent = label;
+      button.setAttribute("aria-label", GIFT_ART[kind].name + "，" + (price ? String(price) : "免费"));
+      button.dataset.tier = price >= 50 ? "ink" : price > 0 ? "gold" : "free";
+      const tag = button.querySelector(".pvp-gift-price");
+      if (price) tag.innerHTML = `${coinIconHtml({ size: 12 })}<span class="jiu-price-num">${price}</span>`;
+      else tag.textContent = "免费";
     }
   }
   for (const button of buttons) {
@@ -511,19 +516,26 @@ function wireGifts(view) {
     paint();
     try {
       const { data } = await pvpFetch(`/pvp/matches/${encodeURIComponent(view.matchId)}/reactions`, {
-        method: "POST", body: { kind, expectedCost: gifts.prices[kind] },
+        method: "POST", body: {
+          kind, expectedCost: gifts.prices[kind],
+          ...(gifts.effectOnly && gifts.prices[kind] > 0 ? { effectOnly: true } : {}),
+        },
       });
       gifts.sent = kind;
       if (data.cost > 0) {
-        showToast(`花费 ${data.cost} 韭币，剩余 ${data.balance} 韭币`, "success");
+        const toast = showStampToast("", "success");
+        toast.innerHTML = `花费 <span class="jiu-coin-amt">${coinIconHtml({ size: 14 })}<span class="jiu-price-num">${data.cost}</span></span>，剩余 <span class="jiu-coin-amt">${coinIconHtml({ size: 14 })}<span class="jiu-price-num">${data.balance}</span></span>`;
         refreshJiuCoinStatus().catch(() => {});
       }
       if (shown === view) {
-        try { playGiftThrow(kind, button); } catch { /* nonessential animation */ }
+        try { playGiftThrow(kind, button, data.cost); } catch { /* nonessential animation */ }
       }
     } catch (err) {
       if (err.code === "ALREADY_SENT") gifts.sent = true;
-      else showToast(err.message || "没能送出", "error");
+      else if (err.code === "INSUFFICIENT_FUNDS") {
+        const toast = showStampToast("", "error");
+        toast.innerHTML = `<span class="jiu-coin-amt">${coinIconHtml({ size: 14 })}余额不足</span>`;
+      } else showToast(err.message || "没能送出", "error");
     } finally {
       pending = false;
       if (shown === view) paint();

@@ -395,8 +395,10 @@ router.post("/pvp/matches/:id/stickers", requireUser, (req, res) => {
 router.post("/pvp/matches/:id/reactions", requireUser, (req, res) => {
   const body = objectBody(req, res);
   if (!body) return;
-  const extra = Object.keys(body).filter((key) => key !== "kind" && key !== "expectedCost");
-  if (extra.length || typeof body.kind !== "string") return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
+  const extra = Object.keys(body).filter((key) => key !== "kind" && key !== "expectedCost" && key !== "effectOnly");
+  if (extra.length || typeof body.kind !== "string" || (body.effectOnly !== undefined && typeof body.effectOnly !== "boolean")) {
+    return fail(res, 400, "BAD_PAYLOAD", "包含无法识别的字段");
+  }
   const perUser = consumeRateLimit(`pvp:react:u:${req.user.id}`, 20, 60_000);
   if (!perUser.ok) return rateLimitFail(res, perUser.retryAfterSec, "送得太快了");
   const result = sendReaction(openDb(), {
@@ -404,10 +406,11 @@ router.post("/pvp/matches/:id/reactions", requireUser, (req, res) => {
     fromUserId: req.user.id,
     kind: body.kind,
     expectedCost: body.expectedCost,
+    effectOnly: body.effectOnly,
     now: Date.now(),
   });
   if (!result?.ok) return sendDeny(res, result);
-  noteGiftReceived(result.recipient);
+  if (result.recipient) noteGiftReceived(result.recipient);
   return ok(res, result.event, 201);
 });
 
