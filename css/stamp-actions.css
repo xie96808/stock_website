@@ -196,10 +196,20 @@
   width: 4.35rem !important;
   min-width: 4.35rem !important;
 }
-#duelInvite .duel-actions.stamp-actions .stamp-btn svg {
+#duelInvite .duel-actions.stamp-actions .stamp-btn svg,
+#pvpLobbyScreen #duelInvite #pvpShareWeChatBtn .pvp-share-icon {
+  position: absolute;
+  top: 13px;
+  left: 50%;
   width: 22px;
   height: 22px;
   margin: 0;
+  transform: translateX(calc(-50% - 0.8px));
+  fill: none;
+  stroke: #fff8ee;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 @media (max-width: 380px) {
