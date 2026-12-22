@@ -2078,21 +2078,35 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   padding: 0;
   border: none;
   background-color: transparent;
-  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222a") !important;
+  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222b") !important;
   background-repeat: no-repeat;
   background-position: center;
   background-size: 48px 48px !important;
   color: #fff8ee;
 }
+#pvpResultScreen #pvpResultShareImage {
+  background-image: url("../assets/controls/pvp-result-stamp-save.svg?v=20261222b") !important;
+}
+#pvpResultScreen #pvpResultShareFriend {
+  background-image: url("../assets/controls/pvp-result-stamp-share.svg?v=20261222b") !important;
+}
 #pvpResultScreen .pvp-result-icon > .ctl:active:not(:disabled),
 #pvpResultScreen .pvp-result-icon > .ctl[data-state="press"],
 #pvpResultScreen .pvp-result-icon-btn:active:not(:disabled),
 #pvpResultScreen .pvp-result-icon-btn[data-state="press"] {
-  background-image: url("../assets/controls/pvp-result-stamp-press.svg?v=20261222a") !important;
+  background-image: url("../assets/controls/pvp-result-stamp-press.svg?v=20261222b") !important;
+}
+#pvpResultScreen #pvpResultShareImage:active:not(:disabled),
+#pvpResultScreen #pvpResultShareImage[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-save-press.svg?v=20261222b") !important;
+}
+#pvpResultScreen #pvpResultShareFriend:active:not(:disabled),
+#pvpResultScreen #pvpResultShareFriend[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-share-press.svg?v=20261222b") !important;
 }
 #pvpResultScreen .pvp-result-icon > .ctl-share-save[data-state="loading"],
 #pvpResultScreen .pvp-result-icon > .ctl-share-save.is-busy {
-  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222a") !important;
+  background-image: url("../assets/controls/pvp-result-stamp-save.svg?v=20261222b") !important;
 }
 #pvpResultScreen .pvp-result-icon-btn svg,
 #pvpResultScreen .pvp-result-icon > .ctl-share-save svg {

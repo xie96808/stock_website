@@ -30,6 +30,8 @@ test("PvP result: three icon controls with short labels", () => {
   assert.ok(again > 0 && save > again && friend > save);
   assert.match(result, /class="ctl ctl-share-save pvp-result-icon-btn" id="pvpResultShareImage"/);
   assert.match(read("css/pvp.css"), /pvp-result-stamp\.svg/);
+  assert.match(read("css/pvp.css"), /pvp-result-stamp-save\.svg/);
+  assert.match(read("css/pvp.css"), /pvp-result-stamp-share\.svg/);
   assert.match(read("css/pvp.css"), /width: 48px/);
   assert.match(result, /pvp-result-icon-label">再次约战</);
   assert.match(result, /pvp-result-icon-label">保存战绩图</);
