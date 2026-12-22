@@ -399,6 +399,32 @@
   line-height: 1.55;
   color: var(--ink);
 }
+#intradayScreen .intraday-guba-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+#intradayScreen .intraday-guba-floor {
+  margin: 0;
+  padding: 6px 0 6px 8px;
+  border-left: 2px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 28%, transparent);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+#intradayScreen .intraday-guba-floor:last-child { border-bottom: 0; }
+#intradayScreen .intraday-guba-nick {
+  font-family: var(--kaiti, serif);
+  font-weight: 700;
+  margin-right: 6px;
+}
+#intradayScreen .intraday-guba-reply {
+  margin-right: 4px;
+  color: var(--mute);
+  font-size: 0.72rem;
+}
+#intradayScreen .intraday-guba-text { color: var(--ink); }
 #intradayScreen .intraday-suggest-pro {
   margin-top: 10px;
   padding-top: 8px;

@@ -220,12 +220,12 @@ test("free commentary is forum voice, deterministic, and does not leak the optim
   const a = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
   const b = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
   assert.equal(a.text, b.text);
+  assert.deepEqual(a.comments, b.comments);
+  assert.equal(a.comments.length, 3);
   assert.equal(a.header.includes("趣味道签"), false);
   assert.equal(a.text.includes("趣味道签"), false);
-  assert.match(a.header, /^【.+】· 今日形态：/);
-  assert.equal(a.header.includes(a.tag), true);
+  assert.equal(a.header, `股吧热评 · 【${a.tag}】`);
   assert.equal(a.tag, DAOQIAN_TAGS[a.kind]);
-  assert.ok(a.bodyLen >= 60 && a.bodyLen <= 110, String(a.bodyLen));
   assert.equal(/\d{1,2}:\d{2}/.test(a.body), false);
   assert.equal(a.body.includes("捕获率"), false);
   assert.equal(a.text.includes("理论最优"), false);
@@ -251,7 +251,11 @@ test("commentary heading uses the behavior tag, never the placeholder", () => {
     });
     assert.equal(copy.header.includes("趣味道签"), false);
     assert.equal(copy.text.includes("趣味道签"), false);
-    assert.equal(copy.header.includes(`【${copy.tag}】`), true);
+    assert.equal(copy.header, `股吧热评 · 【${copy.tag}】`);
+    assert.equal(copy.comments.length, 3);
+    assert.equal(copy.comments[0].reply, false);
+    assert.equal(copy.comments[1].reply, true);
+    assert.equal(copy.comments[2].reply, true);
     assert.equal(Object.values(DAOQIAN_TAGS).includes(copy.tag), true);
   }
 });
@@ -272,11 +276,13 @@ test("sold-early copy follows whether the bounce peaked before 11:30", () => {
   });
   assert.equal(am.kind, "sold-early");
   assert.equal(pm.kind, "sold-early");
+  assert.equal(am.comments.length, 3);
+  assert.equal(pm.comments.length, 3);
   assert.equal(am.body.includes("午后"), false);
-  assert.equal(/没过多久人家反手就拉起来|转头人家反手就拉起来/.test(am.body), true);
+  assert.equal(/没过多久|转头/.test(am.body), true);
   assert.equal(pm.body.includes("没过多久"), false);
+  assert.equal(pm.body.includes("转头主力反手就拉起来"), false);
   assert.equal(pm.body.includes("转头人家反手就拉起来"), false);
-  if (pm.body.includes("反手拉起来")) assert.equal(pm.body.includes("午后"), true);
 });
 
 test("zero-trade commentary covers hold-win and hold-drop", () => {
@@ -286,8 +292,10 @@ test("zero-trade commentary covers hold-win and hold-drop", () => {
   assert.equal(classifyReviewDaoqian(down, 1100, []), "hold-drop");
   const win = intradayReviewCommentary({ bars: up, prevCloseCents: 1000, trades: [] });
   const drop = intradayReviewCommentary({ bars: down, prevCloseCents: 1100, trades: [] });
-  assert.ok(win.bodyLen >= 60 && win.bodyLen <= 110);
-  assert.ok(drop.bodyLen >= 60 && drop.bodyLen <= 110);
+  assert.equal(win.comments.length, 3);
+  assert.equal(drop.comments.length, 3);
+  assert.equal(win.header, "股吧热评 · 【筹码焊死】");
+  assert.equal(drop.header, "股吧热评 · 【我不卖你就割不了我】");
 });
 
 test("findBestTradeIndex snaps to the highest-return legal minute", () => {

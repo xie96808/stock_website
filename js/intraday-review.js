@@ -182,7 +182,11 @@ export function paintIntradaySuggest(play) {
   });
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const unlocked = !!(play.review && play.review.unlocked);
-  let html = `<p class="intraday-suggest-head">${esc(commentary.header)}</p><p class="intraday-suggest-body">${esc(commentary.body)}</p>`;
+  const floors = (commentary.comments || []).map((c) => {
+    const reply = c.reply ? `<span class="intraday-guba-reply">回复</span>` : "";
+    return `<div class="intraday-guba-floor">${reply}<b class="intraday-guba-nick">${esc(c.nick)}</b><span class="intraday-guba-text">：${esc(c.text)}</span></div>`;
+  }).join("");
+  let html = `<p class="intraday-suggest-head">${esc(commentary.header)}</p><div class="intraday-guba-thread">${floors}</div>`;
   if (unlocked) {
     const pro = intradayReviewProBreakdown({
       bars: play.bars,
