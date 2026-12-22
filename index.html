@@ -936,28 +936,10 @@
                 <p id="pvpResultChartError" hidden>图表暂时打不开，结果仍然有效。</p>
                 <ol id="pvpResultCurve"></ol>
                 <ul id="pvpResultGaps"></ul>
-                <button type="button" class="pvp-report-toggle ctl ctl-danger" id="pvpReportToggle" data-ctl-kind="danger" data-state="default" aria-expanded="false" aria-controls="pvpReportPanel"><span class="ctl-label">举报</span></button>
-                <div id="pvpReportPanel" hidden>
-                    <form id="pvpReportForm">
-                        <label>举报对手
-                            <select id="pvpReportReason">
-                                <option value="cheat">疑似作弊</option>
-                                <option value="grief_forfeit">恶意弃权</option>
-                                <option value="nickname">昵称问题</option>
-                                <option value="other">其他</option>
-                            </select>
-                        </label>
-                        <textarea class="ctl-textarea" id="pvpReportDetail" maxlength="500" placeholder="补充说明，可以留空"></textarea>
-                        <button type="submit" class="pvp-btn ctl ctl-danger" id="pvpReportSubmit" data-ctl-kind="danger" data-state="default"><span class="ctl-label">提交举报</span></button>
-                        <p id="pvpReportNote"></p>
-                    </form>
-                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultBlock" data-ctl-kind="secondary" data-state="default" hidden><span class="ctl-label">屏蔽对手</span></button>
-                </div>
                 <div class="pvp-actions">
                     <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpResultAgain" data-ctl-kind="primary" data-state="default" hidden><span class="ctl-label">再次约战</span></button>
                     <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultHome" data-ctl-kind="secondary" data-state="default" hidden><span class="ctl-label">返回大厅</span></button>
-                    <button type="button" class="ctl ctl-share-save" id="pvpResultShareImage" data-ctl="share-save" data-ctl-kind="share-save" data-state="default" aria-label="保存分享图" title="保存分享图"></button>
-                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultHistory" data-ctl-kind="secondary" data-state="default" onclick="showPvpHistory()"><span class="ctl-label">对战档案</span></button>
+                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultShareImage" data-ctl-kind="secondary" data-state="default"><span class="ctl-label">保存战绩图</span></button>
                 </div>
             </div>
             <div class="pvp-dialog" id="pvpWinDialog" hidden role="dialog" aria-modal="true" aria-labelledby="pvpWinTitle">

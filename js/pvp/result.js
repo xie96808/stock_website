@@ -8,7 +8,7 @@ import { buildPvpKlineAnalysis } from "./analysis-view.js";
 import { coinIconHtml, refreshJiuCoinStatus } from "../jiu-coin.js";
 import { colorReturnHtml, escapeHtml, formatCoin, formatPpm, formatWindow, marksFromView, reasonLabel, resultHeadline } from "./copy.js";
 import { appendRankProgress, rankTitleWithIcon } from "./profile-battle.js";
-import { actionKey, pvpFetch, whenAuthReady } from "./transport.js";
+import { pvpFetch, whenAuthReady } from "./transport.js";
 import { loadChunk } from "../chunk-reload.js";
 import { GIFT_ART, hydrateGiftButton } from "./gift-art.js";
 import { playGiftThrow } from "./gift-throw.js";
@@ -422,45 +422,6 @@ function paintRating(view) {
   box.hidden = false;
 }
 
-function wireReport(view) {
-  const form = document.getElementById("pvpReportForm");
-  const note = document.getElementById("pvpReportNote");
-  const toggle = document.getElementById("pvpReportToggle");
-  const panel = document.getElementById("pvpReportPanel");
-  if (note) note.textContent = "";
-  if (panel) panel.hidden = true;
-  if (toggle) toggle.setAttribute("aria-expanded", "false");
-  if (toggle && toggle.dataset.wired !== "1") {
-    toggle.dataset.wired = "1";
-    toggle.addEventListener("click", () => {
-      if (!panel) return;
-      const open = panel.hidden;
-      panel.hidden = !open;
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  }
-  if (!form) return;
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    if (!view?.matchId) return;
-    const reason = document.getElementById("pvpReportReason")?.value || "other";
-    const detail = document.getElementById("pvpReportDetail")?.value || "";
-    const submit = document.getElementById("pvpReportSubmit");
-    if (submit) submit.disabled = true;
-    try {
-      await pvpFetch(`/pvp/matches/${encodeURIComponent(view.matchId)}/report`, {
-        method: "POST",
-        body: { reason, detail },
-        idempotencyKey: actionKey(view.matchId, "report"),
-      });
-      if (note) note.textContent = "已提交。";
-    } catch (err) {
-      if (submit) submit.disabled = false;
-      if (note) note.textContent = err.message || "举报没有提交";
-    }
-  };
-}
-
 function wireGifts(view) {
   const box = document.getElementById("pvpGifts");
   const note = document.getElementById("pvpGiftNote");
@@ -544,30 +505,6 @@ function wireGifts(view) {
   paint();
 }
 
-function wireBlock(view) {
-  const button = document.getElementById("pvpResultBlock");
-  const note = document.getElementById("pvpReportNote");
-  if (!button) return;
-  const userId = view?.opponent?.userId;
-  button.hidden = !userId;
-  button.disabled = false;
-  button.onclick = async () => {
-    if (!userId) return;
-    button.disabled = true;
-    try {
-      await pvpFetch("/pvp/blocks", {
-        method: "POST",
-        body: { userId },
-        idempotencyKey: actionKey(userId, "block"),
-      });
-      if (note) note.textContent = "已屏蔽，之后不能再约战。这局的结果不变。";
-    } catch (err) {
-      button.disabled = false;
-      if (note) note.textContent = err.message || "没能屏蔽";
-    }
-  };
-}
-
 function paintIntradayExtra(view) {
   const root = document.getElementById("pvpIntradayResult");
   const hold = document.getElementById("pvpResultHoldBox");
@@ -627,9 +564,7 @@ function paintResultBody(view, { celebrate = false } = {}) {
   }
   wireWin();
   showSettle(view, celebrate);
-  wireReport(view);
   wireGifts(view);
-  wireBlock(view);
   if (again) {
     again.hidden = !view?.opponent?.userId;
     again.dataset.userId = view?.opponent?.userId ? String(view.opponent.userId) : "";
@@ -644,7 +579,7 @@ function paintResultBody(view, { celebrate = false } = {}) {
   return bestPoints;
 }
 
-/** 保存分享图: icon-only ctl-share-save next to 再次约战. Reads the currently shown view. */
+/** 保存战绩图: labeled secondary button next to 再次约战. Reads the currently shown view. */
 function wireShareImage() {
   const button = document.getElementById("pvpResultShareImage");
   if (!button || button.dataset.wired === "1") return;
@@ -653,10 +588,12 @@ function wireShareImage() {
     if (button.dataset.busy === "1" || !shown) return;
     button.dataset.busy = "1";
     const view = shown;
+    const label = button.querySelector(".ctl-label");
     let setCtlState = null;
     try {
       ({ setCtlState } = await loadChunk(() => import("../controls.js")));
       setCtlState(button, "loading", { syncImg: false });
+      if (label) label.textContent = "保存中…";
       const mod = await loadChunk(() => import("../share-image.js"));
       await mod.savePvpShareImage(view);
     } catch (err) {
@@ -664,6 +601,7 @@ function wireShareImage() {
     } finally {
       button.dataset.busy = "0";
       button.disabled = false;
+      if (label) label.textContent = "保存战绩图";
       if (setCtlState) setCtlState(button, "default", { syncImg: false, clearDisabled: true });
     }
   });

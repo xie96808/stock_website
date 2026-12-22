@@ -389,26 +389,6 @@
   min-height: 44px;
 }
 
-#pvpReportForm {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-}
-
-#pvpReportForm select,
-#pvpReportForm textarea {
-  min-height: 44px;
-  width: 100%;
-  box-sizing: border-box;
-  border: var(--border-ink);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-  padding: 0.45rem 0.7rem;
-}
-
 .pvp-dots {
   display: flex;
   flex-wrap: wrap;
@@ -1033,18 +1013,6 @@
 
 .pvp-rank-remain {
   color: var(--ink-soft);
-}
-
-.pvp-report-toggle {
-  min-height: 28px;
-  margin: 0.2rem 0 0.55rem;
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mute);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
 }
 
 .pvp-gifts {
@@ -2073,22 +2041,23 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpWinDialog #pvpResultRatingRange { font-family: var(--mono); color: var(--ink-soft); }
 #pvpWinDialog #pvpResultRankProgress { grid-column: 1 / -1; font-size: 0.78rem; }
 
-/* Result action row: the two text buttons share one fixed width (not stretched to 554px on desktop,
-   not squeezed on phones); the 保存分享图 icon button keeps its own 56x48 size. */
+/* Result action row: 再次约战 + 保存战绩图 share one centered row on phones.
+   When 再次约战 is hidden, 保存战绩图 stays centered with the same width. */
 #pvpResultScreen .pvp-actions {
   flex-wrap: nowrap;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 #pvpResultScreen .pvp-actions .pvp-btn.ctl-primary,
 #pvpResultScreen .pvp-actions .pvp-btn.ctl-secondary {
-  flex: 0 1 auto;
-  width: clamp(6.6rem, 32vw, 9.5rem);
+  flex: 1 1 0;
+  width: auto;
+  max-width: 10.5rem;
   min-width: 0;
   white-space: nowrap;
 }
-#pvpResultScreen .pvp-actions .ctl-share-save { flex: 0 0 auto; }
+#pvpResultScreen .pvp-actions .pvp-btn[hidden] { display: none !important; }
 
 /* icon-unify P3: flower/tomato/pipe/coffee keep the emoji as an invisible spacer (same glyph box as before)
    and overlay the drawn art, or the emoji fallback if the art fails. See js/pvp/gift-art.js keepGlyphBox. */
@@ -2728,8 +2697,7 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpResultScreen.pvp-result-intraday #pvpResultGaps {
   display: none !important;
 }
-#pvpResultHome[hidden],
-#pvpResultHistory[hidden] { display: none !important; }
+#pvpResultHome[hidden] { display: none !important; }
 .pvp-id-result { display: flex; flex-direction: column; gap: 0.75rem; }
 .pvp-id-banner {
   padding: 0.85rem 0.75rem 0.7rem;

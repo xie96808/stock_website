@@ -1042,10 +1042,9 @@ html:not([data-theme="dark"]) .theme-toggle .pill[data-mode="light"]::before { b
   background: url("../assets/controls/ctl-avatar-frame-72.png?v=20261013s") center / 100% 100% no-repeat !important;
 }
 
-/* ----- P2: more input shells (举报 / 悔棋局 / select) ----- */
+/* ----- P2: more input shells (悔棋局 / select) ----- */
 .hindsight-input,
-.hindsight-date-input,
-#pvpReportReason {
+.hindsight-date-input {
   appearance: none;
   -webkit-appearance: none;
   border-style: solid !important;
@@ -1060,11 +1059,9 @@ html:not([data-theme="dark"]) .theme-toggle .pill[data-mode="light"]::before { b
   outline: none;
 }
 .hindsight-input:focus,
-.hindsight-date-input:focus,
-#pvpReportReason:focus { border-image-source: url("../assets/controls/ctl-input-shell-focus.png?v=20261013s") !important; }
+.hindsight-date-input:focus { border-image-source: url("../assets/controls/ctl-input-shell-focus.png?v=20261013s") !important; }
 .hindsight-input[aria-invalid="true"],
 .hindsight-input.is-error { border-image-source: url("../assets/controls/ctl-input-shell-error.png?v=20261013s") !important; }
-#pvpReportDetail.ctl-textarea { width: 100%; min-height: 96px; }
 
 /* ----- Reduced motion for sheets: ≤120ms fade only ----- */
 @media (prefers-reduced-motion: reduce) {
@@ -1456,7 +1453,7 @@ html:not([data-theme="dark"]) .theme-toggle .pill[data-mode="light"]::before { b
 .announcements-secondary.ctl, .auth-secondary.ctl, .auth-danger.ctl,
 .feedback-primary.ctl, .feedback-secondary.ctl, .feedback-attach-btn.ctl,
 .my-games-refresh.ctl, .hub-board-link.ctl,
-.pvp-report-toggle.ctl, .pvp-msg-line.ctl, .pvp-btn.ctl-primary, .pvp-btn.ctl-secondary, .pvp-btn.ctl-danger {
+.pvp-msg-line.ctl, .pvp-btn.ctl-primary, .pvp-btn.ctl-secondary, .pvp-btn.ctl-danger {
   border: none !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -1478,8 +1475,8 @@ html:not([data-theme="dark"]) .theme-toggle .pill[data-mode="light"]::before { b
 .play-again-btn.ctl-secondary:active, .ar-btn.ctl-secondary:active, .announcements-secondary.ctl-secondary:active, .auth-secondary.ctl-secondary:active,
 .feedback-secondary.ctl-secondary:active, .feedback-attach-btn.ctl-secondary:active, .my-games-refresh.ctl-secondary:active, .hub-board-link.ctl-secondary:active,
 .pvp-msg-line.ctl-secondary:active, .pvp-btn.ctl-secondary:active:not(:disabled) { background-image: url("../assets/controls/ctl-secondary-press.webp?v=20261013s") !important; }
-.auth-danger.ctl-danger, .pvp-report-toggle.ctl-danger, .pvp-btn.ctl-danger { background-image: url("../assets/controls/ctl-danger-default.webp?v=20261013s") !important; color: #a83232 !important; }
-.auth-danger.ctl-danger:active:not(:disabled), .pvp-report-toggle.ctl-danger:active, .pvp-btn.ctl-danger:active:not(:disabled) { background-image: url("../assets/controls/ctl-danger-press.webp?v=20261013s") !important; }
+.auth-danger.ctl-danger, .pvp-btn.ctl-danger { background-image: url("../assets/controls/ctl-danger-default.webp?v=20261013s") !important; color: #a83232 !important; }
+.auth-danger.ctl-danger:active:not(:disabled), .pvp-btn.ctl-danger:active:not(:disabled) { background-image: url("../assets/controls/ctl-danger-press.webp?v=20261013s") !important; }
 .auth-danger.ctl-danger.is-busy { opacity: 0.72; }
 .ar-btn.copied.ctl { color: var(--loss-color) !important; }
 /* Sizes: comfortable 44–48px hit areas, width fits label at 390. */
@@ -1491,7 +1488,6 @@ html:not([data-theme="dark"]) .theme-toggle .pill[data-mode="light"]::before { b
 .feedback-primary.ctl, .feedback-secondary.ctl { width: min(150px, 46%); height: 46px; }
 .feedback-attach-btn.ctl, .my-games-refresh.ctl { width: auto; min-width: 104px; height: 40px; min-height: 40px; font-size: 0.88rem; letter-spacing: 0.1em; }
 .hub-board-link.ctl { width: 112px; height: 40px; min-height: 40px; font-size: 0.86rem; letter-spacing: 0.1em; margin: 0 4px 6px 0 !important; }
-.pvp-report-toggle.ctl { width: 96px; height: 40px; min-height: 40px; font-size: 0.86rem; }
 .pvp-msg-line.ctl { width: 100%; height: auto; min-height: 44px; justify-content: flex-start; padding: 0 1rem !important; font-size: 0.88rem; letter-spacing: 0.04em; font-weight: 600; }
 .pvp-msg-line.ctl .ctl-label { letter-spacing: 0.04em; text-align: left; }
 .pvp-btn.ctl-primary, .pvp-btn.ctl-secondary, .pvp-btn.ctl-danger { min-height: 44px; height: 44px; letter-spacing: 0.1em; }

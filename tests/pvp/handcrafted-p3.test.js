@@ -21,12 +21,16 @@ test("P3 control assets ship in assets/controls", () => {
   }
 });
 
-test("PvP result: icon-only 保存分享图 sits right after 再次约战 with an aria-label", () => {
+test("PvP result: labeled 保存战绩图 sits right after 再次约战", () => {
   const html = read("index.html");
-  const again = html.indexOf('id="pvpResultAgain"');
-  const save = html.indexOf('id="pvpResultShareImage"');
+  const result = html.split('id="pvpResultScreen"')[1].split('id="pvpHistoryScreen"')[0];
+  const again = result.indexOf('id="pvpResultAgain"');
+  const save = result.indexOf('id="pvpResultShareImage"');
   assert.ok(again > 0 && save > again && save - again < 400);
-  assert.match(html, /id="pvpResultShareImage"[^>]*aria-label="保存分享图"/);
+  assert.match(result, /id="pvpResultShareImage"[^>]*>\s*<span class="ctl-label">保存战绩图<\/span>/);
+  assert.doesNotMatch(result, /ctl-share-save/);
+  assert.doesNotMatch(result, /id="pvpResultHistory"/);
+  assert.doesNotMatch(result, /id="pvpReportToggle"/);
 });
 
 test("timer rings + seat panels wired in the battle top bar", () => {
