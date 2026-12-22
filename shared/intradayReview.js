@@ -346,16 +346,37 @@ function sessionMetrics(bars, prevCloseCents, trades) {
   };
 }
 
-function soldTooEarly(m) {
-  if (!m.sells.length || !Number.isFinite(m.vwap)) return false;
-  return m.sells.some((s) => {
-    if (s.priceCents > m.vwap) return false;
+function soldEarlyBounceIndex(m) {
+  if (!m.sells.length || !Number.isFinite(m.vwap)) return null;
+  let bounceAt = null;
+  for (const s of m.sells) {
+    if (s.priceCents > m.vwap) continue;
     let laterHigh = s.priceCents;
+    let laterAt = s.index;
     for (let i = s.index + 1; i < m.prices.length; i += 1) {
-      if (m.prices[i] > laterHigh) laterHigh = m.prices[i];
+      if (m.prices[i] > laterHigh) {
+        laterHigh = m.prices[i];
+        laterAt = i;
+      }
     }
-    return laterHigh - s.priceCents >= m.range * 0.28;
-  });
+    if (laterHigh - s.priceCents >= m.range * 0.28) {
+      if (bounceAt == null || laterAt < bounceAt) bounceAt = laterAt;
+    }
+  }
+  return bounceAt;
+}
+
+function soldTooEarly(m) {
+  return soldEarlyBounceIndex(m) != null;
+}
+
+function bounceIsMorning(bars, bounceIndex) {
+  if (!Number.isInteger(bounceIndex) || bounceIndex < 0) return false;
+  if (Array.isArray(bars) && bars.length === INTRADAY_TIMES.length) {
+    const time = INTRADAY_TIMES[bounceIndex] || "";
+    return time !== "" && time <= "11:30";
+  }
+  return bounceIndex < Math.floor((bars || []).length / 2);
 }
 
 function boughtTheTop(m) {
@@ -395,10 +416,25 @@ export function classifyReviewDaoqian(bars, prevCloseCents, trades) {
   return "overtrade";
 }
 
+export const DAOQIAN_TAGS = Object.freeze({
+  "sold-early": "卖在黎明前",
+  "bought-top": "山顶哨兵",
+  overtrade: "券商慈善家",
+  textbook: "主力肚里的蛔虫",
+  "hold-win": "筹码焊死",
+  "hold-drop": "我不卖你就割不了我",
+  "small-win": "小赚即安",
+  "near-miss": "微亏小搓",
+});
+
 const DAOQIAN_COPY = {
   "sold-early": [
     "早盘刚砸两下你就慌着交筹码，卖价还压在分时均价底下，活脱脱给主力当了回下车垫脚石。前脚刚走，午后人家反手拉起来，手里但凡多捂一会儿，哪至于收盘拍大腿。",
     "这卖点看着干脆，其实卖在均价线下面，后面那波拉升你基本没吃着。股吧里最常见的剧本就是我一走它就涨，这局你算是把这句老话又演了一遍。",
+  ],
+  "sold-early-morning": [
+    "早盘刚砸两下你就慌着交筹码，卖价还压在分时均价底下，活脱脱给主力当了回下车垫脚石。前脚刚走，没过多久人家反手就拉起来，手里但凡多捂一会儿，哪至于收盘拍大腿。",
+    "这卖点看着干脆，其实卖在均价线下面，转头人家反手就拉起来，后面那波你基本没吃着。股吧里最常见的剧本就是我一走它就涨，这局你算是把这句老话又演了一遍。",
   ],
   "bought-top": [
     "盘中那波急拉看着像要起飞，你手速比游资还快，直接冲到均价线上头接了盘。结果主力借着拉升顺手派发，等你反应过来，人家已经下山，留你在高位吹风。",
@@ -443,13 +479,22 @@ export function intradayReviewCommentary({ bars, prevCloseCents, trades } = {}) 
   const pattern = classifyIntradayPattern(list);
   const kind = classifyReviewDaoqian(list, prevCloseCents, filled);
   const seed = hashSeed(list, filled);
-  const body = pickTemplate(DAOQIAN_COPY[kind] || DAOQIAN_COPY["near-miss"], seed);
+  const tag = DAOQIAN_TAGS[kind] || DAOQIAN_TAGS["near-miss"];
+  let copyKey = kind;
+  if (kind === "sold-early") {
+    const metrics = sessionMetrics(list, prevCloseCents, filled);
+    const bounceAt = soldEarlyBounceIndex(metrics);
+    if (bounceIsMorning(list, bounceAt)) copyKey = "sold-early-morning";
+  }
+  const body = pickTemplate(DAOQIAN_COPY[copyKey] || DAOQIAN_COPY["near-miss"], seed);
+  const header = `【${tag}】· 今日形态：${pattern}`;
   return {
     pattern,
     kind,
-    header: `【趣味道签】· 今日形态：${pattern}`,
+    tag,
+    header,
     body,
-    text: `【趣味道签】· 今日形态：${pattern}\n${body}`,
+    text: `${header}\n${body}`,
     bodyLen: chineseLen(body),
   };
 }

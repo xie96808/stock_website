@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   INTRADAY_REVIEW_PRICE,
+  DAOQIAN_TAGS,
   classifyIntradayPattern,
   classifyReviewDaoqian,
   findBestTradeIndex,
@@ -219,12 +220,63 @@ test("free commentary is forum voice, deterministic, and does not leak the optim
   const a = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
   const b = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
   assert.equal(a.text, b.text);
-  assert.match(a.header, /^【趣味道签】· 今日形态：/);
+  assert.equal(a.header.includes("趣味道签"), false);
+  assert.equal(a.text.includes("趣味道签"), false);
+  assert.match(a.header, /^【.+】· 今日形态：/);
+  assert.equal(a.header.includes(a.tag), true);
+  assert.equal(a.tag, DAOQIAN_TAGS[a.kind]);
   assert.ok(a.bodyLen >= 60 && a.bodyLen <= 110, String(a.bodyLen));
   assert.equal(/\d{1,2}:\d{2}/.test(a.body), false);
   assert.equal(a.body.includes("捕获率"), false);
   assert.equal(a.text.includes("理论最优"), false);
   assert.equal(classifyReviewDaoqian(bars, 1000, trades), "sold-early");
+});
+
+test("commentary heading uses the behavior tag, never the placeholder", () => {
+  const samples = [
+    { bars: Array.from({ length: 16 }, (_, i) => [1000 + i * 8, 50]), prev: 1000, trades: [] },
+    { bars: Array.from({ length: 16 }, (_, i) => [1100 - i * 8, 50]), prev: 1100, trades: [] },
+    {
+      bars: Array.from({ length: 40 }, (_, i) => {
+        const px = i < 12 ? 1000 - i * 4 : i < 28 ? 952 + (i - 12) * 10 : 1112 - (i - 28);
+        return [px, 80];
+      }),
+      prev: 1000,
+      trades: [{ side: "sell", index: 8, priceCents: 968 }],
+    },
+  ];
+  for (const sample of samples) {
+    const copy = intradayReviewCommentary({
+      bars: sample.bars, prevCloseCents: sample.prev, trades: sample.trades,
+    });
+    assert.equal(copy.header.includes("趣味道签"), false);
+    assert.equal(copy.text.includes("趣味道签"), false);
+    assert.equal(copy.header.includes(`【${copy.tag}】`), true);
+    assert.equal(Object.values(DAOQIAN_TAGS).includes(copy.tag), true);
+  }
+});
+
+test("sold-early copy follows whether the bounce peaked before 11:30", () => {
+  const morning = Array.from({ length: 238 }, (_, i) => {
+    const px = i < 20 ? 1000 - i : i < 70 ? 980 + (i - 20) * 3 : 1130 - Math.min(40, i - 70);
+    return [Math.round(px), 100];
+  });
+  const afternoon = Array.from({ length: 238 }, (_, i) => {
+    const px = i < 20 ? 1000 - i : i < 180 ? 980 + (i - 20) : 1140;
+    return [Math.round(px), 100];
+  });
+  const sell = [{ side: "sell", index: 10, priceCents: morning[10][0] }];
+  const am = intradayReviewCommentary({ bars: morning, prevCloseCents: 1000, trades: sell });
+  const pm = intradayReviewCommentary({
+    bars: afternoon, prevCloseCents: 1000, trades: [{ side: "sell", index: 10, priceCents: afternoon[10][0] }],
+  });
+  assert.equal(am.kind, "sold-early");
+  assert.equal(pm.kind, "sold-early");
+  assert.equal(am.body.includes("午后"), false);
+  assert.equal(/没过多久人家反手就拉起来|转头人家反手就拉起来/.test(am.body), true);
+  assert.equal(pm.body.includes("没过多久"), false);
+  assert.equal(pm.body.includes("转头人家反手就拉起来"), false);
+  if (pm.body.includes("反手拉起来")) assert.equal(pm.body.includes("午后"), true);
 });
 
 test("zero-trade commentary covers hold-win and hold-drop", () => {
