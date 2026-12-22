@@ -3,9 +3,16 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   INTRADAY_REVIEW_PRICE,
+  classifyIntradayPattern,
+  classifyReviewDaoqian,
+  findBestTradeIndex,
+  intradayDayVwapCents,
+  intradayReviewCommentary,
+  intradayReviewProBreakdown,
   legalReviewIndices,
   pickDefaultReviewTrade,
   replayIntradayTrades,
+  reviewGradeJump,
   reviewHeadline,
   simulateMovedTrade,
   snapReviewIndex,
@@ -174,6 +181,8 @@ test("settlement markup puts the review between the chart and the free advice", 
   assert.ok(chartAt > 0 && reviewAt > chartAt && suggestAt > reviewAt);
   assert.match(screen, /id="intradayReviewUnlock"/);
   assert.match(screen, /id="intradayReviewSlider"/);
+  assert.match(screen, /id="intradayReviewBest"/);
+  assert.match(screen, /看最优/);
   assert.equal(screen.includes("仅供本局复盘"), false);
   assert.equal(screen.includes("不改变结算与榜单"), false);
   const js = read("../js/intraday-review.js");
@@ -181,4 +190,81 @@ test("settlement markup puts the review between the chart and the free advice", 
   assert.match(js, /from "\.\/unit-icons\.js"/);
   assert.match(js, /coinIconHtml/);
   assert.equal(js.includes("韭币不足"), false);
+});
+
+test("VWAP uses volume when present, otherwise the mean close", () => {
+  assert.equal(intradayDayVwapCents([[1000, 1], [1200, 3]]), 1150);
+  assert.equal(intradayDayVwapCents([[1000, 0], [1200, 0]]), 1100);
+});
+
+test("pattern labels follow open high low close and timing", () => {
+  const v = Array.from({ length: 20 }, (_, i) => [i < 6 ? 1000 - i * 20 : 880 + (i - 6) * 18, 100]);
+  assert.equal(classifyIntradayPattern(v), "早盘深 V");
+  const fade = Array.from({ length: 20 }, (_, i) => [i < 8 ? 1000 + i * 20 : 1160 - (i - 8) * 18, 100]);
+  assert.equal(classifyIntradayPattern(fade), "冲高回落");
+  const up = Array.from({ length: 20 }, (_, i) => [1000 + i * 12, 100]);
+  assert.equal(classifyIntradayPattern(up), "单边走强");
+  const down = Array.from({ length: 20 }, (_, i) => [1200 - i * 12, 100]);
+  assert.equal(classifyIntradayPattern(down), "单边阴跌");
+  const flat = Array.from({ length: 20 }, () => [1000, 100]);
+  assert.equal(classifyIntradayPattern(flat), "横盘织布");
+});
+
+test("free commentary is forum voice, deterministic, and does not leak the optimal minute", () => {
+  const bars = Array.from({ length: 40 }, (_, i) => {
+    const px = i < 12 ? 1000 - i * 4 : i < 28 ? 952 + (i - 12) * 10 : 1112 - (i - 28);
+    return [px, 80 + (i % 5) * 10];
+  });
+  const trades = [{ side: "sell", index: 8, priceCents: bars[8][0] }];
+  const a = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
+  const b = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
+  assert.equal(a.text, b.text);
+  assert.match(a.header, /^【趣味道签】· 今日形态：/);
+  assert.ok(a.bodyLen >= 60 && a.bodyLen <= 110, String(a.bodyLen));
+  assert.equal(/\d{1,2}:\d{2}/.test(a.body), false);
+  assert.equal(a.body.includes("捕获率"), false);
+  assert.equal(a.text.includes("理论最优"), false);
+  assert.equal(classifyReviewDaoqian(bars, 1000, trades), "sold-early");
+});
+
+test("zero-trade commentary covers hold-win and hold-drop", () => {
+  const up = Array.from({ length: 16 }, (_, i) => [1000 + i * 8, 50]);
+  const down = Array.from({ length: 16 }, (_, i) => [1100 - i * 8, 50]);
+  assert.equal(classifyReviewDaoqian(up, 1000, []), "hold-win");
+  assert.equal(classifyReviewDaoqian(down, 1100, []), "hold-drop");
+  const win = intradayReviewCommentary({ bars: up, prevCloseCents: 1000, trades: [] });
+  const drop = intradayReviewCommentary({ bars: down, prevCloseCents: 1100, trades: [] });
+  assert.ok(win.bodyLen >= 60 && win.bodyLen <= 110);
+  assert.ok(drop.bodyLen >= 60 && drop.bodyLen <= 110);
+});
+
+test("findBestTradeIndex snaps to the highest-return legal minute", () => {
+  const bars = flatBars(8, 1000);
+  bars[5][0] = 1300;
+  const trades = [{ side: "sell", index: 1, priceCents: 1000 }];
+  const best = findBestTradeIndex({
+    bars, prevCloseCents: 1000, stake: 1000, trades, tradeIndex: 0,
+  });
+  assert.equal(best, 5);
+  const sim = simulateMovedTrade({
+    bars, prevCloseCents: 1000, stake: 1000, trades, tradeIndex: 0, newBarIndex: best,
+  });
+  assert.equal(sim.priceCents, 1300);
+});
+
+test("paid breakdown names the optimal wave and never prints NaN", () => {
+  const bars = [
+    [1000, 10], [1100, 20], [900, 30], [1050, 10],
+  ];
+  const trades = [{ side: "sell", index: 3, priceCents: 1050 }];
+  const pro = intradayReviewProBreakdown({
+    bars, prevCloseCents: 1000, stake: 1000, trades, tradeIndex: 0,
+  });
+  assert.match(pro.planText, /理论最优/);
+  assert.match(pro.planText, /卖/);
+  assert.equal(pro.captureText.includes("NaN"), false);
+  assert.equal(pro.vwapText.includes("NaN"), false);
+  assert.match(pro.vwapText, /分时均价/);
+  assert.equal(reviewGradeJump(0.0001, 0.005), "C → S");
+  assert.equal(reviewGradeJump(0.005, 0.005), "S 级");
 });

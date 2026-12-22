@@ -320,14 +320,29 @@
   margin-top: 0;
   font-size: 1rem;
 }
-#intradayScreen .intraday-review-switch.ctl {
+#intradayScreen .intraday-review-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+#intradayScreen .intraday-review-switch.ctl,
+#intradayScreen .intraday-review-best.ctl {
   display: block;
   width: 100%;
   height: 36px;
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 0.86rem;
 }
-#intradayScreen .intraday-review-switch[hidden] { display: none !important; }
+#intradayScreen .intraday-review-best.ctl { min-width: 5.6rem; }
+#intradayScreen .intraday-review-grade {
+  font-family: var(--kaiti, serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+#intradayScreen .intraday-review-grade.is-up { color: var(--gain-color); }
 #intradayScreen .intraday-review-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -371,6 +386,31 @@
   height: 28px;
 }
 #intradayScreen .intraday-suggest { margin-top: 4px; }
+#intradayScreen .intraday-suggest-head {
+  margin: 0 0 6px;
+  font-family: var(--kaiti, serif);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+#intradayScreen .intraday-suggest-body {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+#intradayScreen .intraday-suggest-pro {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1.4px dashed var(--line);
+}
+#intradayScreen .intraday-suggest-pro p {
+  margin: 0 0 6px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+#intradayScreen .intraday-suggest-pro p:last-child { margin-bottom: 0; }
 
 #intradayScreen.is-osc .intraday-chart,
 #intradayScreen.is-osc .intraday-settle-chart {

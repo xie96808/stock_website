@@ -323,6 +323,12 @@ export function intradaySellAdvice(input) {
   return { text: `${theory}${compareWithPlayer(trades, plan, prices, at, yuan)}`, plan };
 }
 
+/** Best one-lot round trip for the day. Same plan `intradaySellAdvice` uses. */
+export function intradayBestRoundTrip(bars, prevCloseCents, allowDebt = false) {
+  const prices = (bars || []).map((row) => (Array.isArray(row) ? row[0] : row));
+  return bestSingleRoundTrip(prices, prevCloseCents, allowDebt);
+}
+
 function bestSingleRoundTrip(prices, prev, allowDebt = false) {
   const hold = { kind: "hold", extra: 0, sell: -1, buy: -1 };
   if (!Array.isArray(prices) || prices.length < 2 || !Number.isInteger(prev)) return hold;

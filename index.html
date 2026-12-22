@@ -1398,9 +1398,14 @@
                         </button>
                     </div>
                     <div class="intraday-review-open" id="intradayReviewOpen" hidden>
-                        <button type="button" class="intraday-review-switch ctl ctl-secondary" data-ctl-kind="secondary" data-state="default" id="intradayReviewSwitch" hidden>
-                            <span class="ctl-label">第 1/1 笔 · 换一笔</span>
-                        </button>
+                        <div class="intraday-review-toolbar">
+                            <button type="button" class="intraday-review-switch ctl ctl-secondary" data-ctl-kind="secondary" data-state="default" id="intradayReviewSwitch">
+                                <span class="ctl-label">第 1/1 笔</span>
+                            </button>
+                            <button type="button" class="intraday-review-best ctl ctl-secondary" data-ctl-kind="secondary" data-state="default" id="intradayReviewBest">
+                                <span class="ctl-label">看最优</span>
+                            </button>
+                        </div>
                         <div class="result-stats-grid intraday-review-grid">
                             <div class="result-stat">
                                 <div class="result-stat__label" id="intradayReviewActualLabel">实际卖出</div>
@@ -1422,7 +1427,7 @@
                         </div>
                     </div>
                 </section>
-                <p class="intraday-suggest" id="intradaySuggest"></p>
+                <div class="intraday-suggest" id="intradaySuggest"></div>
             </div>
         </section>
 

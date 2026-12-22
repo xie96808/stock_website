@@ -16,7 +16,6 @@ import {
   createPosition,
   equityCents,
   formatReturnPct,
-  intradaySellAdvice,
   playbackFrame,
   playShouldSettle,
   positionHint,
@@ -37,6 +36,7 @@ import { buildIntradayOption } from "./intraday-chart.js";
 import {
   bindIntradayReview,
   paintIntradayReview,
+  paintIntradaySuggest,
   resetIntradayReview,
   reviewChartOverlay,
 } from "./intraday-review.js";
@@ -476,14 +476,7 @@ async function paintSettlement() {
   paintStat("intradayHoldReturn", result.holdReturn);
   paintStat("intradayAlphaReturn", result.alpha);
   paintCoins();
-  const suggest = $("intradaySuggest");
-  if (suggest) {
-    suggest.textContent = intradaySellAdvice({
-      bars: play.bars,
-      prevCloseCents: play.pos.prevCloseCents,
-      trades: play.pos.trades,
-    }).text;
-  }
+  paintIntradaySuggest(play);
   syncIndicatorChrome();
   if (chart) {
     chart.dispose();
@@ -491,7 +484,13 @@ async function paintSettlement() {
   }
   if (!settleChart) settleChart = await mountChart("intradaySettleChart");
   paintSettleChart();
-  paintIntradayReview(play, { onChart: () => paintSettleChart({ merge: true }) });
+  paintIntradayReview(play, {
+    onChart: () => paintSettleChart({ merge: true }),
+    onSim: (sim) => {
+      if (sim && sim.ok) paintGrade(sim.simulatedResult.tReturn);
+      else paintGrade(result.tReturn);
+    },
+  });
   requestAnimationFrame(() => { if (settleChart) settleChart.resize(); });
 }
 
@@ -887,6 +886,16 @@ export function initIntraday() {
   bindIntradayReview({
     getPlay: () => play,
     onChart: () => paintSettleChart({ merge: true }),
+    onSim: (sim) => {
+      if (!play) return;
+      if (sim && sim.ok) paintGrade(sim.simulatedResult.tReturn);
+      else {
+        const close = barCloseCents(play.bars, INTRADAY_BAR_COUNT - 1);
+        const local = settleIntraday(play.pos, close);
+        const actual = play.money && Number.isFinite(play.money.tReturn) ? play.money.tReturn : local.tReturn;
+        paintGrade(actual);
+      }
+    },
   });
   leveragePick = loadLeverage();
 }
