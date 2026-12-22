@@ -95,7 +95,7 @@ export function mountCosmeticsPanel(el, hooks = {}) {
     if (!state) { el.innerHTML = ""; return; }
     hooks.balance?.(state.balance);
     el.innerHTML =
-      `<h3 class="cos-h">表情包<small>对战中发给对手 · 价高的会动</small></h3>${[...state.packs].sort((a, b) => a.price - b.price).map((p) => packHtml(p, armedId)).join("")}` +
+      `<h3 class="cos-h">表情包<small>价高的会动</small></h3>${[...state.packs].sort((a, b) => a.price - b.price).map((p) => packHtml(p, armedId)).join("")}` +
       `<h3 class="cos-h">出场特效<small>开局时在你的座位上播放，双方都看得到</small></h3><div class="cos-grid">${[...state.entrances].sort((a, b) => a.price - b.price).map((e) => entranceHtml(e, armedId)).join("")}</div>`;
   };
 

@@ -62,7 +62,6 @@ export function showWeChatGuide(payload, { ua, imageUrl = null } = {}) {
   node.innerHTML = `${ARROW_SVG}
     <div class="pvp-wx-card">
       <p class="pvp-wx-main">点右上角 <span class="pvp-wx-dots" aria-hidden="true">···</span> 发送给朋友</p>
-      <p class="pvp-wx-sub">朋友点开就能进房间</p>
       ${ios ? `<figure class="pvp-wx-figure" hidden><img class="pvp-wx-img" alt="对战邀请图" /><figcaption>或长按图片保存，再发给朋友</figcaption></figure>` : ""}
       <p class="pvp-wx-dismiss">点任意处关闭</p>
     </div>`;

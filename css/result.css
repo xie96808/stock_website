@@ -206,6 +206,10 @@
     margin-top: 16px;
     box-shadow: 2px 2px 0 var(--line);
 }
+.analysis-container:empty,
+#pvpResultAnalysis[hidden] {
+    display: none;
+}
 
 .analysis-title {
     font-family: var(--kaiti);

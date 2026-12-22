@@ -57,7 +57,7 @@ export function mountTitlesPanel(el, hooks = {}) {
     if (!state) { el.innerHTML = ""; return; }
     hooks.balance?.(state.balance);
     el.innerHTML =
-      `<p class="leek-note">称号会显示在昵称旁：排行榜、韭币榜、对战大厅和对局里都看得到。一次只能佩戴一个。</p>` +
+      `<p class="leek-note">一次只能佩戴一个。</p>` +
       `<div class="title-grid">${state.titles.map((t) => cardHtml(t, armedId)).join("")}</div>`;
   };
 

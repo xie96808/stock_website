@@ -369,7 +369,7 @@ function ensureAuthDom() {
           </label>
           <p class="auth-items-line" id="authItemsLine" hidden></p>
           <div class="auth-tiles" id="authEntryGrid">
-            <button type="button" class="auth-secondary auth-tile ctl ctl-secondary" id="settingsInviteBtn" data-invite-entry data-invite-open hidden data-ctl-kind="secondary" data-state="default"><span class="ctl-label">邀请好友</span><small class="auth-tile-sub">各得韭币</small></button>
+            <button type="button" class="auth-secondary auth-tile ctl ctl-secondary" id="settingsInviteBtn" data-invite-entry data-invite-open hidden data-ctl-kind="secondary" data-state="default"><span class="ctl-label">邀请好友</span></button>
             <button type="button" class="auth-secondary auth-tile ctl ctl-secondary" id="settingsFeedbackBtn" data-ctl-kind="secondary" data-state="default"><span class="ctl-label">反馈</span></button>
           </div>
           <div class="auth-actions">

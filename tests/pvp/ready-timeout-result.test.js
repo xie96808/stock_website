@@ -1,4 +1,4 @@
-// M-13: a match aborted before any round (ready_timeout) hides 复盘分析 / 缩放提示 / 送礼.
+// M-13: a match aborted before any round (ready_timeout) hides 复盘分析 / 送礼.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -15,9 +15,8 @@ test("isUnplayedAbort: only aborted matches with no resolved round", () => {
   assert.equal(isUnplayedAbort(null), false);
 });
 
-test("analysis, pan hint and gifts are gated on isUnplayedAbort", () => {
+test("analysis and gifts are gated on isUnplayedAbort", () => {
   const pa = src.slice(src.indexOf("function paintAnalysis"));
   assert.match(pa.slice(0, 400), /if \(isUnplayedAbort\(view\)\) \{\s*node\.innerHTML = "";/);
-  assert.match(src, /pan\.hidden = isUnplayedAbort\(view\)/);
   assert.match(src, /const canSend = !!view\?\.opponent\?\.userId && !!view\?\.matchId && !isUnplayedAbort\(view\);/);
 });

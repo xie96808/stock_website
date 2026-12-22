@@ -21,12 +21,30 @@ test("P3 control assets ship in assets/controls", () => {
   }
 });
 
-test("PvP result: icon-only 保存分享图 sits right after 再次约战 with an aria-label", () => {
+test("PvP result: three icon controls with short labels", () => {
   const html = read("index.html");
-  const again = html.indexOf('id="pvpResultAgain"');
-  const save = html.indexOf('id="pvpResultShareImage"');
-  assert.ok(again > 0 && save > again && save - again < 400);
-  assert.match(html, /id="pvpResultShareImage"[^>]*aria-label="保存分享图"/);
+  const result = html.split('id="pvpResultScreen"')[1].split('id="pvpHistoryScreen"')[0];
+  const again = result.indexOf('id="pvpResultAgain"');
+  const save = result.indexOf('id="pvpResultShareImage"');
+  const friend = result.indexOf('id="pvpResultShareFriend"');
+  assert.ok(again > 0 && save > again && friend > save);
+  assert.match(result, /class="ctl ctl-share-save pvp-result-icon-btn" id="pvpResultShareImage"/);
+  assert.match(read("css/pvp.css"), /pvp-result-stamp\.svg/);
+  assert.match(read("css/pvp.css"), /pvp-result-stamp-save\.svg/);
+  assert.match(read("css/pvp.css"), /pvp-result-stamp-share\.svg/);
+  assert.match(read("css/stamp-actions.css"), /pvp-result-stamp-gold\.svg/);
+  assert.match(read("index.html"), /duel-actions stamp-actions/);
+  assert.match(read("index.html"), /ar-actions stamp-actions/);
+  assert.match(read("css/pvp.css"), /width: 48px/);
+  assert.match(result, /pvp-result-icon-label">再次约战</);
+  assert.match(result, /pvp-result-icon-label">保存战绩图</);
+  assert.match(result, /pvp-result-icon-label">分享给朋友</);
+  assert.doesNotMatch(result, /id="pvpResultHistory"/);
+  assert.doesNotMatch(result, /id="pvpReportToggle"/);
+  const resultJs = read("js/pvp/result.js");
+  assert.match(resultJs, /savePvpShareImage/);
+  assert.match(resultJs, /navigator\.share/);
+  assert.match(resultJs, /copyInvite/);
 });
 
 test("timer rings + seat panels wired in the battle top bar", () => {

@@ -62,7 +62,6 @@ function ensureModal() {
     <div class="announcements-dialog invite-dialog" role="dialog" aria-modal="true" aria-labelledby="inviteTitle">
       <button type="button" class="announcements-close-x" id="inviteCloseX" aria-label="关闭">×</button>
       <h2 id="inviteTitle">邀请好友</h2>
-      <p class="invite-sub" id="inviteSub"></p>
       <div class="invite-code" id="inviteCode" aria-label="我的邀请码"></div>
       <ul class="invite-rules" id="inviteRules"></ul>
       <p class="invite-stats" id="inviteStats"></p>
@@ -78,7 +77,6 @@ function ensureModal() {
 
 function paint() {
   if (!state) return;
-  $("inviteSub").textContent = "把邀请码发给朋友，一起玩，一起赚韭币";
   $("inviteCode").textContent = state.code;
   $("inviteRules").innerHTML = ruleLines(state).map((l) => `<li>${l}</li>`).join("");
   $("inviteStats").textContent = statsLine(state);

@@ -1,0 +1,225 @@
+/* Shared 48×48 circular stamp actions: colored badge, white icon, short label underneath. */
+
+.stamp-actions {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 0.85rem;
+}
+
+.stamp-actions > [hidden] {
+  display: none !important;
+}
+
+.stamp-actions .stamp-btn {
+  position: relative;
+  flex: 0 0 auto !important;
+  width: 4.8rem !important;
+  min-width: 4.8rem !important;
+  max-width: none;
+  height: auto !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 52px 0 0 !important;
+  display: inline-flex !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.28rem;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background-color: transparent !important;
+  background-repeat: no-repeat !important;
+  background-position: top center !important;
+  background-size: 48px 48px !important;
+  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222c") !important;
+  color: var(--ink) !important;
+  font-family: var(--kaiti);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em !important;
+  line-height: 1.2;
+  cursor: pointer;
+  overflow: visible;
+}
+
+.stamp-actions .stamp-btn--blue {
+  background-image: url("../assets/controls/pvp-result-stamp-save.svg?v=20261222c") !important;
+}
+.stamp-actions .stamp-btn--green {
+  background-image: url("../assets/controls/pvp-result-stamp-share.svg?v=20261222c") !important;
+}
+.stamp-actions .stamp-btn--gold {
+  background-image: url("../assets/controls/pvp-result-stamp-gold.svg?v=20261222c") !important;
+}
+
+.stamp-actions .stamp-btn:active:not(:disabled),
+.stamp-actions .stamp-btn[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-press.svg?v=20261222c") !important;
+  transform: none;
+}
+.stamp-actions .stamp-btn--blue:active:not(:disabled),
+.stamp-actions .stamp-btn--blue[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-save-press.svg?v=20261222c") !important;
+}
+.stamp-actions .stamp-btn--green:active:not(:disabled),
+.stamp-actions .stamp-btn--green[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-share-press.svg?v=20261222c") !important;
+}
+.stamp-actions .stamp-btn--gold:active:not(:disabled),
+.stamp-actions .stamp-btn--gold[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-gold-press.svg?v=20261222c") !important;
+}
+
+.stamp-actions .stamp-btn:disabled,
+.stamp-actions .stamp-btn[aria-busy="true"] {
+  opacity: 0.55;
+  cursor: progress;
+}
+
+.stamp-actions .stamp-btn svg {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  display: block;
+  transform: translateX(calc(-50% - 0.8px));
+  fill: none;
+  stroke: #fff8ee;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.stamp-actions .stamp-btn .ctl-label,
+.stamp-actions .stamp-btn .stamp-label {
+  position: relative;
+  z-index: 1;
+  color: var(--ink);
+  font-family: var(--kaiti);
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.stamp-actions .result-act__hint {
+  margin: 0;
+  max-width: 6.4rem;
+  font-family: var(--sans);
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.25;
+  color: var(--ink-soft);
+  white-space: normal;
+  text-align: center;
+}
+
+#resultScreen .result-actions.stamp-actions,
+#hindsightResultsPanel .ar-actions.stamp-actions,
+#duelInvite .duel-actions.stamp-actions {
+  display: flex !important;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: flex-start;
+  grid-template-columns: none;
+  margin-top: 0.85rem;
+  max-width: none;
+}
+
+#resultScreen .result-actions.stamp-actions .stamp-btn.ctl,
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn.ctl,
+#resultScreen .result-actions.stamp-actions #resultShareImageBtn,
+#resultScreen .result-actions.stamp-actions #resultLeaderboardBtn,
+#resultScreen .result-actions.stamp-actions .result-act--primary {
+  width: 4.8rem !important;
+  min-width: 4.8rem !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 52px 0 0 !important;
+  background-color: transparent !important;
+  background-repeat: no-repeat !important;
+  background-position: top center !important;
+  background-size: 48px 48px !important;
+  border: none !important;
+  outline: none;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+  grid-column: auto;
+  order: 0;
+  justify-self: auto;
+}
+#resultScreen .result-actions.stamp-actions .stamp-btn.stamp-btn--red,
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn.stamp-btn--red {
+  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222c") !important;
+}
+#resultScreen .result-actions.stamp-actions #resultShareImageBtn.stamp-btn--blue,
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn.ctl.stamp-btn--blue {
+  background-image: url("../assets/controls/pvp-result-stamp-save.svg?v=20261222c") !important;
+}
+#resultScreen .result-actions.stamp-actions #resultLeaderboardBtn.stamp-btn--gold {
+  background-image: url("../assets/controls/pvp-result-stamp-gold.svg?v=20261222c") !important;
+}
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn.ctl.stamp-btn--green {
+  background-image: url("../assets/controls/pvp-result-stamp-share.svg?v=20261222c") !important;
+}
+#resultScreen .result-actions.stamp-actions .stamp-btn:active:not(:disabled),
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn:active:not(:disabled) {
+  background-image: url("../assets/controls/pvp-result-stamp-press.svg?v=20261222c") !important;
+}
+#resultScreen .result-actions.stamp-actions .stamp-btn--blue:active:not(:disabled),
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn--blue:active:not(:disabled) {
+  background-image: url("../assets/controls/pvp-result-stamp-save-press.svg?v=20261222c") !important;
+}
+#resultScreen .result-actions.stamp-actions .stamp-btn--gold:active:not(:disabled) {
+  background-image: url("../assets/controls/pvp-result-stamp-gold-press.svg?v=20261222c") !important;
+}
+#hindsightResultsPanel .ar-actions.stamp-actions .stamp-btn--green:active:not(:disabled) {
+  background-image: url("../assets/controls/pvp-result-stamp-share-press.svg?v=20261222c") !important;
+}
+#resultScreen .result-actions.stamp-actions #resultLeaderboardBtn[hidden] {
+  display: none !important;
+}
+
+#duelInvite .duel-actions.stamp-actions {
+  gap: 0.4rem;
+  margin: 1.1rem 0 0.35rem;
+}
+#duelInvite .duel-actions.stamp-actions .stamp-btn {
+  width: 4.35rem !important;
+  min-width: 4.35rem !important;
+}
+#duelInvite .duel-actions.stamp-actions .stamp-btn svg,
+#pvpLobbyScreen #duelInvite #pvpShareWeChatBtn .pvp-share-icon {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  transform: translateX(calc(-50% - 0.8px));
+  fill: none;
+  stroke: #fff8ee;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 380px) {
+  .stamp-actions { gap: 0.45rem; }
+  .stamp-actions .stamp-btn {
+    width: 4.4rem !important;
+    min-width: 4.4rem !important;
+  }
+  #duelInvite .duel-actions.stamp-actions .stamp-btn {
+    width: 4.15rem !important;
+    min-width: 4.15rem !important;
+  }
+}

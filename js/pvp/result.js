@@ -8,8 +8,9 @@ import { buildPvpKlineAnalysis } from "./analysis-view.js";
 import { coinIconHtml, refreshJiuCoinStatus } from "../jiu-coin.js";
 import { colorReturnHtml, escapeHtml, formatCoin, formatPpm, formatWindow, marksFromView, reasonLabel, resultHeadline } from "./copy.js";
 import { appendRankProgress, rankTitleWithIcon } from "./profile-battle.js";
-import { actionKey, pvpFetch, whenAuthReady } from "./transport.js";
+import { pvpFetch, whenAuthReady } from "./transport.js";
 import { loadChunk } from "../chunk-reload.js";
+import { bindKlineZoomBar, setKlineZoomBarHidden } from "../kline-zoom-bar.js";
 import { GIFT_ART, hydrateGiftButton } from "./gift-art.js";
 import { playGiftThrow } from "./gift-throw.js";
 
@@ -166,24 +167,29 @@ function paintAnalysis(view) {
   if (!node) return null;
   if (isUnplayedAbort(view)) {
     node.innerHTML = "";
+    node.hidden = true;
     return null;
   }
   const bars = view?.market?.bars;
   if (!Array.isArray(bars) || !bars.length) {
     node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+    node.hidden = false;
     return null;
   }
   try {
     const built = buildPvpKlineAnalysis(view);
     if (!built) {
       node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+      node.hidden = false;
       return null;
     }
     node.innerHTML = built.html;
+    node.hidden = !built.html;
     return built.bestPoints;
   } catch (err) {
     console.warn("pvp analysis failed", err);
     node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+    node.hidden = false;
     return null;
   }
 }
@@ -208,6 +214,7 @@ async function paintChart(view, bestPoints) {
   const market = view?.market;
   if (!node || !market?.bars?.length) {
     if (node) node.hidden = true;
+    setKlineZoomBarHidden(node, true);
     return;
   }
   const mine = ++paintToken;
@@ -241,6 +248,7 @@ async function paintChart(view, bestPoints) {
     });
     chart.setOption(option, { replaceMerge: ["series"] });
     relaxPvpMarkers(chart, option.series?.[0]?.markPoint?.data);
+    bindKlineZoomBar(node, chart, { minSpan: 2 });
     chart.resize();
     window.setTimeout(() => { if (chart && mine === paintToken) chart.resize(); }, 80);
   } catch (err) {
@@ -248,6 +256,7 @@ async function paintChart(view, bestPoints) {
     if (mine !== paintToken) return;
     if (error) error.hidden = false;
     node.hidden = true;
+    setKlineZoomBarHidden(node, true);
   }
 }
 
@@ -422,45 +431,6 @@ function paintRating(view) {
   box.hidden = false;
 }
 
-function wireReport(view) {
-  const form = document.getElementById("pvpReportForm");
-  const note = document.getElementById("pvpReportNote");
-  const toggle = document.getElementById("pvpReportToggle");
-  const panel = document.getElementById("pvpReportPanel");
-  if (note) note.textContent = "";
-  if (panel) panel.hidden = true;
-  if (toggle) toggle.setAttribute("aria-expanded", "false");
-  if (toggle && toggle.dataset.wired !== "1") {
-    toggle.dataset.wired = "1";
-    toggle.addEventListener("click", () => {
-      if (!panel) return;
-      const open = panel.hidden;
-      panel.hidden = !open;
-      toggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  }
-  if (!form) return;
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    if (!view?.matchId) return;
-    const reason = document.getElementById("pvpReportReason")?.value || "other";
-    const detail = document.getElementById("pvpReportDetail")?.value || "";
-    const submit = document.getElementById("pvpReportSubmit");
-    if (submit) submit.disabled = true;
-    try {
-      await pvpFetch(`/pvp/matches/${encodeURIComponent(view.matchId)}/report`, {
-        method: "POST",
-        body: { reason, detail },
-        idempotencyKey: actionKey(view.matchId, "report"),
-      });
-      if (note) note.textContent = "已提交。";
-    } catch (err) {
-      if (submit) submit.disabled = false;
-      if (note) note.textContent = err.message || "举报没有提交";
-    }
-  };
-}
-
 function wireGifts(view) {
   const box = document.getElementById("pvpGifts");
   const note = document.getElementById("pvpGiftNote");
@@ -544,40 +514,20 @@ function wireGifts(view) {
   paint();
 }
 
-function wireBlock(view) {
-  const button = document.getElementById("pvpResultBlock");
-  const note = document.getElementById("pvpReportNote");
-  if (!button) return;
-  const userId = view?.opponent?.userId;
-  button.hidden = !userId;
-  button.disabled = false;
-  button.onclick = async () => {
-    if (!userId) return;
-    button.disabled = true;
-    try {
-      await pvpFetch("/pvp/blocks", {
-        method: "POST",
-        body: { userId },
-        idempotencyKey: actionKey(userId, "block"),
-      });
-      if (note) note.textContent = "已屏蔽，之后不能再约战。这局的结果不变。";
-    } catch (err) {
-      button.disabled = false;
-      if (note) note.textContent = err.message || "没能屏蔽";
-    }
-  };
-}
-
 function paintIntradayExtra(view) {
   const root = document.getElementById("pvpIntradayResult");
   const hold = document.getElementById("pvpResultHoldBox");
   const analysis = document.getElementById("pvpResultAnalysis");
-  const pan = document.querySelector("#pvpResultScreen .pvp-chart-pan");
   const curve = document.getElementById("pvpResultCurve");
   const gaps = document.getElementById("pvpResultGaps");
+  const chartNode = document.getElementById("pvpResultChart");
   if (hold) hold.hidden = true;
-  if (analysis) analysis.innerHTML = "";
-  if (pan) pan.hidden = true;
+  if (analysis) {
+    analysis.innerHTML = "";
+    analysis.hidden = true;
+  }
+  if (chartNode) chartNode.hidden = true;
+  setKlineZoomBarHidden(chartNode, true);
   if (curve) curve.replaceChildren();
   if (gaps) gaps.replaceChildren();
   if (!root) return;
@@ -613,23 +563,22 @@ function paintResultBody(view, { celebrate = false } = {}) {
     if (box) box.hidden = true;
   }
   paintIdentity("pvpResult", view);
-  const pan = document.querySelector("#pvpResultScreen .pvp-chart-pan");
   let bestPoints = null;
   if (intraday) {
     paintIntradayExtra(view);
   } else {
     paintReplay(view);
-    if (pan) pan.hidden = isUnplayedAbort(view);
     try { bestPoints = paintAnalysis(view); } catch {
       const node = document.getElementById("pvpResultAnalysis");
-      if (node) node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+      if (node) {
+        node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+        node.hidden = false;
+      }
     }
   }
   wireWin();
   showSettle(view, celebrate);
-  wireReport(view);
   wireGifts(view);
-  wireBlock(view);
   if (again) {
     again.hidden = !view?.opponent?.userId;
     again.dataset.userId = view?.opponent?.userId ? String(view.opponent.userId) : "";
@@ -640,11 +589,12 @@ function paintResultBody(view, { celebrate = false } = {}) {
     };
   }
   wireShareImage();
+  wireShareFriend();
   if (!intraday) paintChart(view, bestPoints).catch(() => {});
   return bestPoints;
 }
 
-/** 保存分享图: icon-only ctl-share-save next to 再次约战. Reads the currently shown view. */
+/** 保存战绩图: hand-drawn download icon. Reads the currently shown view. */
 function wireShareImage() {
   const button = document.getElementById("pvpResultShareImage");
   if (!button || button.dataset.wired === "1") return;
@@ -667,6 +617,48 @@ function wireShareImage() {
       if (setCtlState) setCtlState(button, "default", { syncImg: false, clearDisabled: true });
     }
   });
+}
+
+/** 分享给朋友: same invite link as the lobby, system share first, then clipboard. */
+function wireShareFriend() {
+  const button = document.getElementById("pvpResultShareFriend");
+  if (!button || button.dataset.wired === "1") return;
+  button.dataset.wired = "1";
+  button.addEventListener("click", () => {
+    shareResultToFriend().catch((err) => {
+      showToast(err?.message || "没能分享", "error");
+    });
+  });
+}
+
+async function shareResultToFriend() {
+  const auth = getAuthState();
+  if (!auth?.user) {
+    showToast("登录后才能分享给朋友", "error");
+    openAuthModal("login");
+    return;
+  }
+  const button = document.getElementById("pvpResultShareFriend");
+  if (button?.dataset.busy === "1") return;
+  if (button) button.dataset.busy = "1";
+  try {
+    const invite = await loadChunk(() => import("./invite-share.js"));
+    invite.setInviteMode(shown?.mode === "intraday" ? "intraday" : "daily");
+    const payload = await invite.getInvitePayload();
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: payload.title, text: payload.text, url: payload.url });
+        showToast("已打开分享，发给朋友就能进房间", "success");
+        return;
+      } catch (err) {
+        if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) return;
+      }
+    }
+    const copied = await invite.copyInvite(payload.clipboard);
+    showToast(copied.ok ? "链接已复制，可粘贴发给朋友" : "没能复制，请稍后再试", copied.ok ? "success" : "error");
+  } finally {
+    if (button) button.dataset.busy = "0";
+  }
 }
 
 function marketMissing(view) {

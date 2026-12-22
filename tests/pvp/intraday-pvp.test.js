@@ -262,6 +262,7 @@ test("settlement markup follows the approved sections", () => {
     assert.match(html, new RegExp(bit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
   assert.doesNotMatch(html, /你更高|<b>走势|<b>胜负|理论上最好/);
+  assert.equal(html.includes("高亮的是这一项更好"), false);
   assert.equal(html.includes("<th>成交价</th>"), false);
   assert.equal(html.includes("pvp-id-trades"), false);
   assert.equal(html.includes("pvp-id-headline"), false);

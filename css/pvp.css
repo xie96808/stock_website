@@ -205,12 +205,6 @@
 .pvp-mark-legend .is-me { color: #b54646; }
 .pvp-mark-legend .is-opp { color: #2f6fed; }
 
-.pvp-screen .pvp-chart-pan {
-  margin: -0.2rem 0 0.75rem;
-  font-size: 0.78rem;
-  color: var(--mute);
-}
-
 .pvp-back,
 .pvp-btn {
   min-height: 44px;
@@ -389,26 +383,6 @@
   min-height: 44px;
 }
 
-#pvpReportForm {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0.75rem 0;
-}
-
-#pvpReportForm select,
-#pvpReportForm textarea {
-  min-height: 44px;
-  width: 100%;
-  box-sizing: border-box;
-  border: var(--border-ink);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--ink);
-  font: inherit;
-  padding: 0.45rem 0.7rem;
-}
-
 .pvp-dots {
   display: flex;
   flex-wrap: wrap;
@@ -450,6 +424,12 @@
   margin: 0.4rem 0 0.75rem;
   padding-left: 1.2rem;
   color: var(--ink);
+}
+#pvpResultCurve:empty,
+#pvpResultGaps:empty {
+  display: none;
+  margin: 0;
+  padding: 0;
 }
 
 .start-screen #pvpEntryCard.lane-duel {
@@ -1033,18 +1013,6 @@
 
 .pvp-rank-remain {
   color: var(--ink-soft);
-}
-
-.pvp-report-toggle {
-  min-height: 28px;
-  margin: 0.2rem 0 0.55rem;
-  padding: 0.1rem 0.55rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mute);
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
 }
 
 .pvp-gifts {
@@ -2073,22 +2041,85 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpWinDialog #pvpResultRatingRange { font-family: var(--mono); color: var(--ink-soft); }
 #pvpWinDialog #pvpResultRankProgress { grid-column: 1 / -1; font-size: 0.78rem; }
 
-/* Result action row: the two text buttons share one fixed width (not stretched to 554px on desktop,
-   not squeezed on phones); the 保存分享图 icon button keeps its own 56x48 size. */
-#pvpResultScreen .pvp-actions {
+/* Result action row: three matching hand-drawn icon controls, labels underneath.
+   When 再次约战 is hidden, the remaining two stay centered. */
+#pvpResultScreen .pvp-actions.pvp-result-icons {
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 1.15rem;
+  margin-top: 0.85rem;
 }
-#pvpResultScreen .pvp-actions .pvp-btn.ctl-primary,
-#pvpResultScreen .pvp-actions .pvp-btn.ctl-secondary {
-  flex: 0 1 auto;
-  width: clamp(6.6rem, 32vw, 9.5rem);
-  min-width: 0;
+#pvpResultScreen .pvp-result-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  flex: 0 0 auto;
+  min-width: 4.6rem;
+}
+#pvpResultScreen .pvp-result-icon:has(> [hidden]) { display: none; }
+#pvpResultScreen .pvp-result-icon-label {
+  font-family: var(--kaiti);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  line-height: 1.2;
   white-space: nowrap;
 }
-#pvpResultScreen .pvp-actions .ctl-share-save { flex: 0 0 auto; }
+#pvpResultScreen .pvp-result-icon > .ctl,
+#pvpResultScreen .pvp-result-icon-btn,
+#pvpResultScreen .pvp-result-icon > .ctl-share-save {
+  flex: 0 0 48px !important;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222b") !important;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 48px 48px !important;
+  color: #fff8ee;
+}
+#pvpResultScreen #pvpResultShareImage {
+  background-image: url("../assets/controls/pvp-result-stamp-save.svg?v=20261222b") !important;
+}
+#pvpResultScreen #pvpResultShareFriend {
+  background-image: url("../assets/controls/pvp-result-stamp-share.svg?v=20261222b") !important;
+}
+#pvpResultScreen .pvp-result-icon > .ctl:active:not(:disabled),
+#pvpResultScreen .pvp-result-icon > .ctl[data-state="press"],
+#pvpResultScreen .pvp-result-icon-btn:active:not(:disabled),
+#pvpResultScreen .pvp-result-icon-btn[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-press.svg?v=20261222b") !important;
+}
+#pvpResultScreen #pvpResultShareImage:active:not(:disabled),
+#pvpResultScreen #pvpResultShareImage[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-save-press.svg?v=20261222b") !important;
+}
+#pvpResultScreen #pvpResultShareFriend:active:not(:disabled),
+#pvpResultScreen #pvpResultShareFriend[data-state="press"] {
+  background-image: url("../assets/controls/pvp-result-stamp-share-press.svg?v=20261222b") !important;
+}
+#pvpResultScreen .pvp-result-icon > .ctl-share-save[data-state="loading"],
+#pvpResultScreen .pvp-result-icon > .ctl-share-save.is-busy {
+  background-image: url("../assets/controls/pvp-result-stamp-save.svg?v=20261222b") !important;
+}
+#pvpResultScreen .pvp-result-icon-btn svg,
+#pvpResultScreen .pvp-result-icon > .ctl-share-save svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+  fill: none;
+  stroke: #fff8ee;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#pvpResultScreen .pvp-actions .pvp-btn[hidden] { display: none !important; }
 
 /* icon-unify P3: flower/tomato/pipe/coffee keep the emoji as an invisible spacer (same glyph box as before)
    and overlay the drawn art, or the emoji fallback if the art fails. See js/pvp/gift-art.js keepGlyphBox. */
@@ -2722,14 +2753,12 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpResultScreen.pvp-result-intraday #pvpResultHoldBox,
 #pvpResultScreen.pvp-result-intraday #pvpResultAnalysis,
 #pvpResultScreen.pvp-result-intraday #pvpResultChart,
-#pvpResultScreen.pvp-result-intraday .pvp-chart-pan,
 #pvpResultScreen.pvp-result-intraday #pvpResultChartError,
 #pvpResultScreen.pvp-result-intraday #pvpResultCurve,
 #pvpResultScreen.pvp-result-intraday #pvpResultGaps {
   display: none !important;
 }
-#pvpResultHome[hidden],
-#pvpResultHistory[hidden] { display: none !important; }
+#pvpResultHome[hidden] { display: none !important; }
 .pvp-id-result { display: flex; flex-direction: column; gap: 0.75rem; }
 .pvp-id-banner {
   padding: 0.85rem 0.75rem 0.7rem;
@@ -2806,6 +2835,7 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 .pvp-id-legend, .pvp-id-note { font-size: 0.72rem; color: var(--mute); }
 .pvp-id-legend span { margin-right: 0.55rem; }
 .pvp-id-table, .pvp-id-trades { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.pvp-explain .pvp-id-table { margin-top: 0.45rem; }
 .pvp-id-table th, .pvp-id-table td,
 .pvp-id-trades th, .pvp-id-trades td {
   padding: 0.32rem 0.25rem;

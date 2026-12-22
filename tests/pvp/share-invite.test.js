@@ -47,6 +47,10 @@ test("发给微信好友 is app-only: needs the shell bridge and an installed We
   const { readFile } = await import("node:fs/promises");
   const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   assert.match(html, /id="pvpShareWeChatBtn"[^>]*hidden/);
+  const stampCss = await readFile(new URL("../../css/stamp-actions.css", import.meta.url), "utf8");
+  assert.match(stampCss, /#pvpShareWeChatBtn \.pvp-share-icon/);
+  assert.match(stampCss, /stroke: #fff8ee/);
+  assert.match(stampCss, /translateX\(calc\(-50% - 0\.8px\)\)/);
 });
 
 test("Android shell sends the invite image straight to WeChat ShareImgUI with a chooser fallback", async () => {

@@ -15,6 +15,7 @@ import {
 } from './game-session.js';
 import { applyChartTheme, onThemeChange, getTheme } from './theme.js';
 import { buildKlineOption, KLINE_WINDOW, windowOffset } from './kline-option.js';
+import { bindKlineZoomBar } from './kline-zoom-bar.js';
 import { endGame } from './result.js';
 import {
     persistCurrentCloudDraft,
@@ -391,6 +392,7 @@ export function updateChart() {
 
     chartRefs.klineChart.setOption(option);
     applyChartTheme(chartRefs.klineChart, getTheme());
+    bindKlineZoomBar(document.getElementById('kline-chart'), chartRefs.klineChart, { minSpan: 8 });
 }
 
 export function getGameBars() {

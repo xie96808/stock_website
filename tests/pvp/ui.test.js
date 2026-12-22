@@ -200,7 +200,7 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.match(html, /id="pvpInviteIgnore"/);
   assert.match(html, /id="pvpInviteAccept"/);
   assert.match(html, /id="pvpInviteDecline"/);
-  assert.match(html, /id="pvpReportToggle"/);
+  assert.doesNotMatch(html, /id="pvpReportToggle"/);
   assert.match(html, /id="pvpWinDialog"/);
   assert.match(html, /id="pvpShareBtn"/);
   assert.match(html, /id="pvpLobbyLoading"/);
@@ -253,10 +253,11 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.doesNotMatch(`${lobby}\n${room}`, /resetGame|fastForward|fast-forward|beforeunload/);
   assert.match(readFileSync(new URL("css/style.css", root), "utf8"), /pvp\.css/);
   const resultHtml = html.split('id="pvpResultScreen"')[1].split('id="pvpHistoryScreen"')[0];
-  assert.match(resultHtml, /疑似作弊/);
-  assert.match(resultHtml, /恶意弃权/);
-  assert.match(resultHtml, /昵称问题/);
-  assert.match(resultHtml, />其他</);
+  assert.doesNotMatch(resultHtml, /id="pvpReportPanel"/);
+  assert.doesNotMatch(resultHtml, /id="pvpResultHistory"/);
+  assert.match(resultHtml, /保存战绩图/);
+  assert.match(resultHtml, /分享给朋友/);
+  assert.match(resultHtml, /id="pvpResultShareFriend"/);
   assert.match(resultHtml, /class="pvp-gift-row"/);
   assert.match(resultHtml, /aria-label="花花"/);
   assert.match(resultHtml, /aria-label="番茄"/);
@@ -269,7 +270,6 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.doesNotMatch(resultHtml.split('id="pvpWinDialog"')[1] || "", /回撤/);
   assert.doesNotMatch(resultHtml, /用来对照你的/);
   assert.doesNotMatch(resultHtml, /这是段位分的变化/);
-  assert.match(resultHtml, /id="pvpReportPanel" hidden/);
   assert.doesNotMatch(resultHtml.split('id="pvpReadyPanel"')[0], /还未准备/);
   assert.match(html, /id="pvpResultRatingRange"/);
   const profile = readFileSync(new URL("js/pvp/profile-battle.js", root), "utf8");
@@ -283,7 +283,8 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.match(profile, /升级还需/);
   assert.match(profile, /rankPoints/);
   assert.doesNotMatch(profile, /段位分 \$\{profile\.rating\}/);
-  assert.match(resultJs, /已屏蔽，之后不能再约战。这局的结果不变。/);
+  assert.doesNotMatch(resultJs, /pvpReportToggle|pvpResultBlock|wireReport|wireBlock/);
+  assert.match(resultJs, /savePvpShareImage/);
   assert.doesNotMatch(resultJs, /pvpBuy|累计收益/);
   assert.doesNotMatch(resultJs, /这是段位分的变化/);
   assert.match(resultJs, /celebrate = false/);

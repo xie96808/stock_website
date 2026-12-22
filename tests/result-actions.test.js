@@ -6,7 +6,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const resultJs = readFileSync(new URL('../js/result.js', import.meta.url), 'utf8');
 const shareJs = readFileSync(new URL('../js/result-share.js', import.meta.url), 'utf8');
 
-const block = html.slice(html.indexOf('class="result-actions"'), html.indexOf('result-share-hint'));
+const block = html.slice(html.indexOf('class="result-actions stamp-actions"'), html.indexOf('result-share-hint'));
 
 test('result actions keep every original handler/id and gain an icon + label span', () => {
     for (const needle of [
@@ -28,6 +28,9 @@ test('playAgain stays the first .play-again-btn (result.js picks it via querySel
     assert.ok(block.indexOf('playAgain()') < block.indexOf('saveResultShareImage()'));
     assert.equal((block.match(/class="play-again-btn/g) || []).length, 3);
     assert.ok(block.indexOf('class="play-again-btn result-act result-act--primary') < block.indexOf('result-act ctl ctl-secondary'));
+    assert.match(block, /stamp-btn--red/);
+    assert.match(block, /stamp-btn--blue/);
+    assert.match(block, /stamp-btn--gold/);
 });
 
 test('result.js relabels via the label span, never wiping icons with textContent on the button', () => {

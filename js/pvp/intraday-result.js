@@ -102,7 +102,6 @@ export function intradayResultMarkup(view) {
     ${intradayReviewCardMarkup()}
     <section class="pvp-explain">
       <p class="pvp-explain-label">关键数据对比</p>
-      <p class="pvp-explain-note">高亮的是这一项更好。</p>
       ${compareTable(view)}
     </section>
     ${review.length ? `<section class="pvp-explain">

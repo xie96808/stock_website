@@ -71,6 +71,7 @@
     <link rel="stylesheet" href="css/intraday.css">
     <link rel="stylesheet" href="css/nav-back.css">
     <link rel="stylesheet" href="css/emoji-art.css">
+    <link rel="stylesheet" href="css/stamp-actions.css">
     <!-- 签到转盘 cold open: fetch the lazy wheel module + its helper early (low priority, not executed until imported). -->
     <link rel="modulepreload" href="js/lucky-wheel.js">
     <link rel="modulepreload" href="js/lucky-wheel-pure.js">
@@ -370,7 +371,6 @@
                                     <span class="mark">多</span>
                                     <span class="copy">
                                         <strong>更多</strong>
-                                        <p class="lane-note">残局挑战、一把梭、生存模式</p>
                                     </span>
                                     <span class="cta lane-chevron" aria-hidden="true">›</span>
                                 </button>
@@ -379,7 +379,6 @@
                                     <span class="mark">绩</span>
                                     <span class="copy">
                                         <strong>我的战绩</strong>
-                                        <p class="lane-note">云端已保存对局</p>
                                     </span>
                                     <span class="cta lane-chevron" aria-hidden="true">›</span>
                                 </button>
@@ -387,7 +386,6 @@
                                     <span class="mark">榜</span>
                                     <span class="copy">
                                         <strong>龙虎榜</strong>
-                                        <p class="lane-note">次日开盘 / 当日收盘</p>
                                     </span>
                                     <span class="cta lane-chevron" aria-hidden="true">›</span>
                                 </button>
@@ -446,8 +444,7 @@
                         <button type="button" class="lane puzzle-chapter-lane" id="puzzleChapter1Card" onclick="onPuzzleChapterSelect(1)">
                             <span class="mark">一</span>
                             <span class="copy">
-                                <small>残局 · 第一章</small>
-                                <strong>已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
+                                <strong>第一章 · 已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
                                 <p>短窗口 · 初始持仓 · 星级首通</p>
                             </span>
                             <span class="cta cta-fill">进入第一章</span>
@@ -455,8 +452,7 @@
                         <button type="button" class="lane puzzle-chapter-lane" id="puzzleChapter2Card" onclick="onPuzzleChapterSelect(2)">
                             <span class="mark">二</span>
                             <span class="copy">
-                                <small>残局 · 第二章</small>
-                                <strong>已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
+                                <strong>第二章 · 已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
                                 <p>追高 · 回马枪 · 一枪 · 假突破 · 阴跌 · 逃顶</p>
                             </span>
                             <span class="cta cta-fill">进入第二章</span>
@@ -464,7 +460,6 @@
                         <button type="button" class="lane puzzle-weekly-lane" id="puzzleWeeklyL3Card" hidden onclick="showPuzzleWeeklyBoard()">
                             <span class="mark">周</span>
                             <span class="copy">
-                                <small>残局 · 同题周榜</small>
                                 <strong>本周同题</strong>
                                 <p>上海时区 ISO 周 · 精选一关比收益率</p>
                             </span>
@@ -473,8 +468,7 @@
                         <button type="button" class="lane puzzle-chapter-lane" id="puzzleChapter3Card" onclick="onPuzzleChapterSelect(3)">
                             <span class="mark">三</span>
                             <span class="copy">
-                                <small>残局 · 第三章</small>
-                                <strong>已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
+                                <strong>第三章 · 已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
                                 <p>缺口 · 支撑 · 诱多 · 缩量 · 试错 · 末日</p>
                             </span>
                             <span class="cta cta-fill">进入第三章</span>
@@ -482,8 +476,7 @@
                         <button type="button" class="lane puzzle-chapter-lane" id="puzzleChapter4Card" onclick="onPuzzleChapterSelect(4)">
                             <span class="mark">四</span>
                             <span class="copy">
-                                <small>残局 · 第四章</small>
-                                <strong>已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
+                                <strong>第四章 · 已开放 · 六关<span class="jiu-price-badge jiu-price-free" data-jiu-price="0" aria-label="免费"></span></strong>
                                 <p>涨停次日 · 假摔 · 回撤 · 双顶 · 真空 · 回吐</p>
                             </span>
                             <span class="cta cta-fill">进入第四章</span>
@@ -531,13 +524,11 @@
                         <div class="zone-icon"><svg width="48" height="48" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="20" stroke="#e05252" stroke-width="2" opacity="0.3"/><circle cx="24" cy="24" r="13" stroke="#e05252" stroke-width="2" opacity="0.5"/><circle cx="24" cy="24" r="6" fill="#e05252" opacity="0.8"/><line x1="24" y1="0" x2="24" y2="8" stroke="#e05252" stroke-width="1.5" opacity="0.4"/><line x1="24" y1="40" x2="24" y2="48" stroke="#e05252" stroke-width="1.5" opacity="0.4"/><line x1="0" y1="24" x2="8" y2="24" stroke="#e05252" stroke-width="1.5" opacity="0.4"/><line x1="40" y1="24" x2="48" y2="24" stroke="#e05252" stroke-width="1.5" opacity="0.4"/></svg></div>
                         <h3 class="zone-title">训练区</h3>
                         <p class="zone-desc">10 道随机题 · 免费练习 · 不计奖</p>
-                        <span class="zone-enter-hint">点击进入 &rarr;</span>
                     </div>
                     <div class="academy-zone-card knowledge" onclick="enterKnowledgeZone()">
                         <div class="zone-icon"><svg width="48" height="48" viewBox="0 0 48 48" fill="none"><path d="M8 38V14a4 4 0 014-4h24a4 4 0 014 4v24" stroke="var(--accent-cyan)" stroke-width="2" opacity="0.5"/><path d="M12 42h24" stroke="var(--accent-cyan)" stroke-width="2" opacity="0.3"/><path d="M16 18h16M16 24h12M16 30h8" stroke="var(--accent-cyan)" stroke-width="1.5" opacity="0.6" stroke-linecap="round"/></svg></div>
                         <h3 class="zone-title">知识区</h3>
                         <p class="zone-desc">K 线 / 量能 / 走势形态速览</p>
-                        <span class="zone-enter-hint">点击进入 &rarr;</span>
                     </div>
                 </div>
             </div>
@@ -703,11 +694,11 @@
                                 <button id="duelQr" type="button">显示二维码</button>
                             </div>
                         </div>
-                        <div class="duel-actions">
-                            <button type="button" id="pvpShareWeChatBtn" hidden><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path class="pvp-mini-fill" d="M4.6 12.6 C4.6 8.1 8.6 5 13.5 5 C18.5 5 22.4 8.1 22.4 12.5 C22.4 16.9 18.4 20 13.5 20 C12.3 20 11.2 19.8 10.1 19.5 L6.4 21.6 L7.2 18 C5.6 16.6 4.6 14.7 4.6 12.6 Z"/><path d="M23.6 13.4 C26 14.4 27.6 16.4 27.6 18.9 C27.6 20.6 26.8 22.1 25.5 23.2 L26.1 26.2 L23.1 24.5 C22.2 24.8 21.2 24.9 20.2 24.9 C16.9 24.9 14.1 23.2 13.1 20.8"/><path d="M10.4 11.9 L10.6 12 M16.4 11.8 L16.6 11.9"/></svg>微信好友</button>
-                            <button type="button" id="pvpShareCopyBtn"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20L20 12M13 11L18 6C25 -1 34 9 27 16L22 21M10 11L5 16C-2 23 8 33 15 26L20 21"/></svg>复制链接</button>
-                            <button type="button" id="pvpShareImageBtn"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12V27H27V12M16 3V20M10 14L16 20L22 14"/></svg>保存图片</button>
-                            <button type="button" id="pvpShareBtn" hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3A13 13 0 1 0 16.01 3M9 16h1M15 16h1M21 16h1"/></svg><span class="ctl-label">更多分享</span></button>
+                        <div class="duel-actions stamp-actions">
+                            <button type="button" class="stamp-btn stamp-btn--green" id="pvpShareWeChatBtn" hidden aria-label="微信好友"><svg class="pvp-share-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M4.8 13.2c0-3.7 3.4-6.6 7.6-6.6s7.6 2.9 7.6 6.6-3.4 6.6-7.6 6.6c-1.1 0-2.2-.2-3.1-.6L5.6 21.4l1-3c-1.1-1.4-1.8-3.2-1.8-5.2z"/><path d="M9.6 12.4h.2M15.2 12.4h.2"/><path d="M17.6 16.6c2.8.6 4.8 2.6 4.8 5.1 0 1.7-.9 3.2-2.3 4.2l.7 2.4-2.8-1.6c-.8.3-1.7.4-2.6.4-3.1 0-5.7-1.6-6.6-3.9"/><path d="M19.2 20.8h.2M23.2 20.8h.2"/></svg><span class="stamp-label">微信好友</span></button>
+                            <button type="button" class="stamp-btn stamp-btn--blue" id="pvpShareImageBtn" aria-label="保存图片"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 7.2v12.2"/><path d="M11.2 15.2 16 20.1l4.8-4.9"/><path d="M8.4 23.6h15.2"/></svg><span class="stamp-label">保存图片</span></button>
+                            <button type="button" class="stamp-btn stamp-btn--gold" id="pvpShareCopyBtn" aria-label="复制链接"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.2 11.2h9.4v12.2h-9.4z"/><path d="M10.4 20.6H8.8V8.6h9.2v1.8"/></svg><span class="stamp-label">复制链接</span></button>
+                            <button type="button" class="stamp-btn stamp-btn--red" id="pvpShareBtn" hidden aria-label="更多分享"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6.2 16.4c4.6-1.8 10.2-4.6 16.8-8.2-1.6 5.4-3.4 10.8-5.2 15.4-1.4-2.6-2.8-4.8-4.4-6.8-2.4-.4-4.8-.8-7.2-1.4z"/><path d="M13.4 17.2c2.6-2.4 5.8-5.4 9.6-8.6"/><path d="M13.4 17.2l-.6 5.2 3.2-2.4"/></svg><span class="ctl-label">更多分享</span></button>
                         </div>
                         <p id="pvpShareNote" role="status"></p>
                     </div>
@@ -942,38 +933,34 @@
                 </div>
                 <div id="pvpResultAnalysis" class="analysis-container"></div>
                 <div id="pvpResultChart" class="pvp-chart" hidden></div>
-                <p class="pvp-chart-pan">滚轮或双指缩放，左右拖动查看。</p>
                 <p id="pvpResultChartError" hidden>图表暂时打不开，结果仍然有效。</p>
                 <ol id="pvpResultCurve"></ol>
                 <ul id="pvpResultGaps"></ul>
-                <button type="button" class="pvp-report-toggle ctl ctl-danger" id="pvpReportToggle" data-ctl-kind="danger" data-state="default" aria-expanded="false" aria-controls="pvpReportPanel"><span class="ctl-label">举报</span></button>
-                <div id="pvpReportPanel" hidden>
-                    <form id="pvpReportForm">
-                        <label>举报对手
-                            <select id="pvpReportReason">
-                                <option value="cheat">疑似作弊</option>
-                                <option value="grief_forfeit">恶意弃权</option>
-                                <option value="nickname">昵称问题</option>
-                                <option value="other">其他</option>
-                            </select>
-                        </label>
-                        <textarea class="ctl-textarea" id="pvpReportDetail" maxlength="500" placeholder="补充说明，可以留空"></textarea>
-                        <button type="submit" class="pvp-btn ctl ctl-danger" id="pvpReportSubmit" data-ctl-kind="danger" data-state="default"><span class="ctl-label">提交举报</span></button>
-                        <p id="pvpReportNote"></p>
-                    </form>
-                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultBlock" data-ctl-kind="secondary" data-state="default" hidden><span class="ctl-label">屏蔽对手</span></button>
-                </div>
-                <div class="pvp-actions">
-                    <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpResultAgain" data-ctl-kind="primary" data-state="default" hidden><span class="ctl-label">再次约战</span></button>
+                <div class="pvp-actions pvp-result-icons">
+                    <div class="pvp-result-icon">
+                        <button type="button" class="ctl pvp-result-icon-btn pvp-result-icon-btn--again" id="pvpResultAgain" data-state="default" hidden aria-label="再次约战">
+                            <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M8.2 22.6c3.4-1.1 6.2-3.8 8.1-7.4"/><path d="M23.6 9.2c-1.2 3.6-3.8 6.6-7.2 8.4"/><path d="M7.4 18.8l1.1 4.4 4.2-1.4"/><path d="M24.8 13.4l-1.2-4.3-4.3 1.2"/><path d="M11.2 10.4c2.2 1.6 3.4 3.8 3.6 6.4"/><path d="M20.8 21.6c-2.1-1.5-3.3-3.7-3.5-6.2"/></svg>
+                        </button>
+                        <span class="pvp-result-icon-label">再次约战</span>
+                    </div>
                     <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultHome" data-ctl-kind="secondary" data-state="default" hidden><span class="ctl-label">返回大厅</span></button>
-                    <button type="button" class="ctl ctl-share-save" id="pvpResultShareImage" data-ctl="share-save" data-ctl-kind="share-save" data-state="default" aria-label="保存分享图" title="保存分享图"></button>
-                    <button type="button" class="pvp-btn ctl ctl-secondary" id="pvpResultHistory" data-ctl-kind="secondary" data-state="default" onclick="showPvpHistory()"><span class="ctl-label">对战档案</span></button>
+                    <div class="pvp-result-icon">
+                        <button type="button" class="ctl ctl-share-save pvp-result-icon-btn" id="pvpResultShareImage" data-ctl="share-save" data-ctl-kind="share-save" data-state="default" aria-label="保存战绩图" title="保存战绩图">
+                            <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 7.2v12.2"/><path d="M11.2 15.2 16 20.1l4.8-4.9"/><path d="M8.4 23.6h15.2"/></svg>
+                        </button>
+                        <span class="pvp-result-icon-label">保存战绩图</span>
+                    </div>
+                    <div class="pvp-result-icon">
+                        <button type="button" class="ctl pvp-result-icon-btn pvp-result-icon-btn--share" id="pvpResultShareFriend" data-state="default" aria-label="分享给朋友">
+                            <svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6.2 16.4c4.6-1.8 10.2-4.6 16.8-8.2-1.6 5.4-3.4 10.8-5.2 15.4-1.4-2.6-2.8-4.8-4.4-6.8-2.4-.4-4.8-.8-7.2-1.4z"/><path d="M13.4 17.2c2.6-2.4 5.8-5.4 9.6-8.6"/><path d="M13.4 17.2l-.6 5.2 3.2-2.4"/></svg>
+                        </button>
+                        <span class="pvp-result-icon-label">分享给朋友</span>
+                    </div>
                 </div>
             </div>
             <div class="pvp-dialog" id="pvpWinDialog" hidden role="dialog" aria-modal="true" aria-labelledby="pvpWinTitle">
                 <div class="pvp-dialog-card pvp-win-card pvp-settle-card">
                     <div class="pvp-fireworks" id="pvpFireworks" hidden aria-hidden="true"></div>
-                    <p class="pvp-kicker">这局</p>
                     <h3 id="pvpWinTitle">对战结果</h3>
                     <p class="pvp-stock-name" id="pvpWinIdentity" hidden></p>
                     <p class="pvp-stock-period" id="pvpWinPeriod" hidden></p>
@@ -1501,10 +1488,10 @@
                         </div>
                         <p class="rg-foot" id="rgFoot"></p>
                     </section>
-                    <div class="result-actions">
-                        <button type="button" class="play-again-btn result-act result-act--primary ctl ctl-primary" data-ctl-kind="primary" data-state="default" onclick="playAgain()"><svg class="result-act__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19.6 12.4c-.3 4.1-3.6 7-7.6 6.8-3.9-.2-6.9-3.3-6.8-7.2.1-3.8 3.1-6.8 7-6.8 1.9 0 3.5.7 4.7 1.9"/><path d="M17.2 3.6l.5 4.3-4.2.2"/></svg><span class="ctl-label">再来一局</span><span class="result-act__hint" id="resultAgainHint" hidden></span></button>
-                        <button type="button" class="play-again-btn play-again-btn--ghost result-act ctl ctl-secondary" id="resultShareImageBtn" data-ctl-kind="secondary" data-state="default" onclick="saveResultShareImage()"><svg class="result-act__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.7 8.2l3.6-.1 1.6-2.4 6.3.1 1.5 2.3 3.5.2.2 10.2-16.5-.1z"/><path d="M12.2 10.2c2.1-.1 3.6 1.4 3.6 3.2 0 1.9-1.6 3.4-3.5 3.3-1.9 0-3.4-1.5-3.3-3.3 0-1.7 1.4-3.1 3.2-3.2z"/></svg><span class="ctl-label">保存图片</span></button>
-                        <button type="button" class="play-again-btn play-again-btn--ghost result-act ctl ctl-secondary" id="resultLeaderboardBtn" data-ctl-kind="secondary" data-state="default" onclick="openResultLeaderboard()"><svg class="result-act__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.4 4.3l9.4.1c.1 3-.3 6.9-4.6 7.4-4.2-.5-4.9-4.5-4.8-7.5z"/><path d="M7.4 6.1c-2.1-.4-3.3.3-3.1 2.1.3 1.9 1.9 2.7 3.5 2.8M16.8 6.1c2.1-.4 3.3.3 3.1 2.1-.3 1.9-1.9 2.7-3.5 2.8"/><path d="M12.2 11.8l.1 4.2M8.2 19.6l8.3.1M9.4 16.1l5.5.1.4 3.4"/></svg><span class="ctl-label">龙虎榜</span></button>
+                    <div class="result-actions stamp-actions">
+                        <button type="button" class="play-again-btn result-act result-act--primary ctl stamp-btn stamp-btn--red" data-ctl-kind="primary" data-state="default" onclick="playAgain()" aria-label="再来一局"><svg class="result-act__icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M8.2 22.6c3.4-1.1 6.2-3.8 8.1-7.4"/><path d="M23.6 9.2c-1.2 3.6-3.8 6.6-7.2 8.4"/><path d="M7.4 18.8l1.1 4.4 4.2-1.4"/><path d="M24.8 13.4l-1.2-4.3-4.3 1.2"/><path d="M11.2 10.4c2.2 1.6 3.4 3.8 3.6 6.4"/><path d="M20.8 21.6c-2.1-1.5-3.3-3.7-3.5-6.2"/></svg><span class="ctl-label">再来一局</span><span class="result-act__hint" id="resultAgainHint" hidden></span></button>
+                        <button type="button" class="play-again-btn play-again-btn--ghost result-act ctl ctl-secondary stamp-btn stamp-btn--blue" id="resultShareImageBtn" data-ctl-kind="secondary" data-state="default" onclick="saveResultShareImage()" aria-label="保存战绩图"><svg class="result-act__icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 7.2v12.2"/><path d="M11.2 15.2 16 20.1l4.8-4.9"/><path d="M8.4 23.6h15.2"/></svg><span class="ctl-label">保存战绩图</span></button>
+                        <button type="button" class="play-again-btn play-again-btn--ghost result-act ctl ctl-secondary stamp-btn stamp-btn--gold" id="resultLeaderboardBtn" data-ctl-kind="secondary" data-state="default" onclick="openResultLeaderboard()" aria-label="龙虎榜"><svg class="result-act__icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M10.2 8.2h11.6c.2 4.2-.6 8.4-5.8 9.2-5.2-.8-6-5-5.8-9.2z"/><path d="M10.2 10.2c-2.4-.3-3.6.6-3.3 2.4.3 1.8 1.8 2.6 3.4 2.7M21.8 10.2c2.4-.3 3.6.6 3.3 2.4-.3 1.8-1.8 2.6-3.4 2.7"/><path d="M16 17.4v4.2"/><path d="M11.2 24.6h9.6"/><path d="M12.6 21.6h6.8l.4 3"/></svg><span class="ctl-label">龙虎榜</span></button>
                     </div>
                     <p class="result-share-hint" id="resultShareHint" hidden></p>
                     <!-- 游客先玩：只有游客会看到 -->
@@ -1593,7 +1580,6 @@
                             </div>
                         </div>
                     </div>
-                    <span class="hindsight-screen-subtitle">治愈每一个错过大牛股的遗憾灵魂</span>
                 </div>
             </div>
 
@@ -1783,10 +1769,10 @@
                 </div>
 
                 <!-- 底部操作栏 -->
-                <div class="ar-actions">
-                    <button class="ar-btn ctl ctl-secondary" data-ctl-kind="secondary" data-state="default" onclick="hindsightShare()"><span class="ctl-label"><span class="ea-slot ea-camera" data-ea="camera"><span class="ea-spacer">📷</span><img class="ea-img ea-img--day" src="assets/icon-unify/icon-camera-16.png?v=20261019p3" srcset="assets/icon-unify/icon-camera-16.png?v=20261019p3 1x, assets/icon-unify/icon-camera-16@2x.png?v=20261019p3 2x" width="16" height="16" alt="" decoding="async" draggable="false"></span> 生成分享图</span></button>
-                    <button class="ar-btn ctl ctl-secondary" id="hindsightCopyBtn" data-ctl-kind="secondary" data-state="default" onclick="hindsightCopy()"><span class="ctl-label"><span class="ea-slot ea-clipboard" data-ea="clipboard"><span class="ea-spacer">📋</span><img class="ea-img ea-img--day" src="assets/icon-unify/icon-clipboard-16.png?v=20261019p3" srcset="assets/icon-unify/icon-clipboard-16.png?v=20261019p3 1x, assets/icon-unify/icon-clipboard-16@2x.png?v=20261019p3 2x" width="16" height="16" alt="" decoding="async" draggable="false"></span> 复制文案</span></button>
-                    <button class="ar-btn ar-btn-primary ctl ctl-primary" data-ctl-kind="primary" data-state="default" onclick="hindsightReset()"><span class="ctl-label">↩ 再来一只</span></button>
+                <div class="ar-actions stamp-actions">
+                    <button type="button" class="ar-btn ar-btn-primary ctl stamp-btn stamp-btn--red" data-ctl-kind="primary" data-state="default" onclick="hindsightReset()" aria-label="再来一只"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M8.2 22.6c3.4-1.1 6.2-3.8 8.1-7.4"/><path d="M23.6 9.2c-1.2 3.6-3.8 6.6-7.2 8.4"/><path d="M7.4 18.8l1.1 4.4 4.2-1.4"/><path d="M24.8 13.4l-1.2-4.3-4.3 1.2"/><path d="M11.2 10.4c2.2 1.6 3.4 3.8 3.6 6.4"/><path d="M20.8 21.6c-2.1-1.5-3.3-3.7-3.5-6.2"/></svg><span class="ctl-label">再来一只</span></button>
+                    <button type="button" class="ar-btn ctl ctl-secondary stamp-btn stamp-btn--blue" data-ctl-kind="secondary" data-state="default" onclick="hindsightShare()" aria-label="保存分享图"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M16 7.2v12.2"/><path d="M11.2 15.2 16 20.1l4.8-4.9"/><path d="M8.4 23.6h15.2"/></svg><span class="ctl-label">保存分享图</span></button>
+                    <button type="button" class="ar-btn ctl ctl-secondary stamp-btn stamp-btn--green" id="hindsightCopyBtn" data-ctl-kind="secondary" data-state="default" onclick="hindsightCopy()" aria-label="复制文案"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M12.2 11.2h9.4v12.2h-9.4z"/><path d="M10.4 20.6H8.8V8.6h9.2v1.8"/></svg><span class="ctl-label">复制文案</span></button>
                 </div>
 
             </div>
@@ -1847,7 +1833,6 @@
             <h2 id="fillModeDialogTitle" class="fill-mode-dialog-title">选择成交方式</h2>
 
             <div id="fillModeChoosePane">
-                <p class="fill-mode-dialog-sub" id="fillModeSub">选定成交方式后开始加载；默认仍是次日开盘</p>
                 <div class="stake-picker" id="stakePicker" hidden>
                     <div class="stake-marquee" aria-hidden="true"></div>
                     <div class="stake-picker-head">
@@ -1900,7 +1885,6 @@
             </div>
 
             <div id="fillModeConflictPane" class="fill-mode-conflict" hidden>
-                <p class="fill-mode-dialog-sub">已有云端对局，可继续对局或重新开始</p>
                 <p class="fill-mode-conflict-detail" id="fillModeConflictDetail" aria-live="polite"></p>
                 <div class="fill-mode-actions fill-mode-conflict-actions">
                     <button type="button" class="fill-mode-btn ghost" onclick="cancelFillModeModal()">取消</button>

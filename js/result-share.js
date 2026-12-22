@@ -468,7 +468,7 @@ export async function saveResultShareImage() {
         saveImageBusy = false;
         if (btn) {
             btn.disabled = false;
-            labelEl.textContent = orig || '保存图片';
+            labelEl.textContent = orig || '保存战绩图';
         }
     }
 }
