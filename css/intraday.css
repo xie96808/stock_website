@@ -86,6 +86,12 @@
   height: 280px;
   min-height: 240px;
 }
+@media (max-width: 430px) {
+  #intradayScreen.is-settled .intraday-settle-chart {
+    height: 248px;
+    min-height: 220px;
+  }
+}
 /* Leave the volume band (bottom ~20%) above the fixed buy/sell bar. */
 #intradayScreen.is-playing .intraday-chart {
   height: calc(100dvh - 490px);
@@ -289,6 +295,83 @@
   width: 100%;
   margin-bottom: 8px;
 }
+#intradayScreen .intraday-review {
+  margin: 10px 0 12px;
+  padding: 12px 12px 10px;
+  border: var(--border-ink, 1.6px solid var(--line));
+  border-radius: var(--radius-card, 18px 24px 16px 22px);
+  background: var(--card);
+  box-shadow: var(--shadow-nudge, 2px 2px 0 var(--line));
+}
+#intradayScreen .intraday-review[hidden] { display: none !important; }
+#intradayScreen .intraday-review-headline {
+  margin: 0 0 10px;
+  font-family: var(--kaiti, serif);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  color: var(--ink);
+  text-align: center;
+}
+#intradayScreen .intraday-review .play-again-btn.ctl {
+  width: 100% !important;
+  height: 48px !important;
+  margin-top: 0;
+  font-size: 1rem;
+}
+#intradayScreen .intraday-review-switch.ctl {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0 0 8px;
+  font-size: 0.86rem;
+}
+#intradayScreen .intraday-review-switch[hidden] { display: none !important; }
+#intradayScreen .intraday-review-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 8px;
+}
+#intradayScreen .intraday-review-grid .result-stat {
+  padding: 8px 6px 7px;
+  text-align: center;
+}
+#intradayScreen .intraday-review-grid .result-stat__label {
+  margin-bottom: 2px;
+  font-size: 0.64rem;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+#intradayScreen .intraday-review-grid .result-stat__value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.82rem;
+  line-height: 1.25;
+}
+#intradayScreen .intraday-review-pp { font-weight: 800; }
+#intradayScreen .intraday-review-slider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+}
+#intradayScreen .intraday-review-time {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.72rem;
+  color: var(--mute);
+}
+#intradayScreen #intradayReviewSlider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--terra);
+  height: 28px;
+}
+#intradayScreen .intraday-suggest { margin-top: 4px; }
+
 #intradayScreen.is-osc .intraday-chart,
 #intradayScreen.is-osc .intraday-settle-chart {
   height: 420px;

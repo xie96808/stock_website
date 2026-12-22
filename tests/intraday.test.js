@@ -205,6 +205,9 @@ test("the mode card is a full-width row and the play screen has no hold or fast-
   assert.equal(screen.includes("intradayGradeScale"), false);
   assert.match(screen, /当天分时与买卖点总结/);
   assert.match(screen, /id="intradaySuggest"/);
+  assert.match(screen, /id="intradayReview"/);
+  assert.ok(screen.indexOf('id="intradaySettleChart"') < screen.indexOf('id="intradayReview"'));
+  assert.ok(screen.indexOf('id="intradayReview"') < screen.indexOf('id="intradaySuggest"'));
   assert.match(screen, /id="intradayIndicator"[\s\S]*?<option value="" selected>关闭<\/option>/);
   assert.match(html, /id="intradayStakeSheet"/);
   assert.match(html, /id="intradayStakeReels"/);

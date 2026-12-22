@@ -11,6 +11,7 @@ import {
   peekIntradayCreate,
   settleIntradaySession,
 } from "../lib/intraday.js";
+import { unlockIntradayReview } from "../lib/intradayReview.js";
 
 const router = Router();
 
@@ -69,6 +70,15 @@ router.post("/intraday/sessions/:id/settle", requireUser, (req, res) => {
 
 router.post("/intraday/sessions/:id/forfeit", requireUser, (req, res) => {
   const result = forfeitIntradaySession(req.user.id, String(req.params.id || ""));
+  if (result.error) {
+    return fail(res, result.error.status, result.error.code, result.error.message, result.error.details);
+  }
+  return ok(res, result.data, result.status);
+});
+
+router.post("/intraday/sessions/:id/review", requireUser, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const result = unlockIntradayReview(req.user.id, String(req.params.id || ""));
   if (result.error) {
     return fail(res, result.error.status, result.error.code, result.error.message, result.error.details);
   }

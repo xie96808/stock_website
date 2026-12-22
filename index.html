@@ -1385,12 +1385,44 @@
                             </select>
                         </label>
                     </div>
-                    <p class="intraday-suggest" id="intradaySuggest"></p>
                     <p class="intraday-ind-note" id="intradaySettleIndicatorNote" hidden></p>
                     <div class="chart-stage">
                         <div class="intraday-settle-chart" id="intradaySettleChart"></div>
                     </div>
                 </div>
+                <section class="intraday-review" id="intradayReview" hidden aria-label="深度复盘">
+                    <div class="intraday-review-locked" id="intradayReviewLocked">
+                        <h3 class="intraday-review-headline" id="intradayReviewHeadline">如果换个时机出手，能多赚多少？</h3>
+                        <button type="button" class="play-again-btn result-act result-act--primary ctl ctl-primary" data-ctl-kind="primary" data-state="default" id="intradayReviewUnlock">
+                            <span class="ctl-label" id="intradayReviewUnlockLabel">解锁复盘 · 20</span>
+                        </button>
+                    </div>
+                    <div class="intraday-review-open" id="intradayReviewOpen" hidden>
+                        <button type="button" class="intraday-review-switch ctl ctl-secondary" data-ctl-kind="secondary" data-state="default" id="intradayReviewSwitch" hidden>
+                            <span class="ctl-label">第 1/1 笔 · 换一笔</span>
+                        </button>
+                        <div class="result-stats-grid intraday-review-grid">
+                            <div class="result-stat">
+                                <div class="result-stat__label" id="intradayReviewActualLabel">实际卖出</div>
+                                <div class="result-stat__value" id="intradayReviewActualValue">—</div>
+                            </div>
+                            <div class="result-stat">
+                                <div class="result-stat__label" id="intradayReviewSimLabel">模拟卖出</div>
+                                <div class="result-stat__value" id="intradayReviewSimValue">—</div>
+                            </div>
+                            <div class="result-stat">
+                                <div class="result-stat__label">收益变化</div>
+                                <div class="result-stat__value" id="intradayReviewDeltaValue">—</div>
+                            </div>
+                        </div>
+                        <div class="intraday-review-slider">
+                            <span class="intraday-review-time" id="intradayReviewTimeStart">09:31</span>
+                            <input type="range" id="intradayReviewSlider" min="0" max="237" step="1" value="0" aria-label="模拟买卖时机">
+                            <span class="intraday-review-time" id="intradayReviewTimeEnd">15:00</span>
+                        </div>
+                    </div>
+                </section>
+                <p class="intraday-suggest" id="intradaySuggest"></p>
             </div>
         </section>
 

@@ -24,7 +24,10 @@ export const PVP_CHART_LAYOUT = Object.freeze({
 });
 
 function hexToRgba(hex, alpha) {
-  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
+  const raw = String(hex || "").trim();
+  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(raw);
+  if (rgb) return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})`;
+  const m = /^#?([0-9a-f]{6})$/i.exec(raw);
   if (!m) return `rgba(47, 111, 159, ${alpha})`;
   const n = Number.parseInt(m[1], 16);
   return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
@@ -133,6 +136,47 @@ function tradeMarks(trades, indexLimit, colors) {
         position: "inside",
       },
     }));
+}
+
+function reviewSimMark(review, colors) {
+  if (!review || !Number.isInteger(review.simIndex) || !Number.isInteger(review.simPriceCents)) return [];
+  if (review.simIndex === review.actualIndex) return [];
+  const buy = review.side === "buy";
+  return [{
+    coord: [review.simIndex, yuan(review.simPriceCents)],
+    name: buy ? "拟买" : "拟卖",
+    symbol: "circle",
+    symbolSize: 22,
+    symbolOffset: buy ? [0, -6] : [0, 6],
+    itemStyle: {
+      color: "transparent",
+      borderColor: buy ? colors.up : colors.down,
+      borderWidth: 2.2,
+    },
+    label: {
+      show: true,
+      formatter: buy ? "买" : "卖",
+      color: buy ? colors.up : colors.down,
+      fontSize: 11,
+      fontWeight: 700,
+      position: "inside",
+    },
+  }];
+}
+
+function reviewMarkArea(review, colors) {
+  if (!review || !Number.isInteger(review.actualIndex) || !Number.isInteger(review.simIndex)) {
+    return { silent: true, data: [] };
+  }
+  if (review.actualIndex === review.simIndex) return { silent: true, data: [] };
+  const from = Math.min(review.actualIndex, review.simIndex);
+  const to = Math.max(review.actualIndex, review.simIndex);
+  const tint = colors.accent || colors.series || "#a24b2d";
+  return {
+    silent: true,
+    itemStyle: { color: hexToRgba(tint, 0.12) },
+    data: [[{ xAxis: from }, { xAxis: to }]],
+  };
 }
 
 function lineOnPrice(name, values, color, extra = {}) {
@@ -461,8 +505,10 @@ export function buildIntradayOption(input) {
         },
         markPoint: {
           data: tradeMarks(input.trades, geometry.tradeIndex, colors)
-            .concat(Array.isArray(input.extraMarks) ? input.extraMarks : []),
+            .concat(Array.isArray(input.extraMarks) ? input.extraMarks : [])
+            .concat(reviewSimMark(input.review, colors)),
         },
+        markArea: reviewMarkArea(input.review, colors),
         z: 3,
       },
       {
@@ -504,6 +550,7 @@ export function intradaySeriesPatch(option) {
       data: s.data,
       markLine: s.markLine,
       markPoint: s.markPoint,
+      markArea: s.markArea,
     })),
   };
 }
