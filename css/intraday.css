@@ -419,10 +419,16 @@
   font-weight: 700;
   margin-right: 6px;
 }
-#intradayScreen .intraday-guba-reply {
+#intradayScreen .intraday-guba-reply,
+#intradayScreen .intraday-guba-op {
   margin-right: 4px;
   color: var(--mute);
   font-size: 0.72rem;
+}
+#intradayScreen .intraday-guba-op {
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  border-radius: 999px;
 }
 #intradayScreen .intraday-guba-text { color: var(--ink); }
 #intradayScreen .intraday-suggest-pro {

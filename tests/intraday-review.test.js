@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   INTRADAY_REVIEW_PRICE,
   DAOQIAN_TAGS,
+  REVIEW_BOTS,
   classifyIntradayPattern,
   classifyReviewDaoqian,
   findBestTradeIndex,
@@ -217,19 +218,38 @@ test("free commentary is forum voice, deterministic, and does not leak the optim
     return [px, 80 + (i % 5) * 10];
   });
   const trades = [{ side: "sell", index: 8, priceCents: bars[8][0] }];
-  const a = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
-  const b = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades });
+  const a = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades, playerNickname: "复盘测友" });
+  const b = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades, playerNickname: "复盘测友" });
   assert.equal(a.text, b.text);
   assert.deepEqual(a.comments, b.comments);
   assert.equal(a.comments.length, 3);
   assert.equal(a.header.includes("趣味道签"), false);
-  assert.equal(a.text.includes("趣味道签"), false);
-  assert.equal(a.header, `股吧热评 · 【${a.tag}】`);
+  assert.equal(a.header.includes("股吧热评"), false);
+  assert.equal(a.text.includes("股吧热评"), false);
+  assert.equal(a.header, `站内热评 · 【${a.tag}】`);
+  assert.equal(a.comments[0].nick, "复盘测友");
+  assert.equal(a.comments[0].op, true);
+  assert.equal(REVIEW_BOTS.includes(a.comments[1].nick), true);
+  assert.equal(REVIEW_BOTS.includes(a.comments[2].nick), true);
   assert.equal(a.tag, DAOQIAN_TAGS[a.kind]);
   assert.equal(/\d{1,2}:\d{2}/.test(a.body), false);
   assert.equal(a.body.includes("捕获率"), false);
   assert.equal(a.text.includes("理论最优"), false);
   assert.equal(classifyReviewDaoqian(bars, 1000, trades), "sold-early");
+});
+
+test("missing nickname falls back and bot floors stay on the official trio", () => {
+  const bars = Array.from({ length: 16 }, (_, i) => [1000 + i * 8, 50]);
+  const anon = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades: [] });
+  const guest = intradayReviewCommentary({ bars, prevCloseCents: 1000, trades: [], guest: true });
+  assert.equal(anon.comments[0].nick, "本局玩家");
+  assert.equal(guest.comments[0].nick, "神秘散户");
+  assert.equal(anon.header.startsWith("站内热评"), true);
+  for (const copy of [anon, guest]) {
+    assert.equal(REVIEW_BOTS.includes(copy.comments[1].nick), true);
+    assert.equal(REVIEW_BOTS.includes(copy.comments[2].nick), true);
+    assert.equal(copy.comments[1].nick === copy.comments[0].nick, false);
+  }
 });
 
 test("commentary heading uses the behavior tag, never the placeholder", () => {
@@ -247,15 +267,19 @@ test("commentary heading uses the behavior tag, never the placeholder", () => {
   ];
   for (const sample of samples) {
     const copy = intradayReviewCommentary({
-      bars: sample.bars, prevCloseCents: sample.prev, trades: sample.trades,
+      bars: sample.bars, prevCloseCents: sample.prev, trades: sample.trades, playerNickname: "复盘测友",
     });
     assert.equal(copy.header.includes("趣味道签"), false);
-    assert.equal(copy.text.includes("趣味道签"), false);
-    assert.equal(copy.header, `股吧热评 · 【${copy.tag}】`);
+    assert.equal(copy.header.includes("股吧热评"), false);
+    assert.equal(copy.header, `站内热评 · 【${copy.tag}】`);
     assert.equal(copy.comments.length, 3);
+    assert.equal(copy.comments[0].nick, "复盘测友");
+    assert.equal(copy.comments[0].op, true);
     assert.equal(copy.comments[0].reply, false);
     assert.equal(copy.comments[1].reply, true);
     assert.equal(copy.comments[2].reply, true);
+    assert.equal(REVIEW_BOTS.includes(copy.comments[1].nick), true);
+    assert.equal(REVIEW_BOTS.includes(copy.comments[2].nick), true);
     assert.equal(Object.values(DAOQIAN_TAGS).includes(copy.tag), true);
   }
 });
@@ -294,8 +318,8 @@ test("zero-trade commentary covers hold-win and hold-drop", () => {
   const drop = intradayReviewCommentary({ bars: down, prevCloseCents: 1100, trades: [] });
   assert.equal(win.comments.length, 3);
   assert.equal(drop.comments.length, 3);
-  assert.equal(win.header, "股吧热评 · 【筹码焊死】");
-  assert.equal(drop.header, "股吧热评 · 【我不卖你就割不了我】");
+  assert.equal(win.header, "站内热评 · 【筹码焊死】");
+  assert.equal(drop.header, "站内热评 · 【我不卖你就割不了我】");
 });
 
 test("findBestTradeIndex snaps to the highest-return legal minute", () => {
