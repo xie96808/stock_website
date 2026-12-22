@@ -28,6 +28,7 @@ import {
 import { chargePvpEntry } from "./economy.js";
 import { finishMatch } from "./settlement.js";
 import { withImmediate } from "./tx.js";
+import { INTRADAY_REVIEW_PRICE, pvpIntradayReviewUnlocked } from "./intradayReview.js";
 
 const COMMAND_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -606,6 +607,10 @@ export function buildIntradayView(db, { match, players, viewerId, serverNow, ter
     });
     view.review = { trend: review.trend, verdict: review.verdict, theory: review.theory };
     view.theory = review.plan;
+    view.deepReview = {
+      unlocked: pvpIntradayReviewUnlocked(db, match.id, viewerId),
+      price: INTRADAY_REVIEW_PRICE,
+    };
     view.compare = {
       holdReturn: myReplay?.holdReturn ?? null,
       me: {

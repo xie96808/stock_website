@@ -4,10 +4,13 @@
  */
 import { ensureEcharts } from "../echarts-loader.js";
 import { formatReturnPct } from "../../shared/intraday.js";
+import { INTRADAY_BASE_STAKE } from "../../shared/stake.js";
+import { pickDefaultReviewTrade } from "../../shared/intradayReview.js";
 import { compareRowBetter } from "../../shared/pvpIntraday.js";
 import { buildIntradayOption, PVP_CHART_LAYOUT } from "../intraday-chart.js";
 import { technicalReview } from "./intraday-review.js";
 import { escapeHtml } from "./copy.js";
+import { intradayReviewCardMarkup } from "../intraday-review-markup.js";
 
 function signedPct(ratio) {
   return formatReturnPct(ratio);
@@ -39,6 +42,45 @@ function compareTable(view) {
   </table>`;
 }
 
+function ensureUnlockedReview(play) {
+  if (!play || !play.review || !play.review.unlocked) return;
+  if (Number.isInteger(play.review.tradeIndex) && play.pos.trades[play.review.tradeIndex]) return;
+  const input = {
+    bars: play.bars,
+    prevCloseCents: play.pos.prevCloseCents,
+    stake: play.stake,
+    trades: play.pos.trades,
+  };
+  play.review.tradeIndex = pickDefaultReviewTrade(input);
+  play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
+}
+
+export function playFromIntradayView(view, prevPlay = null) {
+  const trades = Array.isArray(view?.me?.trades) ? view.me.trades : [];
+  const bars = Array.isArray(view?.market?.bars) ? view.market.bars : [];
+  const prevCloseCents = view?.market?.prevCloseCents;
+  const same = prevPlay && prevPlay.sessionId === view?.matchId;
+  const play = {
+    sessionId: view?.matchId || "",
+    matchId: view?.matchId || "",
+    bars,
+    stake: INTRADAY_BASE_STAKE,
+    phase: view?.status === "settled" ? "settled" : "",
+    settleError: "",
+    playerNickname: view?.me?.nickname || "",
+    guest: false,
+    pos: { trades, prevCloseCents },
+    review: same ? prevPlay.review : null,
+    reviewBusy: false,
+  };
+  if (view?.deepReview?.unlocked) {
+    play.review = play.review || {};
+    play.review.unlocked = true;
+    ensureUnlockedReview(play);
+  }
+  return play;
+}
+
 export function intradayResultMarkup(view) {
   const id = view?.identity || {};
   const title = [id.stockName, id.stockCode].filter(Boolean).join(" ");
@@ -57,6 +99,7 @@ export function intradayResultMarkup(view) {
       <div class="pvp-id-result-chart" data-chart></div>
       <p class="pvp-explain-note pvp-id-legend"><span class="is-me">红买 / 绿卖 · 我</span><span class="is-opp">蓝△买 / 紫▽卖 · 对手</span><span class="is-theory">金色虚线 · 理论最佳</span></p>
     </section>
+    ${intradayReviewCardMarkup()}
     <section class="pvp-explain">
       <p class="pvp-explain-label">关键数据对比</p>
       <p class="pvp-explain-note">高亮的是这一项更好。</p>
@@ -149,12 +192,28 @@ function oppMarks(trades) {
 
 let resultChart = null;
 let resultObserver = null;
+let reviewPlay = null;
+let mountedRoot = null;
+let mountedView = null;
+let reviewApi = null;
 
-export function releaseIntradayResultChart() {
+function disposeChartOnly() {
   resultObserver?.disconnect();
   resultObserver = null;
   try { resultChart?.dispose(); } catch { /* already gone */ }
   resultChart = null;
+}
+
+export function releaseIntradayResultChart() {
+  disposeChartOnly();
+  reviewPlay = null;
+  mountedRoot = null;
+  mountedView = null;
+}
+
+async function loadReviewApi() {
+  if (!reviewApi) reviewApi = await import("../intraday-review.js");
+  return reviewApi;
 }
 
 async function paintChart(root, view) {
@@ -164,7 +223,7 @@ async function paintChart(root, view) {
   const echarts = await ensureEcharts();
   if (!root.isConnected) return;
   if (!resultChart || resultChart.getDom() !== node) {
-    releaseIntradayResultChart();
+    disposeChartOnly();
     resultChart = echarts.init(node, null, { renderer: "canvas" });
     if (typeof ResizeObserver === "function") {
       resultObserver = new ResizeObserver(() => {
@@ -178,6 +237,7 @@ async function paintChart(root, view) {
   const showOpp = layerOn(root, "opp");
   const showTheory = layerOn(root, "theory");
   const theory = showTheory ? theoryMarks(view, colors) : { marks: [], lines: [] };
+  const review = reviewApi ? reviewApi.reviewChartOverlay(reviewPlay) : null;
   const option = buildIntradayOption({
     bars,
     prevCloseCents: view.market.prevCloseCents,
@@ -190,14 +250,30 @@ async function paintChart(root, view) {
     indicator: layerOn(root, "avg") ? "avg" : "",
     gridTop: 28,
     colors,
+    review,
     ...PVP_CHART_LAYOUT,
   });
   resultChart.setOption(option, { notMerge: true, lazyUpdate: false });
   resultChart.resize();
 }
 
+async function paintReview(root) {
+  if (!reviewPlay) return;
+  const api = await loadReviewApi();
+  api.paintIntradayReview(reviewPlay, {
+    root,
+    onChart: () => {
+      if (mountedRoot && mountedView) paintChart(mountedRoot, mountedView).catch(() => {});
+    },
+  });
+}
+
 export async function mountIntradayResult(root, view) {
   if (!root) return;
+  const prev = reviewPlay && reviewPlay.sessionId === view?.matchId ? reviewPlay : null;
+  reviewPlay = playFromIntradayView(view, prev);
+  mountedRoot = root;
+  mountedView = view;
   root.innerHTML = intradayResultMarkup(view);
   root.hidden = false;
   root.querySelectorAll("[data-layer]").forEach((btn) => {
@@ -207,6 +283,16 @@ export async function mountIntradayResult(root, view) {
       paintChart(root, view).catch(() => {});
     });
   });
+  const api = await loadReviewApi();
+  api.bindIntradayReview({
+    root,
+    getPlay: () => reviewPlay,
+    unlockUrl: (play) => `/api/v1/pvp/matches/${encodeURIComponent(play.sessionId)}/review`,
+    onChart: () => {
+      paintChart(root, view).catch(() => {});
+    },
+  });
+  await paintReview(root);
   try {
     await paintChart(root, view);
   } catch (err) {

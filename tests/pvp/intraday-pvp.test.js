@@ -227,6 +227,18 @@ test("settlement markup follows the approved sections", () => {
     market: { prevCloseCents: 1200, bars: [[1210, 10], [1234, 12], [1210, 9]] },
   };
   const html = intradayResultMarkup(view);
+  const chartAt = html.indexOf("pvp-id-result-chart");
+  const reviewAt = html.indexOf('data-review="box"');
+  const suggestAt = html.indexOf('data-review="suggest"');
+  const compareAt = html.indexOf("关键数据对比");
+  assert.ok(chartAt > 0 && reviewAt > chartAt && suggestAt > reviewAt && compareAt > suggestAt);
+  assert.match(html, /data-review="unlock"/);
+  assert.match(html, /data-review="slider"/);
+  assert.match(html, /看最优/);
+  assert.match(html, /解锁复盘/);
+  assert.equal(html.includes("仅供本局复盘"), false);
+  assert.equal(html.includes("不改变结算与榜单"), false);
+  assert.equal(html.includes("韭币"), false);
   for (const bit of [
     "双方买卖点",
     "我方",

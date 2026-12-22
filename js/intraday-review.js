@@ -1,5 +1,6 @@
 /**
  * 分时结算页「深度复盘」：解锁后拖动已有买卖点，只做本地模拟。
+ * 单机结算页与分时对战结算页共用这一套控件与站内热评。
  */
 import { INTRADAY_TIMES, calcIntradayGrade, centsToYuan } from "../shared/intraday.js";
 import {
@@ -21,7 +22,56 @@ import { getAuthState, showToast } from "./auth.js";
 import { showStampToast } from "./controls.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
 
-const $ = (id) => document.getElementById(id);
+const REVIEW_SEL = {
+  box: '[data-review="box"]',
+  locked: '[data-review="locked"]',
+  open: '[data-review="open"]',
+  headline: '[data-review="headline"]',
+  unlock: '[data-review="unlock"]',
+  unlockLabel: '[data-review="unlockLabel"]',
+  switcher: '[data-review="switch"]',
+  best: '[data-review="best"]',
+  actualLabel: '[data-review="actualLabel"]',
+  simLabel: '[data-review="simLabel"]',
+  actualValue: '[data-review="actualValue"]',
+  simValue: '[data-review="simValue"]',
+  deltaValue: '[data-review="deltaValue"]',
+  slider: '[data-review="slider"]',
+  timeStart: '[data-review="timeStart"]',
+  timeEnd: '[data-review="timeEnd"]',
+  suggest: '[data-review="suggest"]',
+};
+
+const REVIEW_ID = {
+  box: "intradayReview",
+  locked: "intradayReviewLocked",
+  open: "intradayReviewOpen",
+  headline: "intradayReviewHeadline",
+  unlock: "intradayReviewUnlock",
+  unlockLabel: "intradayReviewUnlockLabel",
+  switcher: "intradayReviewSwitch",
+  best: "intradayReviewBest",
+  actualLabel: "intradayReviewActualLabel",
+  simLabel: "intradayReviewSimLabel",
+  actualValue: "intradayReviewActualValue",
+  simValue: "intradayReviewSimValue",
+  deltaValue: "intradayReviewDeltaValue",
+  slider: "intradayReviewSlider",
+  timeStart: "intradayReviewTimeStart",
+  timeEnd: "intradayReviewTimeEnd",
+  suggest: "intradaySuggest",
+};
+
+function scopeOf(root) {
+  return root || (typeof document !== "undefined" ? document : null);
+}
+
+function el(root, key) {
+  const scope = scopeOf(root);
+  if (!scope) return null;
+  if (root) return scope.querySelector(REVIEW_SEL[key]);
+  return document.getElementById(REVIEW_ID[key]) || scope.querySelector(REVIEW_SEL[key]);
+}
 
 function authHeaders() {
   const auth = getAuthState();
@@ -30,8 +80,11 @@ function authHeaders() {
   return headers;
 }
 
-async function postUnlock(sessionId) {
-  const res = await fetch(`/api/v1/intraday/sessions/${encodeURIComponent(sessionId)}/review`, {
+async function postUnlock(play, unlockUrl) {
+  const url = typeof unlockUrl === "function"
+    ? unlockUrl(play)
+    : (unlockUrl || `/api/v1/intraday/sessions/${encodeURIComponent(play.sessionId)}/review`);
+  const res = await fetch(url, {
     method: "POST",
     credentials: "same-origin",
     headers: authHeaders(),
@@ -67,14 +120,14 @@ function tradeSideLabel(side, simulated) {
   return side === "buy" ? "实际买入" : "实际卖出";
 }
 
-function paintUnlockLabel() {
-  const label = $("intradayReviewUnlockLabel");
+function paintUnlockLabel(root) {
+  const label = el(root, "unlockLabel");
   if (!label) return;
   label.innerHTML = `解锁复盘 · ${coinAmountHtml(INTRADAY_REVIEW_PRICE, { size: 14 })}`;
 }
 
-function hideReview() {
-  const box = $("intradayReview");
+function hideReview(root) {
+  const box = el(root, "box");
   if (box) box.hidden = true;
 }
 
@@ -110,7 +163,7 @@ function currentSim(play) {
   });
 }
 
-function paintOpen(play) {
+function paintOpen(play, root) {
   const trades = play.pos.trades;
   const review = play.review;
   const trade = trades[review.tradeIndex];
@@ -118,7 +171,7 @@ function paintOpen(play) {
   review.sim = sim;
   if (sim.ok) review.barIndex = sim.snappedIndex;
 
-  const switcher = $("intradayReviewSwitch");
+  const switcher = el(root, "switcher");
   if (switcher) {
     const many = trades.length > 1;
     switcher.hidden = false;
@@ -130,13 +183,13 @@ function paintOpen(play) {
     else switcher.textContent = copy;
   }
 
-  const actualLabel = $("intradayReviewActualLabel");
-  const simLabel = $("intradayReviewSimLabel");
+  const actualLabel = el(root, "actualLabel");
+  const simLabel = el(root, "simLabel");
   if (actualLabel) actualLabel.textContent = tradeSideLabel(trade.side, false);
   if (simLabel) simLabel.textContent = tradeSideLabel(trade.side, true);
 
-  const actualValue = $("intradayReviewActualValue");
-  const simValue = $("intradayReviewSimValue");
+  const actualValue = el(root, "actualValue");
+  const simValue = el(root, "simValue");
   if (actualValue) {
     actualValue.textContent = `${INTRADAY_TIMES[trade.index] || "--"}  ${centsToYuan(trade.priceCents)}`;
   }
@@ -144,7 +197,7 @@ function paintOpen(play) {
     simValue.textContent = `${INTRADAY_TIMES[sim.snappedIndex] || "--"}  ${centsToYuan(sim.priceCents)}`;
   }
 
-  const delta = $("intradayReviewDeltaValue");
+  const delta = el(root, "deltaValue");
   if (delta && sim.ok) {
     const pp = formatPp(sim.tReturnDeltaPp);
     delta.className = `result-stat__value ${toneClass(sim.tReturnDeltaPp)}`;
@@ -153,7 +206,7 @@ function paintOpen(play) {
     delta.innerHTML = `<span class="intraday-review-pp">${pp}</span>${signedCoin(sim.coinDelta)}<span class="intraday-review-grade${improved ? " is-up" : ""}">${jump}</span>`;
   }
 
-  const slider = $("intradayReviewSlider");
+  const slider = el(root, "slider");
   if (slider && sim.ok) {
     const legal = sim.legal;
     const min = legal.length ? legal[0] : 0;
@@ -163,8 +216,8 @@ function paintOpen(play) {
     slider.value = String(sim.snappedIndex);
     slider.disabled = legal.length <= 1;
   }
-  const start = $("intradayReviewTimeStart");
-  const end = $("intradayReviewTimeEnd");
+  const start = el(root, "timeStart");
+  const end = el(root, "timeEnd");
   if (start) start.textContent = INTRADAY_TIMES[Number(slider && slider.min) || 0] || "09:31";
   if (end) {
     const last = Number(slider && slider.max);
@@ -172,16 +225,16 @@ function paintOpen(play) {
   }
 }
 
-export function paintIntradaySuggest(play) {
-  const box = $("intradaySuggest");
+export function paintIntradaySuggest(play, { root } = {}) {
+  const box = el(root, "suggest");
   if (!box || !play) return;
   const auth = getAuthState();
   const commentary = intradayReviewCommentary({
     bars: play.bars,
     prevCloseCents: play.pos.prevCloseCents,
     trades: play.pos.trades,
-    playerNickname: auth && auth.user && auth.user.nickname,
-    guest: !(auth && auth.user),
+    playerNickname: play.playerNickname || (auth && auth.user && auth.user.nickname),
+    guest: play.guest != null ? play.guest : !(auth && auth.user),
   });
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const unlocked = !!(play.review && play.review.unlocked);
@@ -204,20 +257,20 @@ export function paintIntradaySuggest(play) {
   box.innerHTML = html;
 }
 
-export function paintIntradayReview(play, { onChart, onSim } = {}) {
-  const box = $("intradayReview");
+export function paintIntradayReview(play, { onChart, onSim, root } = {}) {
+  const box = el(root, "box");
   if (!box) return;
   const trades = play && play.pos && Array.isArray(play.pos.trades) ? play.pos.trades : [];
-  paintIntradaySuggest(play);
+  paintIntradaySuggest(play, { root });
   if (!play || play.settleError || play.phase !== "settled" || !trades.length || !play.sessionId) {
-    hideReview();
+    hideReview(root);
     return;
   }
   box.hidden = false;
-  paintUnlockLabel();
-  const locked = $("intradayReviewLocked");
-  const open = $("intradayReviewOpen");
-  const headline = $("intradayReviewHeadline");
+  paintUnlockLabel(root);
+  const locked = el(root, "locked");
+  const open = el(root, "open");
+  const headline = el(root, "headline");
   if (headline) headline.textContent = reviewHeadline(trades);
 
   if (!play.review || !play.review.unlocked) {
@@ -228,18 +281,17 @@ export function paintIntradayReview(play, { onChart, onSim } = {}) {
   }
   if (locked) locked.hidden = true;
   if (open) open.hidden = false;
-  paintOpen(play);
-  paintIntradaySuggest(play);
+  paintOpen(play, root);
+  paintIntradaySuggest(play, { root });
   if (typeof onChart === "function") onChart();
   if (typeof onSim === "function") onSim(play.review.sim);
 }
 
-export function bindIntradayReview({ getPlay, onChart, onSim }) {
-  bindIntradayReview.onSim = onSim;
-  const unlock = $("intradayReviewUnlock");
-  const slider = $("intradayReviewSlider");
-  const switcher = $("intradayReviewSwitch");
-  const bestBtn = $("intradayReviewBest");
+export function bindIntradayReview({ getPlay, onChart, onSim, root, unlockUrl } = {}) {
+  const unlock = el(root, "unlock");
+  const slider = el(root, "slider");
+  const switcher = el(root, "switcher");
+  const bestBtn = el(root, "best");
 
   if (unlock && unlock.dataset.bound !== "1") {
     unlock.dataset.bound = "1";
@@ -249,7 +301,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim }) {
       play.reviewBusy = true;
       unlock.disabled = true;
       try {
-        const res = await postUnlock(play.sessionId);
+        const res = await postUnlock(play, unlockUrl);
         play.review = play.review || {};
         play.review.unlocked = true;
         const input = {
@@ -260,7 +312,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim }) {
         };
         play.review.tradeIndex = pickDefaultReviewTrade(input);
         play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
-        paintIntradayReview(play, { onChart, onSim: bindIntradayReview.onSim });
+        paintIntradayReview(play, { onChart, onSim, root });
         try { await refreshJiuCoinStatus(); } catch { /* chip catches up */ }
         if (res.data && res.data.alreadyUnlocked) {
           /* already paid for this session */
@@ -287,7 +339,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim }) {
         tradeIndex: play.review.tradeIndex,
       });
       play.review.barIndex = snapReviewIndex(Number(slider.value), legal);
-      paintIntradayReview(play, { onChart, onSim: bindIntradayReview.onSim });
+      paintIntradayReview(play, { onChart, onSim, root });
     };
     slider.addEventListener("input", onSlide);
     slider.addEventListener("change", onSlide);
@@ -302,7 +354,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim }) {
       if (n < 2) return;
       play.review.tradeIndex = (play.review.tradeIndex + 1) % n;
       play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
-      paintIntradayReview(play, { onChart, onSim: bindIntradayReview.onSim });
+      paintIntradayReview(play, { onChart, onSim, root });
     });
   }
 
@@ -320,12 +372,27 @@ export function bindIntradayReview({ getPlay, onChart, onSim }) {
       });
       if (best == null) return;
       play.review.barIndex = best;
-      paintIntradayReview(play, { onChart, onSim: bindIntradayReview.onSim });
+      paintIntradayReview(play, { onChart, onSim, root });
     });
   }
 }
 
-export function resetIntradayReview(play) {
+export function resetIntradayReview(play, { root } = {}) {
   if (play) play.review = null;
-  hideReview();
+  hideReview(root);
 }
+
+export function ensureReviewUnlocked(play) {
+  if (!play || !play.review || !play.review.unlocked) return;
+  if (Number.isInteger(play.review.tradeIndex) && play.pos.trades[play.review.tradeIndex]) return;
+  const input = {
+    bars: play.bars,
+    prevCloseCents: play.pos.prevCloseCents,
+    stake: play.stake,
+    trades: play.pos.trades,
+  };
+  play.review.tradeIndex = pickDefaultReviewTrade(input);
+  play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
+}
+
+export { intradayReviewCardMarkup } from "./intraday-review-markup.js";
