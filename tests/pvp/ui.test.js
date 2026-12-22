@@ -256,6 +256,8 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.doesNotMatch(resultHtml, /id="pvpReportPanel"/);
   assert.doesNotMatch(resultHtml, /id="pvpResultHistory"/);
   assert.match(resultHtml, /保存战绩图/);
+  assert.match(resultHtml, /分享给朋友/);
+  assert.match(resultHtml, /id="pvpResultShareFriend"/);
   assert.match(resultHtml, /class="pvp-gift-row"/);
   assert.match(resultHtml, /aria-label="花花"/);
   assert.match(resultHtml, /aria-label="番茄"/);

@@ -589,11 +589,12 @@ function paintResultBody(view, { celebrate = false } = {}) {
     };
   }
   wireShareImage();
+  wireShareFriend();
   if (!intraday) paintChart(view, bestPoints).catch(() => {});
   return bestPoints;
 }
 
-/** 保存战绩图: labeled secondary button next to 再次约战. Reads the currently shown view. */
+/** 保存战绩图: hand-drawn download icon. Reads the currently shown view. */
 function wireShareImage() {
   const button = document.getElementById("pvpResultShareImage");
   if (!button || button.dataset.wired === "1") return;
@@ -602,12 +603,10 @@ function wireShareImage() {
     if (button.dataset.busy === "1" || !shown) return;
     button.dataset.busy = "1";
     const view = shown;
-    const label = button.querySelector(".ctl-label");
     let setCtlState = null;
     try {
       ({ setCtlState } = await loadChunk(() => import("../controls.js")));
       setCtlState(button, "loading", { syncImg: false });
-      if (label) label.textContent = "保存中…";
       const mod = await loadChunk(() => import("../share-image.js"));
       await mod.savePvpShareImage(view);
     } catch (err) {
@@ -615,10 +614,51 @@ function wireShareImage() {
     } finally {
       button.dataset.busy = "0";
       button.disabled = false;
-      if (label) label.textContent = "保存战绩图";
       if (setCtlState) setCtlState(button, "default", { syncImg: false, clearDisabled: true });
     }
   });
+}
+
+/** 分享给朋友: same invite link as the lobby, system share first, then clipboard. */
+function wireShareFriend() {
+  const button = document.getElementById("pvpResultShareFriend");
+  if (!button || button.dataset.wired === "1") return;
+  button.dataset.wired = "1";
+  button.addEventListener("click", () => {
+    shareResultToFriend().catch((err) => {
+      showToast(err?.message || "没能分享", "error");
+    });
+  });
+}
+
+async function shareResultToFriend() {
+  const auth = getAuthState();
+  if (!auth?.user) {
+    showToast("登录后才能分享给朋友", "error");
+    openAuthModal("login");
+    return;
+  }
+  const button = document.getElementById("pvpResultShareFriend");
+  if (button?.dataset.busy === "1") return;
+  if (button) button.dataset.busy = "1";
+  try {
+    const invite = await loadChunk(() => import("./invite-share.js"));
+    invite.setInviteMode(shown?.mode === "intraday" ? "intraday" : "daily");
+    const payload = await invite.getInvitePayload();
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: payload.title, text: payload.text, url: payload.url });
+        showToast("已打开分享，发给朋友就能进房间", "success");
+        return;
+      } catch (err) {
+        if (err && (err.name === "AbortError" || err.name === "NotAllowedError")) return;
+      }
+    }
+    const copied = await invite.copyInvite(payload.clipboard);
+    showToast(copied.ok ? "链接已复制，可粘贴发给朋友" : "没能复制，请稍后再试", copied.ok ? "success" : "error");
+  } finally {
+    if (button) button.dataset.busy = "0";
+  }
 }
 
 function marketMissing(view) {

@@ -2041,21 +2041,63 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpWinDialog #pvpResultRatingRange { font-family: var(--mono); color: var(--ink-soft); }
 #pvpWinDialog #pvpResultRankProgress { grid-column: 1 / -1; font-size: 0.78rem; }
 
-/* Result action row: 再次约战 + 保存战绩图 share one centered row on phones.
-   When 再次约战 is hidden, 保存战绩图 stays centered with the same width. */
-#pvpResultScreen .pvp-actions {
+/* Result action row: three matching hand-drawn icon controls, labels underneath.
+   When 再次约战 is hidden, the remaining two stay centered. */
+#pvpResultScreen .pvp-actions.pvp-result-icons {
   flex-wrap: nowrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  gap: 0.6rem;
+  gap: 1.15rem;
+  margin-top: 0.85rem;
 }
-#pvpResultScreen .pvp-actions .pvp-btn.ctl-primary,
-#pvpResultScreen .pvp-actions .pvp-btn.ctl-secondary {
-  flex: 1 1 0;
-  width: auto;
-  max-width: 10.5rem;
-  min-width: 0;
+#pvpResultScreen .pvp-result-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+  flex: 0 0 auto;
+  min-width: 4.6rem;
+}
+#pvpResultScreen .pvp-result-icon:has(> [hidden]) { display: none; }
+#pvpResultScreen .pvp-result-icon-label {
+  font-family: var(--kaiti);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+  line-height: 1.2;
   white-space: nowrap;
+}
+#pvpResultScreen .pvp-result-icon-btn {
+  flex: 0 0 56px !important;
+  width: 56px;
+  min-width: 56px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  background-image: url("../assets/controls/ctl-share-save-default.svg?v=20261013s");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 100% 100%;
+  color: #fff8ee;
+}
+#pvpResultScreen .pvp-result-icon-btn--again {
+  background-image: url("../assets/controls/ctl-share-save-default.svg?v=20261013s");
+  filter: saturate(1.08);
+}
+#pvpResultScreen .pvp-result-icon-btn:active:not(:disabled),
+#pvpResultScreen .pvp-result-icon-btn[data-state="press"] {
+  background-image: url("../assets/controls/ctl-share-save-press.svg?v=20261013s");
+}
+#pvpResultScreen .pvp-result-icon-btn svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: #fff8ee;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 #pvpResultScreen .pvp-actions .pvp-btn[hidden] { display: none !important; }
 
