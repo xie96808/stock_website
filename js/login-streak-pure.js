@@ -31,7 +31,7 @@ export function subText(state) {
     const best = Number(state.bestRun) || 0;
     return `今天已领取，明天继续。已连续 ${run} 天` + (best > run ? `（最长 ${best} 天）` : "");
   }
-  return `今天是第 ${state.day} 天，点一下领取`;
+  return `今天是第 ${state.day} 天`;
 }
 
 export function noteText(state) {

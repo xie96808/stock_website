@@ -2806,6 +2806,7 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 .pvp-id-legend, .pvp-id-note { font-size: 0.72rem; color: var(--mute); }
 .pvp-id-legend span { margin-right: 0.55rem; }
 .pvp-id-table, .pvp-id-trades { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+.pvp-explain .pvp-id-table { margin-top: 0.45rem; }
 .pvp-id-table th, .pvp-id-table td,
 .pvp-id-trades th, .pvp-id-trades td {
   padding: 0.32rem 0.25rem;

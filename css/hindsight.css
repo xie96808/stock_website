@@ -73,7 +73,7 @@
 .hindsight-title-bar {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 0;
 }
 
 .hs-title-group {

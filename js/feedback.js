@@ -35,7 +35,7 @@ function ensureDom() {
       <div class="feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
         <button type="button" class="feedback-close-x" id="feedbackCloseX" aria-label="关闭">×</button>
         <h2 id="feedbackTitle">意见反馈</h2>
-        <p class="feedback-hint">告诉开发者问题或建议。可附带 1–3 张截图（JPEG / PNG / WebP）。</p>
+        <p class="feedback-hint">可附带 1–3 张截图（JPEG / PNG / WebP）。</p>
         <p class="feedback-error" id="feedbackError" hidden></p>
         <label class="feedback-label">反馈内容
           <textarea id="feedbackBody" rows="5" maxlength="4000" placeholder="请描述遇到的问题或想说的话…" required></textarea>

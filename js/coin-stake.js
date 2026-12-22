@@ -238,11 +238,6 @@ export function mountStakePicker(on) {
   if (!picker) return;
   picker.hidden = !on;
   $('fillModeModal')?.classList.toggle('is-stake', !!on); // casino skin for the dialog (css/coin-stake.css)
-  const sub = $('fillModeSub');
-  if (sub) {
-    sub.hidden = !!on; // the picker explains itself; saves a screen's worth of height on phones
-    sub.textContent = '选定成交方式后开始加载；默认仍是次日开盘';
-  }
   const note = $('playModeGuestNote');
   if (note) note.hidden = !!on;
   if (!on) {
