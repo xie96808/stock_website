@@ -1,0 +1,65 @@
+/* Compact paper zoom bar under K-line charts. No caption. */
+.kline-zoom-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 2px;
+  padding: 0 2px;
+  min-height: 36px;
+}
+.kline-zoom-bar[hidden] { display: none !important; }
+.kline-zoom-btn {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1.6px solid var(--line, #3a3530);
+  border-radius: 11px 13px 10px 12px;
+  background: var(--card, #f7f1e6);
+  color: var(--ink, #2c2824);
+  box-shadow: 1.5px 1.5px 0 var(--line, #3a3530);
+  font: 700 1.15rem/1 var(--kaiti, serif);
+  cursor: pointer;
+}
+.kline-zoom-btn:active { transform: translate(1px, 1px); box-shadow: none; }
+.kline-zoom-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+.kline-zoom-range:focus { outline: none; }
+.kline-zoom-range::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 1.4px solid var(--line, #3a3530);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card, #f7f1e6) 70%, #fff);
+}
+.kline-zoom-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 1.6px solid var(--line, #3a3530);
+  border-radius: 8px 7px 8px 7px;
+  background: var(--paper, #f3ead8);
+  box-shadow: 1.5px 1.5px 0 var(--line, #3a3530);
+}
+.kline-zoom-range::-moz-range-track {
+  height: 8px;
+  border: 1.4px solid var(--line, #3a3530);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card, #f7f1e6) 70%, #fff);
+}
+.kline-zoom-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 1.6px solid var(--line, #3a3530);
+  border-radius: 8px 7px 8px 7px;
+  background: var(--paper, #f3ead8);
+  box-shadow: 1.5px 1.5px 0 var(--line, #3a3530);
+}

@@ -205,12 +205,6 @@
 .pvp-mark-legend .is-me { color: #b54646; }
 .pvp-mark-legend .is-opp { color: #2f6fed; }
 
-.pvp-screen .pvp-chart-pan {
-  margin: -0.2rem 0 0.75rem;
-  font-size: 0.78rem;
-  color: var(--mute);
-}
-
 .pvp-back,
 .pvp-btn {
   min-height: 44px;
@@ -430,6 +424,12 @@
   margin: 0.4rem 0 0.75rem;
   padding-left: 1.2rem;
   color: var(--ink);
+}
+#pvpResultCurve:empty,
+#pvpResultGaps:empty {
+  display: none;
+  margin: 0;
+  padding: 0;
 }
 
 .start-screen #pvpEntryCard.lane-duel {
@@ -2691,7 +2691,6 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
 #pvpResultScreen.pvp-result-intraday #pvpResultHoldBox,
 #pvpResultScreen.pvp-result-intraday #pvpResultAnalysis,
 #pvpResultScreen.pvp-result-intraday #pvpResultChart,
-#pvpResultScreen.pvp-result-intraday .pvp-chart-pan,
 #pvpResultScreen.pvp-result-intraday #pvpResultChartError,
 #pvpResultScreen.pvp-result-intraday #pvpResultCurve,
 #pvpResultScreen.pvp-result-intraday #pvpResultGaps {

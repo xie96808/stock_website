@@ -107,6 +107,25 @@ test('slider theme: light/dark paper colours, applied only to the slider', () =>
   assert.equal(attachZoomSliderGrip(chart, { dataZoom: [{ type: 'slider' }] }), null, 'no DOM → no grip');
 });
 
+test('K-line zoom bar keeps the right edge and is wired on every K-line screen', async () => {
+  const { spanFromSlider, sliderFromSpan, windowForSpan } = await import('../js/kline-zoom-bar.js');
+  assert.equal(spanFromSlider(0, 8), 100);
+  assert.equal(spanFromSlider(100, 8), 8);
+  assert.equal(sliderFromSpan(100, 8), 0);
+  assert.deepEqual(windowForSpan(40, 80, 20, 8), [60, 80]);
+  const game = readFileSync(new URL('../js/game.js', import.meta.url), 'utf8');
+  const result = readFileSync(new URL('../js/result.js', import.meta.url), 'utf8');
+  const room = readFileSync(new URL('../js/pvp/room.js', import.meta.url), 'utf8');
+  const pvpResult = readFileSync(new URL('../js/pvp/result.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(game, /bindKlineZoomBar/);
+  assert.match(result, /bindKlineZoomBar/);
+  assert.match(room, /bindKlineZoomBar/);
+  assert.match(pvpResult, /bindKlineZoomBar/);
+  assert.doesNotMatch(html, /滚轮或双指缩放/);
+  assert.doesNotMatch(html, /pvp-chart-pan/);
+});
+
 test('result screen wires the grip and keeps the stock slider as fallback', () => {
   const src = readFileSync(new URL('../js/result.js', import.meta.url), 'utf8');
   assert.match(src, /attachZoomSliderGrip\(chartRefs\.resultChart, option, \{ barCount: fullData\.length \}\)/);

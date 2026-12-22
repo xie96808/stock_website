@@ -3,6 +3,7 @@ import { displayAvatarUrl, getAuthState } from "../auth.js";
 import { ensureEcharts } from "../echarts-loader.js";
 import { coinIconHtml, refreshJiuCoinStatus } from "../jiu-coin.js";
 import { buildKlineOption, relaxPvpMarkers, KLINE_WINDOW } from "../kline-option.js";
+import { bindKlineZoomBar } from "../kline-zoom-bar.js";
 import { Route, prepareScreen, activateScreen, setRouteHash } from "../screen-router.js";
 import {
   formatPpm,
@@ -709,6 +710,7 @@ async function paintChart() {
     });
     chart.setOption(option, { replaceMerge: ["series", "legend", "grid", "xAxis", "yAxis"] });
     relaxPvpMarkers(chart, option.series?.[0]?.markPoint?.data);
+    bindKlineZoomBar(node, chart, { minSpan: 2 });
     chartZoomKey = `${view.matchId}:${bars.length}`;
     chartKey = key;
   } catch {

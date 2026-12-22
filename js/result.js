@@ -5,6 +5,7 @@ import { getSession, selectSettleView } from './game-session.js';
 import { applyChartTheme, onThemeChange, getTheme } from './theme.js';
 import { buildKlineOption } from './kline-option.js';
 import { attachZoomSliderGrip, applySliderTheme } from './zoom-slider-grip.js';
+import { bindKlineZoomBar } from './kline-zoom-bar.js';
 import { generateBSReport, generateBestPoints, generateKlineAnalysis } from './analysis.js';
 import { calcGrade, formatMaxTradeGain } from './analysis-pure.js';
 import { finishCloudGame, updateSaveStatusUi } from './game-sync.js';
@@ -510,6 +511,7 @@ export async function drawResultChart() {
             console.warn('zoom slider grip unavailable', err);
             resultGrip = null;
         }
+        bindKlineZoomBar(chartDom, chartRefs.resultChart, { minSpan: 8 });
         buildPointNavigator(chartRefs.resultChart, histLen, fullData);
     });
 }

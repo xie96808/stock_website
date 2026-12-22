@@ -10,6 +10,7 @@ import { colorReturnHtml, escapeHtml, formatCoin, formatPpm, formatWindow, marks
 import { appendRankProgress, rankTitleWithIcon } from "./profile-battle.js";
 import { pvpFetch, whenAuthReady } from "./transport.js";
 import { loadChunk } from "../chunk-reload.js";
+import { bindKlineZoomBar, setKlineZoomBarHidden } from "../kline-zoom-bar.js";
 import { GIFT_ART, hydrateGiftButton } from "./gift-art.js";
 import { playGiftThrow } from "./gift-throw.js";
 
@@ -166,24 +167,29 @@ function paintAnalysis(view) {
   if (!node) return null;
   if (isUnplayedAbort(view)) {
     node.innerHTML = "";
+    node.hidden = true;
     return null;
   }
   const bars = view?.market?.bars;
   if (!Array.isArray(bars) || !bars.length) {
     node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+    node.hidden = false;
     return null;
   }
   try {
     const built = buildPvpKlineAnalysis(view);
     if (!built) {
       node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+      node.hidden = false;
       return null;
     }
     node.innerHTML = built.html;
+    node.hidden = !built.html;
     return built.bestPoints;
   } catch (err) {
     console.warn("pvp analysis failed", err);
     node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+    node.hidden = false;
     return null;
   }
 }
@@ -208,6 +214,7 @@ async function paintChart(view, bestPoints) {
   const market = view?.market;
   if (!node || !market?.bars?.length) {
     if (node) node.hidden = true;
+    setKlineZoomBarHidden(node, true);
     return;
   }
   const mine = ++paintToken;
@@ -241,6 +248,7 @@ async function paintChart(view, bestPoints) {
     });
     chart.setOption(option, { replaceMerge: ["series"] });
     relaxPvpMarkers(chart, option.series?.[0]?.markPoint?.data);
+    bindKlineZoomBar(node, chart, { minSpan: 2 });
     chart.resize();
     window.setTimeout(() => { if (chart && mine === paintToken) chart.resize(); }, 80);
   } catch (err) {
@@ -248,6 +256,7 @@ async function paintChart(view, bestPoints) {
     if (mine !== paintToken) return;
     if (error) error.hidden = false;
     node.hidden = true;
+    setKlineZoomBarHidden(node, true);
   }
 }
 
@@ -509,12 +518,16 @@ function paintIntradayExtra(view) {
   const root = document.getElementById("pvpIntradayResult");
   const hold = document.getElementById("pvpResultHoldBox");
   const analysis = document.getElementById("pvpResultAnalysis");
-  const pan = document.querySelector("#pvpResultScreen .pvp-chart-pan");
   const curve = document.getElementById("pvpResultCurve");
   const gaps = document.getElementById("pvpResultGaps");
+  const chartNode = document.getElementById("pvpResultChart");
   if (hold) hold.hidden = true;
-  if (analysis) analysis.innerHTML = "";
-  if (pan) pan.hidden = true;
+  if (analysis) {
+    analysis.innerHTML = "";
+    analysis.hidden = true;
+  }
+  if (chartNode) chartNode.hidden = true;
+  setKlineZoomBarHidden(chartNode, true);
   if (curve) curve.replaceChildren();
   if (gaps) gaps.replaceChildren();
   if (!root) return;
@@ -550,16 +563,17 @@ function paintResultBody(view, { celebrate = false } = {}) {
     if (box) box.hidden = true;
   }
   paintIdentity("pvpResult", view);
-  const pan = document.querySelector("#pvpResultScreen .pvp-chart-pan");
   let bestPoints = null;
   if (intraday) {
     paintIntradayExtra(view);
   } else {
     paintReplay(view);
-    if (pan) pan.hidden = isUnplayedAbort(view);
     try { bestPoints = paintAnalysis(view); } catch {
       const node = document.getElementById("pvpResultAnalysis");
-      if (node) node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+      if (node) {
+        node.innerHTML = "<p>复盘分析暂时不可用，胜负和奖励不受影响。</p>";
+        node.hidden = false;
+      }
     }
   }
   wireWin();
