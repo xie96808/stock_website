@@ -53,8 +53,8 @@ test("all six gifts have day+dark art; the four P3 ones keep the emoji glyph box
 test("static markup uses the slots; fallback CSS restores the emoji in the same box", () => {
   const html = readFileSync("index.html", "utf8");
   assert.match(html, /<span class="apk-download-icon" aria-hidden="true"><span class="ea-slot[^"]*ea-apk-phone"/);
-  assert.match(html, /<span class="ctl-label"><span class="ea-slot ea-camera"[^]*?<\/span> 生成分享图<\/span>/);
-  assert.match(html, /<span class="ctl-label"><span class="ea-slot ea-clipboard"[^]*?<\/span> 复制文案<\/span>/);
+  assert.match(html, /onclick="hindsightShare\(\)"[^>]*>[\s\S]*?<span class="ctl-label">保存分享图<\/span>/);
+  assert.match(html, /id="hindsightCopyBtn"[^>]*>[\s\S]*?<span class="ctl-label">复制文案<\/span>/);
   assert.match(html, /href="css\/emoji-art\.css"/);
   const auth = readFileSync("js/auth.js", "utf8");
   assert.equal((auth.match(/\$\{emojiArtHtml\("dice"\)\}<\/button>/g) || []).length, 4);

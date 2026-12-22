@@ -32,6 +32,9 @@ test("PvP result: three icon controls with short labels", () => {
   assert.match(read("css/pvp.css"), /pvp-result-stamp\.svg/);
   assert.match(read("css/pvp.css"), /pvp-result-stamp-save\.svg/);
   assert.match(read("css/pvp.css"), /pvp-result-stamp-share\.svg/);
+  assert.match(read("css/stamp-actions.css"), /pvp-result-stamp-gold\.svg/);
+  assert.match(read("index.html"), /duel-actions stamp-actions/);
+  assert.match(read("index.html"), /ar-actions stamp-actions/);
   assert.match(read("css/pvp.css"), /width: 48px/);
   assert.match(result, /pvp-result-icon-label">再次约战</);
   assert.match(result, /pvp-result-icon-label">保存战绩图</);

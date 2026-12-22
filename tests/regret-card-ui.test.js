@@ -16,7 +16,7 @@ const pos = (needle) => {
 
 test('the card sits between the stats row and the action buttons', () => {
     assert.ok(pos('class="result-stats-grid"') < pos('id="resultRegret"'));
-    assert.ok(pos('id="resultRegret"') < pos('class="result-actions"'));
+    assert.ok(pos('id="resultRegret"') < pos('class="result-actions stamp-actions"'));
     assert.ok(/id="resultRegret"[^>]*\bhidden\b/.test(html), 'hidden until a model exists');
 });
 
@@ -31,7 +31,7 @@ test('the 再来一局 button has a hint slot that setBtnLabel cannot wipe (a si
 });
 
 test('返回首页 at the bottom is gone; the top bar is sticky under the fixed page band', () => {
-    assert.ok(!/onclick="resetGame\(\)"/.test(html.slice(pos('class="result-actions"'), pos('result-share-hint'))));
+    assert.ok(!/onclick="resetGame\(\)"/.test(html.slice(pos('class="result-actions stamp-actions"'), pos('result-share-hint'))));
     assert.match(css, /#resultScreen > \.sg-backbar \{[^}]*position: sticky;/);
     assert.match(css, /top: var\(--result-backbar-top\)/);
     // 58px band on desktop, 62px on phones (css/base.css body::after)
@@ -41,11 +41,12 @@ test('返回首页 at the bottom is gone; the top bar is sticky under the fixed 
     assert.ok(!css.includes('.result-act--primary + .result-act'));
 });
 
-test('the primary button is centered and narrower than the full row', () => {
-    const m = css.match(/#resultScreen \.result-actions \.result-act--primary \{([^}]*)\}/);
-    assert.ok(m, 'rule exists');
-    assert.match(m[1], /justify-self: center/);
-    assert.match(m[1], /width: min\(100%, 300px\) !important/);
+test('the result actions are a centered row of circular stamps', () => {
+    const stamp = read('../css/stamp-actions.css');
+    assert.match(html, /class="result-actions stamp-actions"/);
+    assert.match(stamp, /\.stamp-actions \{[^}]*justify-content: center/);
+    assert.match(stamp, /background-size: 48px 48px !important/);
+    assert.match(html, /id="resultShareImageBtn"[\s\S]*?<span class="ctl-label">保存战绩图<\/span>/);
 });
 
 test('persona name is big and centered like the return rate; the bar animates from 0 and respects reduced motion', () => {
