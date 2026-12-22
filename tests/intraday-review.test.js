@@ -284,29 +284,28 @@ test("commentary heading uses the behavior tag, never the placeholder", () => {
   }
 });
 
-test("sold-early copy follows whether the bounce peaked before 11:30", () => {
-  const morning = Array.from({ length: 238 }, (_, i) => {
-    const px = i < 20 ? 1000 - i : i < 70 ? 980 + (i - 20) * 3 : 1130 - Math.min(40, i - 70);
-    return [Math.round(px), 100];
+test("forum floors use the raw comment lines without rewritten narration", () => {
+  const bars = Array.from({ length: 40 }, (_, i) => {
+    const px = i < 12 ? 1000 - i * 4 : i < 28 ? 952 + (i - 12) * 10 : 1112 - (i - 28);
+    return [px, 80];
   });
-  const afternoon = Array.from({ length: 238 }, (_, i) => {
-    const px = i < 20 ? 1000 - i : i < 180 ? 980 + (i - 20) : 1140;
-    return [Math.round(px), 100];
+  const copy = intradayReviewCommentary({
+    bars, prevCloseCents: 1000, trades: [{ side: "sell", index: 8, priceCents: bars[8][0] }], playerNickname: "复盘测友",
   });
-  const sell = [{ side: "sell", index: 10, priceCents: morning[10][0] }];
-  const am = intradayReviewCommentary({ bars: morning, prevCloseCents: 1000, trades: sell });
-  const pm = intradayReviewCommentary({
-    bars: afternoon, prevCloseCents: 1000, trades: [{ side: "sell", index: 10, priceCents: afternoon[10][0] }],
-  });
-  assert.equal(am.kind, "sold-early");
-  assert.equal(pm.kind, "sold-early");
-  assert.equal(am.comments.length, 3);
-  assert.equal(pm.comments.length, 3);
-  assert.equal(am.body.includes("午后"), false);
-  assert.equal(/没过多久|转头/.test(am.body), true);
-  assert.equal(pm.body.includes("没过多久"), false);
-  assert.equal(pm.body.includes("转头主力反手就拉起来"), false);
-  assert.equal(pm.body.includes("转头人家反手就拉起来"), false);
+  assert.equal(copy.kind, "sold-early");
+  const lines = copy.comments.map((c) => c.text);
+  const allowed = [
+    "先跑了祝兄弟们发财",
+    "都是你们这些人在砸盘，本来要涨停的！",
+    "天天唱多吸引小散进来，散户多的股票会涨吗？不知你是托还是傻？",
+    "憋不住了，再见，外面涨得太好了，这里浪费时间",
+    "今天清掉跑路的，想做T的出了再买回的又要拍大腿了，老老实实放着多好",
+    "买了还唱空的人，是希望亏钱吗？肯定是托",
+  ];
+  for (const line of lines) assert.equal(allowed.includes(line), true, line);
+  assert.equal(copy.body.includes("先撤为敬"), false);
+  assert.equal(copy.body.includes("经典剧本"), false);
+  assert.equal(copy.body.includes("主打一个"), false);
 });
 
 test("zero-trade commentary covers hold-win and hold-drop", () => {
