@@ -28,7 +28,9 @@ test("PvP result: three icon controls with short labels", () => {
   const save = result.indexOf('id="pvpResultShareImage"');
   const friend = result.indexOf('id="pvpResultShareFriend"');
   assert.ok(again > 0 && save > again && friend > save);
-  assert.match(result, /class="ctl ctl-share-save" id="pvpResultShareImage"/);
+  assert.match(result, /class="ctl ctl-share-save pvp-result-icon-btn" id="pvpResultShareImage"/);
+  assert.match(read("css/pvp.css"), /pvp-result-stamp\.svg/);
+  assert.match(read("css/pvp.css"), /width: 48px/);
   assert.match(result, /pvp-result-icon-label">再次约战</);
   assert.match(result, /pvp-result-icon-label">保存战绩图</);
   assert.match(result, /pvp-result-icon-label">分享给朋友</);

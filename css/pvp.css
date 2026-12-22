@@ -2067,35 +2067,41 @@ img.pvp-bot-art[data-bot-art="bot-glitch"] {
   line-height: 1.2;
   white-space: nowrap;
 }
-#pvpResultScreen .pvp-result-icon-btn {
-  flex: 0 0 56px !important;
-  width: 56px;
-  min-width: 56px;
+#pvpResultScreen .pvp-result-icon > .ctl,
+#pvpResultScreen .pvp-result-icon-btn,
+#pvpResultScreen .pvp-result-icon > .ctl-share-save {
+  flex: 0 0 48px !important;
+  width: 48px;
+  min-width: 48px;
   height: 48px;
   min-height: 48px;
   padding: 0;
   border: none;
   background-color: transparent;
-  background-image: url("../assets/controls/ctl-share-save-default.svg?v=20261013s");
+  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222a") !important;
   background-repeat: no-repeat;
   background-position: center;
-  background-size: 100% 100%;
+  background-size: 48px 48px !important;
   color: #fff8ee;
 }
-#pvpResultScreen .pvp-result-icon-btn--again {
-  background-image: url("../assets/controls/ctl-share-save-default.svg?v=20261013s");
-  filter: saturate(1.08);
-}
+#pvpResultScreen .pvp-result-icon > .ctl:active:not(:disabled),
+#pvpResultScreen .pvp-result-icon > .ctl[data-state="press"],
 #pvpResultScreen .pvp-result-icon-btn:active:not(:disabled),
 #pvpResultScreen .pvp-result-icon-btn[data-state="press"] {
-  background-image: url("../assets/controls/ctl-share-save-press.svg?v=20261013s");
+  background-image: url("../assets/controls/pvp-result-stamp-press.svg?v=20261222a") !important;
 }
-#pvpResultScreen .pvp-result-icon-btn svg {
-  width: 26px;
-  height: 26px;
+#pvpResultScreen .pvp-result-icon > .ctl-share-save[data-state="loading"],
+#pvpResultScreen .pvp-result-icon > .ctl-share-save.is-busy {
+  background-image: url("../assets/controls/pvp-result-stamp.svg?v=20261222a") !important;
+}
+#pvpResultScreen .pvp-result-icon-btn svg,
+#pvpResultScreen .pvp-result-icon > .ctl-share-save svg {
+  width: 22px;
+  height: 22px;
+  display: block;
   fill: none;
   stroke: #fff8ee;
-  stroke-width: 2.1;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
