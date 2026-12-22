@@ -73,6 +73,7 @@ const runs = [
   ["node", ["--test", "server/tests/pvp/presence-restart.test.js"]],
   ["node", ["--test", "server/tests/pvp/governance.test.js"]],
   ["node", ["--test", "server/tests/pvp/intraday.test.js"]],
+  ["node", ["--test", "server/tests/pvp/intraday-review.integration.test.js"]],
 ];
 for (const [cmd, args] of runs) {
   const r = spawnSync(cmd, args, { stdio: "inherit" });

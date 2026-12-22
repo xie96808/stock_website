@@ -236,7 +236,8 @@
   max-width: 8.6rem;
 }
 #intradayScreen .intraday-ind-note,
-#intradayScreen .intraday-suggest {
+#intradayScreen .intraday-suggest,
+#pvpResultScreen .intraday-suggest {
   margin: 0 0 8px;
   font-size: 0.82rem;
   line-height: 1.55;
@@ -295,7 +296,8 @@
   width: 100%;
   margin-bottom: 8px;
 }
-#intradayScreen .intraday-review {
+#intradayScreen .intraday-review,
+#pvpResultScreen .intraday-review {
   margin: 10px 0 12px;
   padding: 12px 12px 10px;
   border: var(--border-ink, 1.6px solid var(--line));
@@ -303,8 +305,10 @@
   background: var(--card);
   box-shadow: var(--shadow-nudge, 2px 2px 0 var(--line));
 }
-#intradayScreen .intraday-review[hidden] { display: none !important; }
-#intradayScreen .intraday-review-headline {
+#intradayScreen .intraday-review[hidden],
+#pvpResultScreen .intraday-review[hidden] { display: none !important; }
+#intradayScreen .intraday-review-headline,
+#pvpResultScreen .intraday-review-headline {
   margin: 0 0 10px;
   font-family: var(--kaiti, serif);
   font-size: 1.12rem;
@@ -314,51 +318,62 @@
   color: var(--ink);
   text-align: center;
 }
-#intradayScreen .intraday-review .play-again-btn.ctl {
+#intradayScreen .intraday-review .play-again-btn.ctl,
+#pvpResultScreen .intraday-review .play-again-btn.ctl {
   width: 100% !important;
   height: 48px !important;
   margin-top: 0;
   font-size: 1rem;
 }
-#intradayScreen .intraday-review-toolbar {
+#intradayScreen .intraday-review-toolbar,
+#pvpResultScreen .intraday-review-toolbar {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 8px;
   margin: 0 0 8px;
 }
 #intradayScreen .intraday-review-switch.ctl,
-#intradayScreen .intraday-review-best.ctl {
+#intradayScreen .intraday-review-best.ctl,
+#pvpResultScreen .intraday-review-switch.ctl,
+#pvpResultScreen .intraday-review-best.ctl {
   display: block;
   width: 100%;
   height: 36px;
   margin: 0;
   font-size: 0.86rem;
 }
-#intradayScreen .intraday-review-best.ctl { min-width: 5.6rem; }
-#intradayScreen .intraday-review-grade {
+#intradayScreen .intraday-review-best.ctl,
+#pvpResultScreen .intraday-review-best.ctl { min-width: 5.6rem; }
+#intradayScreen .intraday-review-grade,
+#pvpResultScreen .intraday-review-grade {
   font-family: var(--kaiti, serif);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--ink);
 }
-#intradayScreen .intraday-review-grade.is-up { color: var(--gain-color); }
-#intradayScreen .intraday-review-grid {
+#intradayScreen .intraday-review-grade.is-up,
+#pvpResultScreen .intraday-review-grade.is-up { color: var(--gain-color); }
+#intradayScreen .intraday-review-grid,
+#pvpResultScreen .intraday-review-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
   margin-bottom: 8px;
 }
-#intradayScreen .intraday-review-grid .result-stat {
+#intradayScreen .intraday-review-grid .result-stat,
+#pvpResultScreen .intraday-review-grid .result-stat {
   padding: 8px 6px 7px;
   text-align: center;
 }
-#intradayScreen .intraday-review-grid .result-stat__label {
+#intradayScreen .intraday-review-grid .result-stat__label,
+#pvpResultScreen .intraday-review-grid .result-stat__label {
   margin-bottom: 2px;
   font-size: 0.64rem;
   letter-spacing: 0;
   white-space: nowrap;
 }
-#intradayScreen .intraday-review-grid .result-stat__value {
+#intradayScreen .intraday-review-grid .result-stat__value,
+#pvpResultScreen .intraday-review-grid .result-stat__value {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -367,44 +382,55 @@
   font-size: 0.82rem;
   line-height: 1.25;
 }
-#intradayScreen .intraday-review-pp { font-weight: 800; }
-#intradayScreen .intraday-review-slider {
+#intradayScreen .intraday-review-grid .result-stat__value.neutral,
+#pvpResultScreen .intraday-review-grid .result-stat__value.neutral { color: var(--ink); }
+#intradayScreen .intraday-review-pp,
+#pvpResultScreen .intraday-review-pp { font-weight: 800; }
+#intradayScreen .intraday-review-slider,
+#pvpResultScreen .intraday-review-slider {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 8px;
 }
-#intradayScreen .intraday-review-time {
+#intradayScreen .intraday-review-time,
+#pvpResultScreen .intraday-review-time {
   font-family: var(--mono, ui-monospace, monospace);
   font-size: 0.72rem;
   color: var(--mute);
 }
-#intradayScreen #intradayReviewSlider {
+#intradayScreen #intradayReviewSlider,
+#pvpResultScreen [data-review="slider"] {
   width: 100%;
   margin: 0;
   accent-color: var(--terra);
   height: 28px;
 }
-#intradayScreen .intraday-suggest { margin-top: 4px; }
-#intradayScreen .intraday-suggest-head {
+#intradayScreen .intraday-suggest,
+#pvpResultScreen .intraday-suggest { margin-top: 4px; }
+#intradayScreen .intraday-suggest-head,
+#pvpResultScreen .intraday-suggest-head {
   margin: 0 0 6px;
   font-family: var(--kaiti, serif);
   font-size: 0.92rem;
   letter-spacing: 0.04em;
   color: var(--ink);
 }
-#intradayScreen .intraday-suggest-body {
+#intradayScreen .intraday-suggest-body,
+#pvpResultScreen .intraday-suggest-body {
   margin: 0;
   font-size: 0.82rem;
   line-height: 1.55;
   color: var(--ink);
 }
-#intradayScreen .intraday-guba-thread {
+#intradayScreen .intraday-guba-thread,
+#pvpResultScreen .intraday-guba-thread {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
-#intradayScreen .intraday-guba-floor {
+#intradayScreen .intraday-guba-floor,
+#pvpResultScreen .intraday-guba-floor {
   margin: 0;
   padding: 6px 0 6px 8px;
   border-left: 2px solid color-mix(in srgb, var(--line) 55%, transparent);
@@ -413,36 +439,45 @@
   line-height: 1.5;
   color: var(--ink);
 }
-#intradayScreen .intraday-guba-floor:last-child { border-bottom: 0; }
-#intradayScreen .intraday-guba-nick {
+#intradayScreen .intraday-guba-floor:last-child,
+#pvpResultScreen .intraday-guba-floor:last-child { border-bottom: 0; }
+#intradayScreen .intraday-guba-nick,
+#pvpResultScreen .intraday-guba-nick {
   font-family: var(--kaiti, serif);
   font-weight: 700;
   margin-right: 6px;
 }
 #intradayScreen .intraday-guba-reply,
-#intradayScreen .intraday-guba-op {
+#intradayScreen .intraday-guba-op,
+#pvpResultScreen .intraday-guba-reply,
+#pvpResultScreen .intraday-guba-op {
   margin-right: 4px;
   color: var(--mute);
   font-size: 0.72rem;
 }
-#intradayScreen .intraday-guba-op {
+#intradayScreen .intraday-guba-op,
+#pvpResultScreen .intraday-guba-op {
   padding: 0 5px;
   border: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
   border-radius: 999px;
 }
-#intradayScreen .intraday-guba-text { color: var(--ink); }
-#intradayScreen .intraday-suggest-pro {
+#intradayScreen .intraday-guba-text,
+#pvpResultScreen .intraday-guba-text { color: var(--ink); }
+#intradayScreen .intraday-suggest-pro,
+#pvpResultScreen .intraday-suggest-pro {
   margin-top: 10px;
   padding-top: 8px;
   border-top: 1.4px dashed var(--line);
 }
-#intradayScreen .intraday-suggest-pro p {
+#intradayScreen .intraday-suggest-pro p,
+#pvpResultScreen .intraday-suggest-pro p {
   margin: 0 0 6px;
   font-size: 0.82rem;
   line-height: 1.55;
   color: var(--ink);
 }
-#intradayScreen .intraday-suggest-pro p:last-child { margin-bottom: 0; }
+#intradayScreen .intraday-suggest-pro p:last-child,
+#pvpResultScreen .intraday-suggest-pro p:last-child { margin-bottom: 0; }
 
 #intradayScreen.is-osc .intraday-chart,
 #intradayScreen.is-osc .intraday-settle-chart {

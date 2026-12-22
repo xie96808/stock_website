@@ -201,6 +201,8 @@ test("disconnect does not forfeit; reconnect sees the current minute; clock sett
   assert.notEqual(done.reason, "forfeit");
   const view = readMatchView(db, { matchId, viewerId: a, now: intradayPlaybackEnd(startedAt) + 10 });
   assert.equal(view.status, "settled");
+  assert.equal(view.deepReview.unlocked, false);
+  assert.equal(view.deepReview.price, 20);
   assert.equal(view.identity.stockCode, CODE);
   assert.equal(view.identity.stockName, SECRET);
   assert.equal(view.identity.tradeDate, DATE);

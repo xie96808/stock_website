@@ -9,6 +9,7 @@ import { listLobby, listMyMatches, lobbySummary, readMyStats, readPvpState } fro
 import { blockPlayer, fileReport, listBlocks, unblockPlayer } from "../lib/pvp/reports.js";
 import { forfeitMatch, lockAction, noteHeartbeat, readMatchView } from "../lib/pvp/match.js";
 import { livePayloads, lockIntradayTrade } from "../lib/pvp/intradayMatch.js";
+import { unlockPvpIntradayReview } from "../lib/pvp/intradayReview.js";
 import { giftOptions, listIncoming, sendReaction } from "../lib/pvp/reactions.js";
 import { sendTaunt } from "../lib/pvp/taunts.js";
 import { sendSticker } from "../lib/pvp/stickers.js";
@@ -161,6 +162,15 @@ router.post("/pvp/matches/:id/trades", requireUser, (req, res) => {
     canSell: result.canSell,
     unchanged: result.unchanged === true,
   });
+});
+
+router.post("/pvp/matches/:id/review", requireUser, (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const result = unlockPvpIntradayReview(req.user.id, String(req.params.id || ""));
+  if (result.error) {
+    return fail(res, result.error.status, result.error.code, result.error.message, result.error.details);
+  }
+  return ok(res, result.data, result.status);
 });
 
 router.post("/pvp/matches/:id/forfeit", requireUser, (req, res) => {
