@@ -16,7 +16,6 @@ import {
   createPosition,
   equityCents,
   formatReturnPct,
-  intradaySellAdvice,
   playbackFrame,
   playShouldSettle,
   positionHint,
@@ -34,6 +33,13 @@ import {
 import { reelDigits } from "./coin-stake-pure.js";
 import { INTRADAY_INDICATOR_NOTES } from "./intraday-indicators.js";
 import { buildIntradayOption } from "./intraday-chart.js";
+import {
+  bindIntradayReview,
+  paintIntradayReview,
+  paintIntradaySuggest,
+  resetIntradayReview,
+  reviewChartOverlay,
+} from "./intraday-review.js";
 import { ensureEcharts } from "./echarts-loader.js";
 import { parseApiResponse } from "./auth-http.js";
 import { stakeResultView } from "./coin-stake-pure.js";
@@ -187,6 +193,7 @@ function chartInput(state, showNow) {
     showNow,
     indicator,
     colors: themeColors(),
+    review: showNow ? null : reviewChartOverlay(state),
   };
 }
 
@@ -321,7 +328,9 @@ async function beginRound(round) {
     pos: createPosition(round.prevCloseCents),
     money: null,
     settleError: "",
+    review: null,
   };
+  resetIntradayReview(play);
   prepareScreen(Route.INTRADAY);
   activateScreen(Route.INTRADAY);
   showPlayChrome();
@@ -423,9 +432,21 @@ function paintCoins() {
   }
 }
 
-function paintSettleChart() {
+function paintSettleChart({ merge = false } = {}) {
   if (!play || !settleChart) return;
-  settleChart.setOption(buildIntradayOption(chartInput(play, false)), { notMerge: true });
+  const option = buildIntradayOption(chartInput(play, false));
+  if (merge) {
+    settleChart.setOption({
+      animation: false,
+      animationDurationUpdate: 0,
+      series: [{
+        markPoint: option.series[0].markPoint,
+        markArea: option.series[0].markArea,
+      }],
+    });
+    return;
+  }
+  settleChart.setOption(option, { notMerge: true });
 }
 
 async function revealName() {
@@ -455,14 +476,7 @@ async function paintSettlement() {
   paintStat("intradayHoldReturn", result.holdReturn);
   paintStat("intradayAlphaReturn", result.alpha);
   paintCoins();
-  const suggest = $("intradaySuggest");
-  if (suggest) {
-    suggest.textContent = intradaySellAdvice({
-      bars: play.bars,
-      prevCloseCents: play.pos.prevCloseCents,
-      trades: play.pos.trades,
-    }).text;
-  }
+  paintIntradaySuggest(play);
   syncIndicatorChrome();
   if (chart) {
     chart.dispose();
@@ -470,6 +484,13 @@ async function paintSettlement() {
   }
   if (!settleChart) settleChart = await mountChart("intradaySettleChart");
   paintSettleChart();
+  paintIntradayReview(play, {
+    onChart: () => paintSettleChart({ merge: true }),
+    onSim: (sim) => {
+      if (sim && sim.ok) paintGrade(sim.simulatedResult.tReturn);
+      else paintGrade(result.tReturn);
+    },
+  });
   requestAnimationFrame(() => { if (settleChart) settleChart.resize(); });
 }
 
@@ -525,6 +546,7 @@ export function leaveIntraday() {
   const forfeiting = play && play.phase === "play" ? play.sessionId : null;
   stopClock();
   disposeCharts();
+  resetIntradayReview(play);
   play = null;
   busy = false;
   if (forfeiting) void postForfeit(forfeiting);
@@ -860,6 +882,20 @@ export function initIntraday() {
   }
   window.addEventListener("pagehide", () => {
     if (play && play.phase === "play" && play.sessionId) void postForfeit(play.sessionId);
+  });
+  bindIntradayReview({
+    getPlay: () => play,
+    onChart: () => paintSettleChart({ merge: true }),
+    onSim: (sim) => {
+      if (!play) return;
+      if (sim && sim.ok) paintGrade(sim.simulatedResult.tReturn);
+      else {
+        const close = barCloseCents(play.bars, INTRADAY_BAR_COUNT - 1);
+        const local = settleIntraday(play.pos, close);
+        const actual = play.money && Number.isFinite(play.money.tReturn) ? play.money.tReturn : local.tReturn;
+        paintGrade(actual);
+      }
+    },
   });
   leveragePick = loadLeverage();
 }
