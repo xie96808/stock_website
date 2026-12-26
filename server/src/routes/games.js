@@ -12,6 +12,7 @@ import {
 } from "../lib/games.js";
 import { getGameState, appendDecision } from "../lib/gameProtocol.js";
 import { rewindGame } from "../lib/gameRewind.js";
+import { listArchive, setFavorite } from "../lib/personalArchive.js";
 import { annotateReviews } from "../lib/gameReview.js";
 import { getDatasetMeta, ensureDatasetLoaded } from "../lib/dataset.js";
 import { RULE_VERSION, FILL_MODES } from "../../../shared/rules.js";
@@ -110,6 +111,19 @@ router.get("/games/:id", requireUserOrGuest, (req, res) => {
     return fail(res, result.error.status, result.error.code, result.error.message);
   }
   return ok(res, result.data, result.status);
+});
+
+router.get("/me/archive", requireUser, (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const result = listArchive(req.user.id, req.query);
+  if (result.error) return fail(res, result.error.status, result.error.code, result.error.message);
+  return ok(res, result.data);
+});
+
+router.post("/me/archive/:source/:id/favorite", requireUser, (req, res) => {
+  const result = setFavorite(req.user.id, req.params.source, req.params.id, req.body?.starred);
+  if (result.error) return fail(res, result.error.status, result.error.code, result.error.message);
+  return ok(res, result.data);
 });
 
 router.get("/me/games", requireUser, (req, res) => {

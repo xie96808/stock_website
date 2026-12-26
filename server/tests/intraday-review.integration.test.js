@@ -189,3 +189,50 @@ test("review purchase does not change the intraday board or WEEK_NET_REASONS", a
   assert.equal(after.json.data.myNet, before.json.data.myNet);
   assert.equal(after.json.data.myGameCount, before.json.data.myGameCount);
 });
+
+test("personal archive: owner-only, pinned replay, one payment, bookmarks and pagination", async () => {
+  const auth = await register("history"+Date.now().toString(36));
+  const {id, settled} = await settledSession(auth);
+  const uid = auth.user.id;
+  const path = "/api/v1/me/archive";
+  const detail = "/api/v1/intraday/sessions/"+id;
+  const favorite = (user,starred) => api(path+"/intraday/"+id+"/favorite",{method:"POST",csrf:user.csrfToken,body:{starred}});
+  const before = getJiuCoinBalance(uid);
+  const first = await api(path+"?tab=intraday");
+  assert.equal(first.status,200,JSON.stringify(first.json));
+  assert.equal(first.json.data.stats.net,settled.net);
+  assert.equal(first.json.data.stats.count,1);
+  assert.equal(first.json.data.stats.trades,1);
+  assert.equal(first.json.data.items[0].owned,false);
+  assert.equal((await api(detail)).json.data.unlocked,false);
+  assert.equal(getJiuCoinBalance(uid),before);
+  assert.equal((await favorite(auth,true)).status,200);
+  assert.equal((await favorite(auth,true)).status,200);
+  assert.equal((await api(path+"?filter=starred")).json.data.items.length,1);
+  assert.equal((await unlock(auth,id)).status,200);
+  assert.equal((await api(path+"?filter=owned")).json.data.items[0].gameId,id);
+  const replay = await api(detail);
+  assert.equal(replay.json.data.unlocked,true);
+  assert.equal(replay.json.data.bars.length,238);
+  assert.equal(replay.json.data.pos.trades[0].priceCents,1300);
+  assert.equal(getJiuCoinBalance(uid),before-20);
+  assert.equal(ledger(uid).length,1);
+  const db = openDb();
+  db.prepare("UPDATE intraday_sessions SET archive_bars=NULL WHERE id=?").run(id);
+  assert.equal((await api(detail)).json.data.unlocked,true);
+  assert.equal((await favorite(auth,false)).status,200);
+  assert.equal((await api(path+"?filter=starred")).json.data.items.length,0);
+  const insert = db.prepare(`INSERT INTO intraday_sessions
+    (id,user_id,idempotency_key,code,trade_date,stock_name,prev_close_cents,stake,status,payout,created_ms,settled_at)
+    VALUES (?,?,?,'000001','2026-12-02','测试',1000,100,'forfeited',0,0,datetime('now'))`);
+  for (let i=0;i<22;i++) insert.run("page"+i,uid,"p"+i);
+  const one=(await api(path)).json.data;
+  const two=(await api(path+"?cursor="+one.nextCursor)).json.data;
+  assert.equal(new Set([...one.items,...two.items].map(g=>g.gameId)).size,23);
+  assert.equal(two.nextCursor,null);
+  assert.equal((await api(path+"?cursor=bad")).status,400);
+  const other = await register("other"+Date.now().toString(36));
+  assert.equal((await api(detail)).status,404);
+  assert.equal((await favorite(other,true)).status,404);
+  assert.equal((await api(path)).json.data.stats.count,0);
+});
