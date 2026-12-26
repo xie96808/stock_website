@@ -642,7 +642,7 @@
                             <strong id="pvpSelfName"></strong>
                             <div><span id="pvpSelfRank"></span> · <span id="pvpSelfBalance"></span></div>
                         </div>
-                        <button type="button" class="duel-tool" id="pvpStatsOpen" aria-haspopup="dialog"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 25C10 24 10 21 10 16L10 7C10 3 6 3 5 6L5 10H10M8 4L24 4Q28 4 27 10L27 20M4 21L22 21Q22 28 26 27L8 28Q4 28 4 21ZM22 21Q22 27 25 27Q28 27 27 20M14 10H23M14 15L21 15"/></svg>战绩</button>
+                        <button type="button" class="duel-tool" id="pvpStatsOpen"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 25C10 24 10 21 10 16L10 7C10 3 6 3 5 6L5 10H10M8 4L24 4Q28 4 27 10L27 20M4 21L22 21Q22 28 26 27L8 28Q4 28 4 21ZM22 21Q22 27 25 27Q28 27 27 20M14 10H23M14 15L21 15"/></svg>战绩</button>
                         <button type="button" class="duel-tool" id="pvpCosmeticsBtn" data-cosmetic-entry data-cosmetic-open hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5Q16 13 21 5L30 10L26 17L22 15L23 28Q16 29 9 28L10 15L6 17L2 10ZM13 6Q16 8 19 6M18 14H21"/></svg>装扮</button>
                     </div>
                     <div id="pvpInbound"></div>
@@ -701,12 +701,6 @@
                             <button type="button" class="stamp-btn stamp-btn--red" id="pvpShareBtn" hidden aria-label="更多分享"><svg viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M6.2 16.4c4.6-1.8 10.2-4.6 16.8-8.2-1.6 5.4-3.4 10.8-5.2 15.4-1.4-2.6-2.8-4.8-4.4-6.8-2.4-.4-4.8-.8-7.2-1.4z"/><path d="M13.4 17.2c2.6-2.4 5.8-5.4 9.6-8.6"/><path d="M13.4 17.2l-.6 5.2 3.2-2.4"/></svg><span class="ctl-label">更多分享</span></button>
                         </div>
                         <p id="pvpShareNote" role="status"></p>
-                    </div>
-                    <div id="duelStats" hidden>
-                        <div id="pvpLobbyMe" class="pvp-dossier" hidden></div>
-                        <p id="pvpLobbyBalance" class="pvp-dossier-balance"></p>
-                        <button type="button" class="duel-menu" id="duelHistory"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 25C10 24 10 21 10 16L10 7C10 3 6 3 5 6L5 10H10M8 4L24 4Q28 4 27 10L27 20M4 21L22 21Q22 28 26 27L8 28Q4 28 4 21ZM22 21Q22 27 25 27Q28 27 27 20M14 10H23M14 15L21 15"/></svg>对战档案</button>
-                        <button type="button" class="duel-menu" data-cosmetic-entry data-cosmetic-open hidden><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5Q16 13 21 5L30 10L26 17L22 15L23 28Q16 29 9 28L10 15L6 17L2 10ZM13 6Q16 8 19 6M18 14H21"/></svg>对战装扮 · 表情与出场特效</button>
                     </div>
                     <div id="duelRules" hidden>
                         <div class="pvp-hub-about">
@@ -985,26 +979,6 @@
                     </div>
                     <button type="button" class="pvp-btn pvp-btn-primary ctl ctl-primary" id="pvpWinOk" data-ctl-kind="primary" data-state="default"><span class="ctl-label">知道了</span></button>
                 </div>
-            </div>
-        </section>
-
-        <section class="pvp-screen" id="pvpHistoryScreen">
-            <div class="pvp-wrap">
-                <div class="sg-backbar" data-sg-back="pvp-history"></div>
-                <div class="pvp-head">
-                    <h2>对战档案</h2>
-                </div>
-                <p>战绩只对你自己可见。</p>
-                <div id="pvpStats"></div>
-                <p id="pvpHistoryEmpty" hidden>尚无战绩</p>
-                <button type="button" class="pvp-details-toggle ctl ctl-secondary" id="pvpHistoryToggle" data-ctl-kind="secondary" data-state="default" aria-expanded="false" aria-controls="pvpHistoryFold" hidden><span class="ctl-label">战绩详情<span class="pvp-details-glyph" aria-hidden="true">▾</span></span></button>
-                <div class="pvp-details-fold" id="pvpHistoryFold" data-open="false">
-                    <div class="pvp-details-fold-inner">
-                        <div id="pvpHistoryList"></div>
-                    </div>
-                </div>
-                <h3>我的屏蔽</h3>
-                <div id="pvpBlockList"></div>
             </div>
         </section>
 

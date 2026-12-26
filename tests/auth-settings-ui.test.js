@@ -29,6 +29,8 @@ test("feedback modal sits above auth settings", () => {
 
 test("settings no longer injects 打开对战档案 button", () => {
   assert.equal(profileBattle.includes("打开对战档案"), false);
+  assert.match(profileBattle, /我的战绩/);
+  assert.match(profileBattle, /showMyGames/);
 });
 
 test("feedback escape uses capture so auth does not steal it", () => {
