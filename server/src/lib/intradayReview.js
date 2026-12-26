@@ -1,6 +1,7 @@
 /**
  * 分时局深度复盘解锁：每局一次，20 币。只记账，不改结算与榜单。
  */
+import { archiveIntraday } from "./intraday.js";
 import { openDb } from "../db/connection.js";
 import { getJiuCoinBalance, insertJiuCoinLedger } from "./jiuCoin.js";
 import { withImmediate } from "./pvp/tx.js";
@@ -33,6 +34,9 @@ export function unlockIntradayReview(userId, sessionId, db = openDb()) {
     return { error: { status: 422, code: "NO_TRADES", message: "这局没有买卖，不能复盘" } };
   }
 
+  // Legacy sessions lack a pinned chart: verify it before charging for a replay.
+  const legacy = row.archive_bars ? null : archiveIntraday(userId, sessionId, db);
+  if (legacy?.error) return legacy;
   try {
     const out = withImmediate(db, () => {
       const existing = db.prepare(`SELECT session_id FROM intraday_reviews WHERE session_id = ?`).get(row.id);
@@ -46,6 +50,8 @@ export function unlockIntradayReview(userId, sessionId, db = openDb()) {
           balance,
         };
       }
+      if (legacy) db.prepare("UPDATE intraday_sessions SET archive_bars=? WHERE id=? AND archive_bars IS NULL")
+        .run(JSON.stringify(legacy.data.bars), row.id);
       const after = balance - INTRADAY_REVIEW_PRICE;
       db.prepare(
         `INSERT INTO intraday_reviews (session_id, user_id, price) VALUES (?, ?, ?)`

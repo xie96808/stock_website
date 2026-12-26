@@ -296,7 +296,9 @@ export function parseIntradayTrades(body) {
 }
 
 function replayTrades(row, trades) {
-  const day = readIntradayDay(intradayDataDir(), row.code, row.trade_date);
+  const day = row.archive_bars
+    ? {prev:row.prev_close_cents, bars:JSON.parse(row.archive_bars)}
+    : readIntradayDay(intradayDataDir(), row.code, row.trade_date);
   if (!day || day.prev !== row.prev_close_cents) return { missing: true };
   let pos = createPosition(row.prev_close_cents);
   for (const t of trades) {
@@ -307,7 +309,26 @@ function replayTrades(row, trades) {
   }
   const close = barCloseCents(day.bars, day.bars.length - 1);
   const result = settleIntraday(pos, close);
-  return { result, ppm: intradayReturnPpm(result.tReturn) };
+  return { result, ppm: intradayReturnPpm(result.tReturn), bars: day.bars, pos };
+}
+
+// This read path never creates a session, invokes settlement, or moves coins.
+export function archiveIntraday(userId, id, db = openDb()) {
+  const row = db.prepare("SELECT * FROM intraday_sessions WHERE id=? AND user_id=? AND status='settled'").get(id,userId);
+  if (!row) return {error:{status:404,code:"NOT_FOUND",message:"没有这局已结算的分时战绩"}};
+  let replay;
+  try {
+    const { trades } = parseIntradayTrades({ trades: JSON.parse(row.trades_json) });
+    if (trades) replay = replayTrades(row, trades);
+  } catch { /* A removed or corrupt historical pack is not a valid replay. */ }
+  if (!replay?.result || replay.ppm !== row.return_ppm || replay.bars.length !== INTRADAY_BAR_COUNT) {
+    return {error:{status:409,code:"HISTORY_UNAVAILABLE",message:"历史行情缺失或与原结算不符，暂时无法回看"}};
+  }
+  const unlocked = !!db.prepare("SELECT 1 FROM intraday_reviews WHERE session_id=? AND user_id=?").get(id,userId);
+  return {status:200,data:{
+    ...settledPayload(row, getJiuCoinBalance(userId,db), true, replay.result),
+    bars: replay.bars, pos: replay.pos, unlocked,
+  }};
 }
 
 function owned(row, userId) {
@@ -347,9 +368,9 @@ export function settleIntradaySession(userId, sessionId, trades, db = openDb()) 
     const paid = db.transaction(() => {
       const info = db.prepare(
         `UPDATE intraday_sessions
-         SET status = 'settled', trades_json = ?, return_ppm = ?, profit = ?, fee = ?, payout = ?, settled_at = datetime('now')
+         SET status = 'settled', archive_bars = ?, trades_json = ?, return_ppm = ?, profit = ?, fee = ?, payout = ?, settled_at = datetime('now')
          WHERE id = ? AND user_id = ? AND status = 'open'`
-      ).run(JSON.stringify(trades), replayed.ppm, money.profit, money.fee, money.payout, sessionId, userId);
+      ).run(JSON.stringify(replayed.bars), JSON.stringify(trades), replayed.ppm, money.profit, money.fee, money.payout, sessionId, userId);
       if (info.changes !== 1) return { raced: true };
       if (money.payout > 0) {
         const cur = getJiuCoinBalance(userId, db);

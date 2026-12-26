@@ -14,6 +14,7 @@
  * 「返回」, so js/back-handler.js (Android / browser back key) presses it first.
  */
 
+import { initP4Controls } from './controls-p4.js';
 import { getSession } from './game-session.js';
 
 export const HOME = Object.freeze({ id: 'home', label: '首页' });
@@ -21,6 +22,9 @@ export const SHEET = Object.freeze({ id: 'sheet', label: '玩法选择' });
 
 /** Pure: which exits does a page offer? ctx = { origin?, gameKind? } */
 export function backSpecFor(key, ctx = {}) {
+    if (ctx.origin === 'archive' && (key === 'intraday-result' || key === 'pvp-result')) {
+        return { parent: {id: 'archive', label: '我的战绩'}, home: true };
+    }
     switch (key) {
         case 'academy':
         case 'hindsight':
@@ -83,6 +87,11 @@ export function captureOrigin(key, { force = false } = {}) {
     const el = typeof document !== 'undefined' ? document.getElementById(screenId) : null;
     const alreadyOpen = !!(el && el.classList.contains('active'));
     if (!alreadyOpen || force) origins[key] = detectOrigin();
+    refreshBackBar(key);
+}
+
+export function setArchiveParent(key, enabled) {
+    origins[key] = enabled ? 'archive' : null;
     refreshBackBar(key);
 }
 
@@ -163,6 +172,10 @@ export async function goTo(key, targetId) {
     const w = window;
     if (targetId === 'home') return leaveToHome(key);
     switch (targetId) {
+        case 'archive':
+            if (key === 'intraday-result') w.leaveIntraday?.();
+            if (key === 'pvp-result') (await import('./pvp/result.js')).releasePvpResult();
+            return w.showMyGames({resume: true});
         case 'academy':
             return w.backToAcademyLanding();
         case 'chapters':
@@ -215,6 +228,7 @@ function renderBar(bar) {
         nodes.push(home);
     }
     bar.replaceChildren(...nodes);
+    initP4Controls(bar);
 }
 
 /** Fill every empty `.sg-backbar[data-sg-back]` under `root`. */

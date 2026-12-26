@@ -302,6 +302,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim, root, unlockUrl } 
       unlock.disabled = true;
       try {
         const res = await postUnlock(play, unlockUrl);
+        if (getPlay() !== play) return;
         play.review = play.review || {};
         play.review.unlocked = true;
         const input = {

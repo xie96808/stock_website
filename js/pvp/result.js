@@ -1,3 +1,4 @@
+import { setArchiveParent } from "../nav-back.js";
 import { setPvpAvatar } from "./bot-art.js";
 import { displayAvatarUrl, getAuthState, openAuthModal, showToast } from "../auth.js";
 import { showStampToast } from "../controls.js";
@@ -680,7 +681,9 @@ function syncHeaderBalance(view) {
   try { refreshJiuCoinStatus()?.catch?.(() => {}); } catch { /* chrome refresh is best effort */ }
 }
 
-export function showPvpResult(view, { celebrate = false } = {}) {
+export function showPvpResult(view, { celebrate = false, fromArchive = false } = {}) {
+  setArchiveParent("pvp-result", fromArchive);
+  if (fromArchive) window.scrollTo(0,0);
   destroyChart();
   shown = view || null;
   syncHeaderBalance(view);

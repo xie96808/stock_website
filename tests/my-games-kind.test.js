@@ -26,3 +26,19 @@ test("review button: hidden when unsupported, priced when not owned, 重看 when
   assert.deepEqual(reviewButtonCopy({ supported: true, owned: { route: true, hold: false } }), { label: "重看复盘", owned: true });
   assert.deepEqual(reviewButtonCopy({ supported: true, owned: { route: true, hold: true } }), { label: "重看复盘 · 含死拿", owned: true });
 });
+
+test("archive rows escape names, distinguish paid, free-to-view and forfeited",async()=>{
+  const {archiveRow} = await import("../js/my-games.js");
+  const game = {gameId:"a",source:"intraday",gameKind:"intraday",stockName:"<b>",status:"settled",net:20};
+  assert.match(archiveRow(game),/查看分时/);
+  assert.match(archiveRow({...game,owned:true}),/重看复盘/);
+  assert.doesNotMatch(archiveRow({...game,status:"forfeited"}),/data-open/);
+  assert.match(archiveRow({...game,source:"pvp"}),/对战 · &lt;b&gt;/);
+});
+
+test("archive uses the project coin glyph for net, stake, payout and review price", async () => {
+  const {archiveRow}=await import("../js/my-games.js");
+  const row=archiveRow({source:"intraday",gameKind:"intraday",stake:{amount:500,payout:520},net:20});
+  assert.equal((row.match(/data-coin-art=/g)||[]).length,3);
+  assert.match(archiveRow({source:"day",gameKind:"classic",review:{supported:true}}),/data-coin-art=/);
+});

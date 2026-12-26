@@ -1,3 +1,5 @@
+import { unitIconsHtml, coinAmountHtml } from "./unit-icons.js";
+import { setArchiveParent } from "./nav-back.js";
 /**
  * 韭币局（分时）— phone play screen.
  * Reuses the existing header, back bar, progress shell, and buy/sell shells.
@@ -35,6 +37,7 @@ import { INTRADAY_INDICATOR_NOTES } from "./intraday-indicators.js";
 import { buildIntradayOption } from "./intraday-chart.js";
 import {
   bindIntradayReview,
+  ensureReviewUnlocked,
   paintIntradayReview,
   paintIntradaySuggest,
   resetIntradayReview,
@@ -264,6 +267,9 @@ function showPlayChrome() {
 }
 
 function showSettleChrome() {
+  setArchiveParent("intraday-result", !!play?.fromArchive);
+  const back = $("intradayBackModes")?.querySelector(".ctl-label");
+  if (back) back.textContent = play?.fromArchive ? "返回我的战绩" : "返回选择玩法";
   const screen = $("intradayScreen");
   if (screen) {
     screen.classList.remove("is-playing");
@@ -414,7 +420,7 @@ function paintCoins() {
   if (grid) grid.hidden = false;
   if (box) {
     box.hidden = false;
-    box.textContent = view.headline;
+    box.innerHTML = unitIconsHtml(view.headline);
   }
   const profitTone = money.profit > 0 ? "positive" : money.profit < 0 ? "negative" : "";
   const netTone = view.net > 0 ? "positive" : view.net < 0 ? "negative" : "";
@@ -424,7 +430,7 @@ function paintCoins() {
   if (feeNote) {
     if (money.fee > 0) {
       feeNote.hidden = false;
-      feeNote.textContent = `盈利抽 10%，手续费 ${money.fee} 韭币`;
+      feeNote.innerHTML = `盈利抽 10%，手续费 ${coinAmountHtml(money.fee)}`;
     } else {
       feeNote.hidden = true;
       feeNote.textContent = "";
@@ -492,6 +498,29 @@ async function paintSettlement() {
     },
   });
   requestAnimationFrame(() => { if (settleChart) settleChart.resize(); });
+}
+
+// Read-only historical view: no create, payout, settlement retry or coin animation.
+export async function openArchivedIntraday(data) {
+  if (play?.phase === "play" || play?.phase === "settling") throw new Error("请先完成当前分时对局");
+  if (!barsLookValid(data.bars) || !data.pos || data.status !== "settled") throw new Error("分时记录不完整");
+  await ensureEcharts();
+  if (!$("myGamesScreen")?.classList.contains("active")) return;
+  disposeCharts();
+  play = {
+    phase: "settled", fromArchive: true, sessionId: data.id, stake: data.stake,
+    session: {code: data.code, date: data.date, prevCloseCents: data.prevCloseCents},
+    bars: data.bars, pos: data.pos, index: INTRADAY_BAR_COUNT - 1,
+    progress: INTRADAY_BAR_COUNT, money: data, settleError: "",
+    review: data.unlocked && data.pos.trades.length ? {unlocked:true} : null,
+  };
+  ensureReviewUnlocked(play);
+  prepareScreen(Route.INTRADAY);
+  activateScreen(Route.INTRADAY);
+  resizeHook = () => settleChart?.resize();
+  window.addEventListener("resize", resizeHook);
+  await paintSettlement();
+  window.scrollTo(0,0);
 }
 
 async function requestSettle() {
@@ -841,7 +870,9 @@ export function initIntraday() {
   if (again) again.addEventListener("click", () => { busy = false; openIntradayStake(); });
   if (back) {
     back.addEventListener("click", () => {
+      const history = play?.fromArchive;
       leaveIntraday();
+      if (history) return window.showMyGames({resume:true});
       if (typeof window.showPlayModes === "function") window.showPlayModes();
     });
   }
@@ -873,7 +904,7 @@ export function initIntraday() {
   const retry = $("intradaySettleRetry");
   if (retry) {
     retry.addEventListener("click", async () => {
-      if (!play || play.phase !== "settled") return;
+      if (!play || play.fromArchive || play.phase !== "settled") return;
       retry.disabled = true;
       await requestSettle();
       retry.disabled = false;

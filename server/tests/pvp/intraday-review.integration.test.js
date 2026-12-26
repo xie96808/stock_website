@@ -302,3 +302,25 @@ test("review purchase does not enter WEEK_NET_REASONS", () => {
   const view = readMatchView(openDb(), { matchId: "missing", viewerId: 1, now: Date.now() });
   assert.equal(view, null);
 });
+
+test("archive keeps PvP reviews and favorites private to the purchasing seat", async () => {
+  const {a,b,matchId}=await settledMatch({now:NOW+1_400_000});
+  const owner=await login(a);
+  const history="/api/v1/me/archive?tab=pvp";
+  const first=await api(history);
+  assert.equal(first.status,200,JSON.stringify(first.json));
+  assert.equal(first.json.data.items[0].gameId,matchId);
+  assert.equal(first.json.data.items[0].owned,false);
+  assert.equal(first.json.data.items[0].tradeCount,2);
+  assert.equal((await unlock(owner,matchId)).status,200);
+  const mark=await api("/api/v1/me/archive/pvp/"+matchId+"/favorite",{method:"POST",csrf:owner.csrfToken,body:{starred:true}});
+  assert.equal(mark.status,200);
+  for (const filter of ["owned","starred"]) {
+    assert.equal((await api(history+"&filter="+filter)).json.data.items.length,1);
+  }
+  await login(b);
+  const other=(await api(history)).json.data.items[0];
+  assert.equal(other.starred,false);
+  assert.equal(other.owned,false);
+  assert.equal(other.tradeCount,1);
+});

@@ -149,3 +149,76 @@
 }
 .my-games-stats-note { margin: 0.4rem 0 0.2rem; font-size: 0.78rem; line-height: 1.5; opacity: 0.7; }
 .my-games-stats-note:empty { display: none; }
+
+/* Personal archive — use ink tabs and the existing paper statistics cards. */
+.archive-tabs, .archive-pager, .archive-actions {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+.archive-tabs { margin: 0 0 .85rem; border-bottom: 1px solid var(--line); }
+.archive-tabs button, .my-games-filters button, .archive-actions [data-star], .archive-pager button {
+  background: transparent;
+  border: 0;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font: bold .94rem var(--kaiti);
+  min-height: 40px;
+  padding: 0 .25rem;
+}
+.archive-tabs button { flex: 1; border-bottom: 3px solid transparent; }
+.archive-tabs button[aria-pressed="true"] { color: var(--terra); border-color: currentColor; }
+.my-games-filters button[aria-pressed="true"] {
+  border: 1px solid currentColor;
+  border-radius: 7px 10px 6px 9px;
+  color: var(--terra);
+}
+#myGamesScreen .my-games-filters { gap: .38rem; margin: .65rem 0; }
+#myGamesRefreshBtn { margin-left: auto; }
+#myGamesFillMode[hidden], .archive-pager[hidden] { display: none !important; }
+#myGamesFillMode { min-width: 0; font-size: .8rem; padding: .4rem 1.5rem .4rem .45rem; }
+#myGamesScreen .my-games-stats { margin-bottom: .5rem; gap: .4rem; }
+#myGamesScreen .stat-card { text-align: center; min-width: 0; padding: .65rem .2rem; }
+#myGamesScreen .stat-card strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.my-game-main strong { min-width: 0; overflow-wrap: anywhere; }
+.my-game-main .ret { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.archive-actions { margin-top: .4rem; border-top: 1px dashed var(--line); flex-wrap: wrap; }
+.archive-actions small { font-size: .73rem; color: var(--ink-soft); }
+.archive-actions [data-star] { font-size: 1.45rem; margin-left: auto; min-width: 38px; }
+.archive-actions [data-star][aria-pressed="true"] { color: #bf7e12; }
+.archive-actions .my-game-review { margin-top: 0; min-height: 34px; font-family: var(--kaiti); }
+.archive-pager { justify-content: center; margin-top: 1rem; gap: 1.4rem; }
+.archive-pager button:disabled { opacity: .45; }
+@media (min-width: 375px) {
+  #myGamesScreen .my-games-stats { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+
+/* A single paper frame surrounds the archive; the title uses the small ink plaque. */
+#myGamesScreen { padding-inline: clamp(4px, 1.2vw, 14px); }
+#myGamesScreen .my-games-wrap {
+  box-sizing: border-box;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 16px 22px 15px 19px;
+  padding: 14px clamp(12px, 3vw, 22px) 22px;
+}
+#myGamesScreen .my-games-head h2 {
+  display: inline-block;
+  padding: .45rem 1.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 9px 13px 10px 12px;
+  font: bold 1.35rem var(--kaiti);
+  letter-spacing: .12em;
+  margin: 0;
+}
+html:not([data-theme="dark"]) #myGamesScreen .my-games-wrap {
+  border-image: var(--p4-card) 24 fill / 14px / 0 stretch;
+}
+html:not([data-theme="dark"]) #myGamesScreen .my-games-head h2 {
+  border-image: var(--p4-card-sm-em) 12 fill / 8px / 0 stretch;
+}
+#myGamesScreen .my-games-head { margin-bottom: .4rem; }
+#myGamesScreen .sg-backbar { margin-bottom: .25rem; }
+#myGamesScreen .u-amt { vertical-align: middle; gap: .15em; }
+#myGamesScreen .stat-card .u-amt { white-space: normal; max-width: 100%; }
+#myGamesScreen .stat-card .jiu-price-num { min-width: 0; overflow-wrap: anywhere; }

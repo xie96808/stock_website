@@ -4,6 +4,7 @@ import { ok, fail } from "../lib/http.js";
 import { config } from "../lib/config.js";
 import { checkCreateGameLimits, rateLimitFail } from "../lib/rateLimit.js";
 import {
+  archiveIntraday,
   createIntradaySession,
   forfeitIntradaySession,
   parseIntradayStake,
@@ -74,6 +75,13 @@ router.post("/intraday/sessions/:id/forfeit", requireUser, (req, res) => {
     return fail(res, result.error.status, result.error.code, result.error.message, result.error.details);
   }
   return ok(res, result.data, result.status);
+});
+
+router.get("/intraday/sessions/:id", requireUser, (req, res) => {
+  res.set("Cache-Control", "private, no-store");
+  const result = archiveIntraday(req.user.id, req.params.id);
+  if (result.error) return fail(res, result.error.status, result.error.code, result.error.message);
+  return ok(res, result.data);
 });
 
 router.post("/intraday/sessions/:id/review", requireUser, (req, res) => {
