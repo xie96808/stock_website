@@ -27,58 +27,96 @@
   cursor: pointer;
 }
 .my-games-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.6rem;
-  margin-bottom: 1rem;
+  display: block;
+  margin-bottom: 0.7rem;
 }
-.stat-card {
-  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
-  border-radius: 12px;
-  padding: 0.7rem 0.75rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  font-size: 0.8rem;
-}
-.stat-card strong { font-size: 1.05rem; }
 .my-games-filters {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.4rem;
   align-items: center;
-  margin-bottom: 0.85rem;
+  margin-bottom: 0.7rem;
   flex-wrap: wrap;
 }
-.my-games-list { display: flex; flex-direction: column; gap: 0.55rem; }
+.my-games-list { display: flex; flex-direction: column; gap: 0.62rem; }
 .my-game-item {
-  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
-  border-radius: 12px;
-  padding: 0.75rem 0.85rem;
+  position: relative;
+  overflow: hidden;
+  border: 1.6px solid var(--line);
+  border-radius: 13px 17px 12px 15px;
+  padding: 0.72rem 0.78rem 0.55rem 0.95rem;
+  background: var(--card);
+  box-shadow: 1.5px 1.5px 0 color-mix(in srgb, var(--line) 55%, transparent);
 }
+.my-game-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: color-mix(in srgb, var(--ink) 28%, var(--paper));
+}
+.my-game-item.is-win::before { background: var(--gain-color, #e05252); }
+.my-game-item.is-loss::before { background: var(--loss-color, #3db86a); }
+.my-game-stamp {
+  position: absolute;
+  top: 0.55rem;
+  right: 5.6rem;
+  width: 1.7rem;
+  height: 1.7rem;
+  display: grid;
+  place-items: center;
+  border: 1.6px solid currentColor;
+  border-radius: 50% 46% 52% 44%;
+  font: 700 0.82rem var(--kaiti);
+  transform: rotate(-12deg);
+  opacity: 0.78;
+  pointer-events: none;
+}
+.my-game-stamp.is-win { color: var(--gain-color, #e05252); }
+.my-game-stamp.is-loss { color: var(--loss-color, #3db86a); }
+.my-game-stamp.is-flat { color: var(--ink-soft); }
 .my-game-main {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
   align-items: baseline;
+  padding-right: 1.7rem;
 }
-.my-game-main .code { opacity: 0.65; font-weight: 500; font-size: 0.85em; }
-.my-game-main .ret.pos { color: #e05252; }
-.my-game-main .ret.neg { color: #3db86a; }
-.my-game-meta { margin-top: 0.35rem; font-size: 0.8rem; opacity: 0.7; }
-.my-game-kind { font-weight: 600; }
+.my-game-main .code {
+  opacity: 0.62;
+  font-weight: 500;
+  font-size: 0.78em;
+  font-family: var(--mono);
+  letter-spacing: 0.02em;
+}
+.my-game-main .ret.pos { color: var(--gain-color, #e05252); }
+.my-game-main .ret.neg { color: var(--loss-color, #3db86a); }
+.my-game-meta { margin-top: 0.28rem; font-size: 0.78rem; color: var(--ink-soft); }
+.my-game-kind { font-weight: 700; color: var(--ink); font-family: var(--kaiti); }
 .my-game-review {
-  margin-top: 0.55rem;
+  margin-top: 0;
   font: inherit;
   font-size: 0.82rem;
-  padding: 0.3rem 0.8rem;
-  border-radius: 8px;
+  padding: 0.28rem 0.72rem;
+  border-radius: 8px 11px 7px 10px;
   border: 1.5px solid var(--ink, #2a2a2a);
   background: transparent;
   color: var(--ink, #2a2a2a);
   cursor: pointer;
 }
 .my-game-review.is-owned { background: var(--ink, #2a2a2a); color: var(--paper, #f7f1e6); }
-.my-games-empty { opacity: 0.7; }
+.my-games-empty,
+.my-games-loading {
+  margin: 1.1rem 0 0.4rem;
+  padding: 1.15rem 0.8rem;
+  text-align: center;
+  color: var(--ink-soft);
+  border: 1.5px dashed var(--line);
+  border-radius: 12px 16px 11px 14px;
+  background: color-mix(in srgb, var(--wash) 12%, var(--card));
+  font-family: var(--kaiti);
+}
 .cloud-save-status {
   margin: 0.6rem 0 0;
   font-size: 0.9rem;
@@ -144,53 +182,185 @@
   border-color: var(--line);
 }
 
-@media (max-width: 640px) {
-  .my-games-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Hero ledger card */
+.ledger-hero {
+  position: relative;
+  padding: 0.85rem 0.9rem 0.7rem;
+  border: 1.8px solid var(--line);
+  border-radius: 16px 20px 14px 18px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--wash) 16%, var(--card)), var(--card) 42%);
+  box-shadow: 2px 2px 0 var(--line);
 }
-.my-games-stats-note { margin: 0.4rem 0 0.2rem; font-size: 0.78rem; line-height: 1.5; opacity: 0.7; }
-.my-games-stats-note:empty { display: none; }
+.ledger-hero.pos {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--gain-color) 16%, var(--card)), var(--card) 48%);
+}
+.ledger-hero.neg {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--loss-color) 14%, var(--card)), var(--card) 48%);
+}
+.ledger-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 0.7rem;
+}
+.ledger-hero-kicker {
+  display: block;
+  font: 700 0.78rem var(--kaiti);
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+}
+.ledger-hero-num {
+  display: block;
+  margin-top: 0.12rem;
+  font: 700 1.85rem/1.1 var(--kaiti);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.ledger-hero-num.pos { color: var(--gain-color, #e05252); }
+.ledger-hero-num.neg { color: var(--loss-color, #3db86a); }
+.ledger-hero-num .u-amt { font-size: inherit; }
+.ledger-hero-num .jiu-price-num { font: inherit; }
+.ledger-hero-rate { text-align: right; }
+.ledger-hero-rate b {
+  display: block;
+  margin-top: 0.1rem;
+  font: 700 1.15rem var(--kaiti);
+  font-variant-numeric: tabular-nums;
+}
+.ledger-ratio {
+  display: flex;
+  height: 11px;
+  margin: 0.7rem 0 0.62rem;
+  overflow: hidden;
+  border: 1.4px solid var(--line);
+  border-radius: 8px 11px 7px 10px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--paper));
+}
+.ledger-ratio-win { background: var(--gain-color, #e05252); }
+.ledger-ratio-rest { background: var(--loss-color, #3db86a); opacity: 0.78; }
+.ledger-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--line);
+}
+.ledger-hero-metrics div { min-width: 0; text-align: center; }
+.ledger-hero-metrics span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+.ledger-hero-metrics b {
+  display: block;
+  margin-top: 0.08rem;
+  font: 700 0.98rem var(--kaiti);
+  font-variant-numeric: tabular-nums;
+}
 
-/* Personal archive — use ink tabs and the existing paper statistics cards. */
+/* Personal archive — ledger index tabs */
 .archive-tabs, .archive-pager, .archive-actions {
   display: flex;
   align-items: center;
-  gap: .4rem;
+  gap: .28rem;
 }
-.archive-tabs { margin: 0 0 .85rem; border-bottom: 1px solid var(--line); }
+.archive-tabs {
+  margin: 0.15rem 0 0.75rem;
+  padding: 0 0.1rem;
+  border-bottom: 2px solid var(--line);
+}
 .archive-tabs button, .my-games-filters button, .archive-actions [data-star], .archive-pager button {
   background: transparent;
   border: 0;
   color: var(--ink-soft);
   cursor: pointer;
-  font: bold .94rem var(--kaiti);
+  font: bold .9rem var(--kaiti);
   min-height: 40px;
-  padding: 0 .25rem;
+  padding: 0 .2rem;
 }
-.archive-tabs button { flex: 1; border-bottom: 3px solid transparent; }
-.archive-tabs button[aria-pressed="true"] { color: var(--terra); border-color: currentColor; }
+.archive-tabs button {
+  flex: 1;
+  min-width: 0;
+  border: 1.5px solid transparent;
+  border-bottom: 0;
+  border-radius: 10px 12px 0 0;
+  letter-spacing: 0.04em;
+}
+.archive-tabs button[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--card);
+  border-color: var(--line);
+  box-shadow: 0 2px 0 var(--card);
+  transform: translateY(2px);
+}
+.my-games-filters button {
+  min-height: 34px;
+  padding: 0 0.45rem;
+  border: 1.4px solid transparent;
+  border-radius: 8px 11px 7px 10px;
+  font-size: 0.82rem;
+}
 .my-games-filters button[aria-pressed="true"] {
-  border: 1px solid currentColor;
-  border-radius: 7px 10px 6px 9px;
+  border-color: currentColor;
   color: var(--terra);
+  background: color-mix(in srgb, var(--terra) 8%, transparent);
 }
-#myGamesScreen .my-games-filters { gap: .38rem; margin: .65rem 0; }
-#myGamesRefreshBtn { margin-left: auto; }
-#myGamesFillMode[hidden], .archive-pager[hidden] { display: none !important; }
-#myGamesFillMode { min-width: 0; font-size: .8rem; padding: .4rem 1.5rem .4rem .45rem; }
-#myGamesScreen .my-games-stats { margin-bottom: .5rem; gap: .4rem; }
-#myGamesScreen .stat-card { text-align: center; min-width: 0; padding: .65rem .2rem; }
-#myGamesScreen .stat-card strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#myGamesScreen .my-games-filters { gap: .32rem; margin: .15rem 0 .7rem; }
+#myGamesRefreshBtn {
+  margin-left: auto;
+  min-width: 34px;
+  min-height: 34px;
+  border: 1.4px solid var(--line);
+  border-radius: 9px 12px 8px 10px;
+  font-size: 1rem;
+  color: var(--ink);
+}
+#myGamesFillMode[hidden], .archive-pager[hidden],
+#myGamesPvpDossier[hidden], #myGamesPvpBlocks[hidden] { display: none !important; }
+#myGamesFillMode { min-width: 0; max-width: 8.4rem; font-size: .78rem; padding: .32rem 1.45rem .32rem .42rem; }
 .my-game-main strong { min-width: 0; overflow-wrap: anywhere; }
-.my-game-main .ret { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.archive-actions { margin-top: .4rem; border-top: 1px dashed var(--line); flex-wrap: wrap; }
-.archive-actions small { font-size: .73rem; color: var(--ink-soft); }
-.archive-actions [data-star] { font-size: 1.45rem; margin-left: auto; min-width: 38px; }
+.my-game-main .ret { white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--kaiti); }
+.archive-actions { margin-top: .42rem; padding-top: .28rem; border-top: 1px dashed var(--line); flex-wrap: wrap; }
+.archive-actions small { font-size: .72rem; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.archive-actions [data-star] { font-size: 1.35rem; margin-left: auto; min-width: 38px; }
 .archive-actions [data-star][aria-pressed="true"] { color: #bf7e12; }
-.archive-actions .my-game-review { margin-top: 0; min-height: 34px; font-family: var(--kaiti); }
-.archive-pager { justify-content: center; margin-top: 1rem; gap: 1.4rem; }
+.archive-actions .my-game-review { min-height: 34px; font-family: var(--kaiti); }
+.archive-pager { justify-content: center; margin-top: 1rem; gap: 1.1rem; }
+.archive-pager button {
+  min-height: 36px;
+  padding: 0 0.7rem;
+  border: 1.4px solid var(--line);
+  border-radius: 9px 12px 8px 10px;
+  color: var(--ink);
+}
 .archive-pager button:disabled { opacity: .45; }
-@media (min-width: 375px) {
-  #myGamesScreen .my-games-stats { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.archive-pager span { font: 700 0.88rem var(--kaiti); }
+
+.my-games-pvp-dossier { margin: 0 0 0.75rem; }
+.my-games-blocks {
+  margin-top: 1rem;
+  border: 1.5px dashed var(--line);
+  border-radius: 12px 15px 11px 14px;
+  padding: 0.15rem 0.7rem 0.35rem;
+  background: color-mix(in srgb, var(--wash) 10%, var(--card));
+}
+.my-games-blocks summary {
+  cursor: pointer;
+  font: 700 0.9rem var(--kaiti);
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+.my-games-blocks .pvp-block-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-top: 1px dashed var(--line);
 }
 
 /* A single paper frame surrounds the archive; the title uses the small ink plaque. */
@@ -200,7 +370,7 @@
   background: var(--paper);
   border: 2px solid var(--line);
   border-radius: 16px 22px 15px 19px;
-  padding: 14px clamp(12px, 3vw, 22px) 22px;
+  padding: 14px clamp(10px, 3vw, 22px) 22px;
 }
 #myGamesScreen .my-games-head h2 {
   display: inline-block;
@@ -217,8 +387,17 @@ html:not([data-theme="dark"]) #myGamesScreen .my-games-wrap {
 html:not([data-theme="dark"]) #myGamesScreen .my-games-head h2 {
   border-image: var(--p4-card-sm-em) 12 fill / 8px / 0 stretch;
 }
-#myGamesScreen .my-games-head { margin-bottom: .4rem; }
+html:not([data-theme="dark"]) .ledger-hero,
+html:not([data-theme="dark"]) .my-game-item {
+  border-image: var(--p4-card) 24 fill / 12px / 0 stretch;
+}
+#myGamesScreen .my-games-head { margin-bottom: .35rem; }
 #myGamesScreen .sg-backbar { margin-bottom: .25rem; }
 #myGamesScreen .u-amt { vertical-align: middle; gap: .15em; }
-#myGamesScreen .stat-card .u-amt { white-space: normal; max-width: 100%; }
-#myGamesScreen .stat-card .jiu-price-num { min-width: 0; overflow-wrap: anywhere; }
+#myGamesScreen .ledger-hero-num .u-amt { font-size: 1.7rem; }
+
+@media (max-width: 390px) {
+  .archive-tabs button { font-size: 0.84rem; letter-spacing: 0; }
+  .my-game-stamp { right: 4.8rem; }
+  .ledger-hero-num { font-size: 1.62rem; }
+}

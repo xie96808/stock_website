@@ -30,6 +30,10 @@ test("排行榜 / 我的战绩 return to where they were opened from", () => {
     assert.deepEqual(backSpecFor(k, { origin: "result" }), { parent: { id: "result", label: "结算页" }, home: true });
     assert.equal(backSpecFor(k).parent, HOME, "unknown origin falls back to home");
   }
+  assert.deepEqual(backSpecFor("my-games", { origin: "pvp-lobby" }), {
+    parent: { id: "pvp-lobby", label: "对战大厅" },
+    home: true,
+  });
 });
 
 test("结算 / 对局: parent is 残局列表 for puzzles, 玩法选择 otherwise; always + 返回主页", () => {
@@ -39,13 +43,18 @@ test("结算 / 对局: parent is 残局列表 for puzzles, 玩法选择 otherwis
   assert.equal(backSpecFor("game").home, true);
 });
 
-test("detectOrigin: result screen > open sheet > home", () => {
-  const doc = (resultActive, sheetOpen) => ({
-    getElementById: (id) => (id === "resultScreen" ? { classList: { contains: (c) => c === "active" && resultActive } } : null),
+test("detectOrigin: result screen > open sheet > pvp lobby > home", () => {
+  const doc = (resultActive, sheetOpen, lobbyActive = false) => ({
+    getElementById: (id) => {
+      if (id === "resultScreen") return { classList: { contains: (c) => c === "active" && resultActive } };
+      if (id === "pvpLobbyScreen") return { classList: { contains: (c) => c === "active" && lobbyActive } };
+      return null;
+    },
     documentElement: { classList: { contains: (c) => c === "pm-sheet-open" && sheetOpen } },
   });
   assert.equal(detectOrigin(doc(true, true)), "result");
   assert.equal(detectOrigin(doc(false, true)), "sheet");
+  assert.equal(detectOrigin(doc(false, false, true)), "pvp-lobby");
   assert.equal(detectOrigin(doc(false, false)), "home");
 });
 
@@ -55,7 +64,7 @@ test("exit sheet copy is honest about whether progress is kept", () => {
 });
 
 test("every sub page mounts the shared bar; legacy back buttons are gone", () => {
-  for (const k of ["academy", "academy-zone", "hindsight", "puzzle-chapters", "puzzle-levels", "pvp-lobby", "pvp-result", "pvp-history", "result", "game"]) {
+  for (const k of ["academy", "academy-zone", "hindsight", "puzzle-chapters", "puzzle-levels", "pvp-lobby", "pvp-result", "result", "game"]) {
     assert.match(html, new RegExp(`data-sg-back="${k}"`), k);
   }
   assert.match(html, /id="pvpRoomLeave"/);

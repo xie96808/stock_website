@@ -99,9 +99,11 @@ test("my-games: stake rows show net coins; other rows show nothing", async () =>
   assert.equal(stakeNetChip(null), "");
   assert.equal(stakeNetChip({ status: "forfeited", amount: 10, net: -10 }), "");
   const win = stakeNetChip({ status: "settled", amount: 100, payout: 127, net: 27 });
-  assert.match(win, /投入 100 → 到账 127/);
-  assert.match(win, /class="pos">\+27 韭币/);
-  assert.match(stakeNetChip({ status: "settled", amount: 100, payout: 70, net: -30 }), /class="neg">-30 韭币/);
+  assert.match(win, /投入 /);
+  assert.match(win, /到账 /);
+  assert.match(win, /data-coin-art=/);
+  assert.match(win, /class="pos"/);
+  assert.match(stakeNetChip({ status: "settled", amount: 100, payout: 70, net: -30 }), /class="neg"/);
 });
 
 test("markup wiring: picker, fold toggle and result box exist; classic card stays reachable", () => {

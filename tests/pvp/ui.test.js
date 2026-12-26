@@ -192,7 +192,8 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.match(html, /id="pvpLobbyScreen"/);
   assert.match(html, /id="pvpRoomScreen"/);
   assert.match(html, /id="pvpResultScreen"/);
-  assert.match(html, /id="pvpHistoryScreen"/);
+  assert.doesNotMatch(html, /id="pvpHistoryScreen"/);
+  assert.doesNotMatch(html, /id="duelStats"/);
   assert.match(html, /现在没有可约战的对手。也可以去玩幽灵对局，或稍后再来。/);
   assert.match(html, /打开应用就能被约到/);
   assert.match(html, /id="pvpReadyMarkMe"/);
@@ -246,13 +247,13 @@ test("hub keeps 选择玩法 and hides the battle entry until the flag is on", (
   assert.match(html, /认输/);
   assert.match(html, /切到后台后，计时仍按服务器继续/);
   assert.match(html, /id="pvpResultHeadline"/);
-  assert.match(html, /战绩只对你自己可见/);
+  assert.match(html, /id="pvpStatsOpen"/);
   const lobby = readFileSync(new URL("js/pvp/lobby.js", root), "utf8");
   const room = readFileSync(new URL("js/pvp/room.js", root), "utf8");
   assert.match(lobby, /eligibility\?\.message/);
   assert.doesNotMatch(`${lobby}\n${room}`, /resetGame|fastForward|fast-forward|beforeunload/);
   assert.match(readFileSync(new URL("css/style.css", root), "utf8"), /pvp\.css/);
-  const resultHtml = html.split('id="pvpResultScreen"')[1].split('id="pvpHistoryScreen"')[0];
+  const resultHtml = html.split('id="pvpResultScreen"')[1].split('id="pvpInviteDialog"')[0];
   assert.doesNotMatch(resultHtml, /id="pvpReportPanel"/);
   assert.doesNotMatch(resultHtml, /id="pvpResultHistory"/);
   assert.match(resultHtml, /保存战绩图/);
