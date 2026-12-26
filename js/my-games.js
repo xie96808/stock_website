@@ -173,8 +173,8 @@ export function archiveRow(g) {
   ].filter(Boolean);
   const detail = [stake, retLine].filter(Boolean).join(" · ");
   return `<article class="my-game-item is-${stripe}" data-source="${g.source}" data-id="${escapeHtml(g.gameId)}">
-    <span class="my-game-stamp is-${stripe}" aria-hidden="true">${stamp}</span>
-    <div class="my-game-main"><strong>${escapeHtml(title)} <span class="code">${escapeHtml(g.stockCode || "")}</span></strong>
+    <div class="my-game-main"><span class="my-game-stamp is-${stripe}" aria-hidden="true">${stamp}</span>
+      <strong>${escapeHtml(title)} <span class="code">${escapeHtml(g.stockCode || "")}</span></strong>
       <b class="ret ${tone(g.net ?? g.returnPpm)}">${metric}</b></div>
     <div class="my-game-meta">${metaBits.join(" · ")}${forfeited ? " · 已放弃" : ""}</div>
     ${detail ? `<div class="my-game-meta">${detail}</div>` : ""}

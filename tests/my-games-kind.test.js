@@ -37,6 +37,7 @@ test("archive rows escape names, distinguish paid, free-to-view and forfeited",a
   assert.doesNotMatch(archiveRow({...game,status:"forfeited"}),/data-open/);
   assert.match(archiveRow({...game,source:"pvp"}),/&lt;b&gt;/);
   assert.match(archiveRow({...game,source:"pvp",outcome:"win"}),/my-game-stamp/);
+  assert.match(archiveRow({...game,source:"pvp",outcome:"win"}),/my-game-main/);
 });
 
 test("archive uses the project coin glyph for net, stake, payout and review price", async () => {
