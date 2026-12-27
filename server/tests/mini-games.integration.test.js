@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareTestEnv, startTestServer } from "./helpers.js";
 import { buildBank } from "../src/lib/miniKing.js";
-import { beginDay, pathCount, act, ending, publicDay } from "../src/lib/miniDay.js";
+import { beginDay, pathCount, act, ending, publicDay, dayEpilogue } from "../src/lib/miniDay.js";
 import { stocks, endings, profiles, drawBatches, styleOf } from "../../shared/miniGames.js";
 
 prepareTestEnv();
@@ -102,6 +102,8 @@ test("story purchase, persistent ending, insufficient balance and ledger rollbac
     g = (await post(auth, g.id + "/step", { revision: g.revision, choice: n % 3 })).json.data.game;
   assert.equal(g.phase, "done");
   assert.equal(g.day.notes.length, 10);
+  assert.equal(g.day.epilogue.beats.length, 3);
+  assert.ok(g.day.epilogue.monologue);
   const info = (await api("/api/v1/mini-games/day")).json.data;
   assert.deepEqual(info.book, [g.ending]);
   assert.equal(info.balance, 0);
@@ -250,5 +252,16 @@ test("day: six mixed batches without repeats and optional investigation for each
   delete legacy.edition;
   for (const n of [2,1,1,2,2,2,2,0]) act(legacy,n);
   assert.equal(legacy.notes[7].label, "主动讲项目进度");
+  const closed = beginDay(1, 0);
+  for (let n = 0; n < 10; n++) act(closed, n % 3);
+  const epi = dayEpilogue(closed);
+  assert.equal(epi.beats.length, 3);
+  assert.deepEqual(epi.beats.map((b) => b.time), ["15:05", "18:35", "21:30"]);
+  assert.ok(epi.monologue.length > 8);
+  const oldDone = beginDay(0, 0);
+  delete oldDone.edition;
+  oldDone.i = 10;
+  oldDone.notes = Array.from({ length: 10 }, () => ({ label: "旧档", result: "旧档", price: 1000, shares: 0 }));
+  assert.equal(publicDay(oldDone).epilogue.beats.length, 3);
 });
 

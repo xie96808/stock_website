@@ -52,13 +52,13 @@ function scene(d) {
     case 0:
       return [
         "竞价结束",
-        "九点半就要开盘，晨会群已经在催到场。" +
+        "晨会群已经在催到场。" +
           name +
           "今天有场「" +
           news +
-          "」。老板要十点看周报，你打开文件，里面只有四个字：下周计划。",
+          "」。老板要看周报，你打开文件，里面只有四个字：下周计划。",
         [
-          buy(40000, 8, -12, "成交了，周报倒是还没动。九点半的会还差你一个"),
+          buy(40000, 8, -12, "成交了，周报倒是还没动。早会还差你一个"),
           sell(50000, 4, 0, "底仓清空，鼠标终于移向周报"),
           ["先写周报，仓位不动", 0, 3, 22, "写了半页，标题占了四行。思考那栏还空着", "report"],
         ],
@@ -67,7 +67,7 @@ function scene(d) {
       return [
         "同事发来一个问号",
         d.orders
-          ? "九点半早会刚开，老王瞄到了成交提示：「老师，下一步怎么说？」"
+          ? "早会刚开，老王瞄到了成交提示：「老师，下一步怎么说？」"
           : "老王看见你安静地打字，眉头皱着：「今天连盘都不看了？」",
         [
           ["答应收盘给他看实盘", 0, 7, -6, "老王把你的备注改成了营业部", "promise"],
@@ -117,7 +117,7 @@ function scene(d) {
       return [
         "午休只有半小时",
         d.friend
-          ? "12:05刚准备下楼吃饭，老王拎着两份盒饭过来了，问你晚上打算吃什么。"
+          ? "刚准备下楼吃饭，老王拎着两份盒饭过来了，问你晚上打算吃什么。"
           : d.tip
             ? "午饭桌上所有人都在等你讲那张截图。食堂窗口已经排起了队。"
             : "食堂只剩最后一个鸡腿，隔壁工位也在排队。老板邮件这时甩来一堆 comments。",
@@ -189,7 +189,7 @@ function scene(d) {
             0,
             8,
             10,
-            d.pitch ? "客户想约明早九点半，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
+            d.pitch ? "客户想约明早开盘，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
             "plan",
           ],
         ],
@@ -257,6 +257,70 @@ export function ending(d) {
   if (d.fresh && v < CAPITAL) return 3;
   return 7;
 }
+export function dayEpilogue(d) {
+  const pnl = Math.round(worth(d) - CAPITAL);
+  const beats = [];
+  if (d.job <= 35) {
+    beats.push({
+      time: "15:05",
+      text: "收盘铃刚停，老板把周报打回来，思考那栏还空着。你把电脑重新打开。",
+    });
+  } else if (d.verified) {
+    beats.push({
+      time: "15:05",
+      text: "客户回了句材料清楚。你把简报存进文件夹，桌上那封辞职信还压在打印机旁边。",
+    });
+  } else if (d.pitch || d.report) {
+    beats.push({
+      time: "15:05",
+      text: "你把周报和客户材料又对了一遍。老板回了个收到，顺手又丢来两条 comments。",
+    });
+  } else {
+    beats.push({
+      time: "15:05",
+      text: "你把交易软件缩到角落，假装还在改表。包已经放到脚边，又被你踢了回去。",
+    });
+  }
+  if (d.job >= 60 && !d.crash) {
+    beats.push({
+      time: "18:35",
+      text:
+        pnl >= 0
+          ? "地铁上你没再打开交易页。股友群还在刷收盘截图，你把通知按掉了。"
+          : "地铁上有人外放收盘新闻。你把耳机戴上，账户数字还在眼前晃。",
+    });
+  } else {
+    beats.push({
+      time: "18:35",
+      text: "加班盒饭凉了。你一边扒饭一边翻群，有人在问今天到底谁卖在了高点。",
+    });
+  }
+  if (d.mood <= 30) {
+    beats.push({
+      time: "21:30",
+      text: "到家后手机扣在桌上。今天的分时还在脑子里来回走，你决定先不看。",
+    });
+  } else if (d.friend && d.lunch) {
+    beats.push({
+      time: "21:30",
+      text: "老王又发来半个鸡腿的表情。你回了个收到，这才把今天从工位上卸下来。",
+    });
+  } else {
+    beats.push({
+      time: "21:30",
+      text: "洗完澡你又点开一眼收盘价，然后把手机扣上。明天还要开盘。",
+    });
+  }
+  let monologue;
+  if (d.mood <= 27) monologue = "心态先收盘了。数字还在跳，你已经不想再解释今天为什么手抖。";
+  else if (d.job <= 20) monologue = "盘是看完了，活却没看完。收盘之后，真正难熬的是把周报重新打开。";
+  else if (pnl >= 20000) monologue = "账户是红的，周报却还欠着思考。今天到底算赢了盘，还是只是赶上了收盘铃。";
+  else if (pnl <= -20000) monologue = "曲线比这周的进度还难看。你把复盘写到一半，决定先把明天的事排上。";
+  else if (d.verified) monologue = "线索总算落到了纸面上。赚没赚到另说，至少客户问的时候你拿得出出处。";
+  else if (!d.orders) monologue = "一整天没动手，倒把办公室的茶续了几回。收盘之后，你居然觉得这样也不坏。";
+  else monologue = "没赚到大钱，也没把工作彻底砸了。收盘之后，你只想把这一天从脑子里清出去。";
+  return { beats, monologue };
+}
 export function publicDay(d) {
   const done = d.i === times.length;
   const [title, desc, options] = done ? [null, null, []] : scene(d);
@@ -282,5 +346,6 @@ export function publicDay(d) {
     title,
     desc,
     options: options.map((o) => o[0]),
+    epilogue: done ? dayEpilogue(d) : null,
   };
 }

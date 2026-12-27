@@ -3,7 +3,19 @@ export const MINI_COST = Object.freeze({ king: 15, day: 30 });
 /** First 「换一批」 on a selection session is free; every later reroll costs this many coins. */
 export const MINI_DAY_REROLL_COST = 20;
 export const CAPITAL = 1_000_000;
-export const times = ["09:25", "09:40", "10:05", "10:36", "11:20", "12:15", "13:10", "13:50", "14:35", "14:57"];
+export const times = ["09:25", "09:40", "10:05", "11:15", "12:05", "13:05", "14:00", "14:30", "14:50", "15:00"];
+export function periodOf(time) {
+  const [h, m] = String(time || "15:00")
+    .split(":")
+    .map(Number);
+  const mins = h * 60 + m;
+  if (mins <= 9 * 60 + 25) return { key: "auction", name: "集合竞价" };
+  if (mins < 11 * 60 + 30) return { key: "morning", name: "早盘" };
+  if (mins < 13 * 60) return { key: "noon", name: "午休" };
+  if (mins < 14 * 60 + 30) return { key: "afternoon", name: "午盘" };
+  if (mins < 15 * 60) return { key: "closing", name: "尾盘" };
+  return { key: "after", name: "收盘后" };
+}
 export const stocks = [
   [
     "猫爪科技",
