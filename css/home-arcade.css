@@ -988,7 +988,17 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
 #miniGames .mg-foot { text-align: center; }
 .mg-hero { margin: 12px 0; overflow: hidden; position: relative; border: 1.5px solid #675640; border-radius: 11px 16px 10px 14px; }
 .mg-hero img { width: 100%; height: clamp(132px, 23vh, 220px); display:block; object-fit:cover; object-position:center 37%; }
-.mg-hero b { position:absolute; top:12px; left:12px; background:#fff6dfec; color:#a93821; writing-mode:vertical-rl; padding:7px 4px; transform:rotate(-4deg); border:2px solid; border-radius:4px; z-index:2; }
+.mg-hero b {
+  position:absolute; top:12px; left:12px; z-index:2;
+  box-sizing:border-box; height:auto; width:auto;
+  background:#fff6dfec; color:#a93821;
+  writing-mode:vertical-rl; text-orientation:upright;
+  white-space:nowrap; letter-spacing:.06em;
+  font:bold 15px/1.2 var(--kaiti);
+  padding:11px 7px;
+  transform:rotate(-4deg);
+  border:2px solid; border-radius:4px;
+}
 .mg-hero.mg-scene { background: var(--card); }
 .mg-hero.mg-scene img.mg-scene-art {
   height: auto; aspect-ratio: 2 / 1; object-fit: cover; object-position: center center;
