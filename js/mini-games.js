@@ -1,10 +1,12 @@
 import { api, getAuthState, openAuthModal } from "./auth.js";
 import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
 import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
+import { coinIconHtml } from "./icon-art.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
-import { MINI_COST, stocks, drawBatches, styleOf, endings, times } from "../shared/miniGames.js";
+import { MINI_COST, MINI_DAY_REROLL_COST, stocks, styleOf, endings, times, periodOf } from "../shared/miniGames.js";
 import { endingArtSrc, resolveDayScene } from "./mini-day-art.js";
 import { dayHudHtml, stampHtml } from "./mini-day-hud.js";
+import { tapeChartHtml, tapeReviewHtml } from "./mini-day-tape.js";
 const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
 function chart(rows, extra = 0) {
   let bars = rows.slice(0, 20 + extra),
@@ -150,29 +152,63 @@ function mount() {
     }
   });
 }
-function resetStocks(s) {
-  if (s.kind !== "day") return;
-  s.batches = drawBatches();
-  s.batch = 0;
-  s.stocks = s.batches[0];
-  s.stock = s.stocks[0];
+function applyPool(s, pool) {
+  if (s.kind !== "day" || !pool?.stocks?.length) return;
+  s.stocks = pool.stocks.slice();
+  s.rerolls = pool.rerolls || 0;
+  s.nextCost = pool.nextCost || 0;
+  if (!s.stocks.includes(s.stock)) s.stock = s.stocks[0];
 }
-function stockCard(s, id, compact = false) {
+const OPENING_ICON = "assets/mini-games/opening/";
+const TIER_CLASS = { 稳健: "steady", 均衡: "balanced", 高波动: "volatile" };
+const TIER_ICON = {
+  稳健: "tier-steady.svg",
+  均衡: "tier-balanced.svg",
+  高波动: "tier-volatile.svg",
+};
+function openingIcon(file, cls = "") {
+  return `<img class="${cls}" src="${OPENING_ICON}${file}" alt="">`;
+}
+function dayLedgerHtml(bookCount) {
+  return (
+    '<div class="mg-stats mg-ledger">' +
+    `<div><span class="lab">${openingIcon("metric-capital.svg")}本金</span><b>100 万</b></div>` +
+    `<div><span class="lab">${openingIcon("metric-choices.svg")}选择</span><b>10 次</b></div>` +
+    `<div><span class="lab">${openingIcon("metric-gallery.svg")}图鉴</span><b>${bookCount}/${endings.length}</b></div>` +
+    "</div>"
+  );
+}
+function stockCard(s, id) {
   const [name, sector] = stocks[id];
-  return `<button data-act="stock${id}" aria-pressed="${s.stock === id}">${name}<small>${sector}</small>${compact ? "" : "<small>" + styleOf(id) + "</small>"}</button>`;
+  const style = styleOf(id);
+  const selected = s.stock === id;
+  return `<button type="button" class="mg-stock ${TIER_CLASS[style]}${selected ? " is-selected" : ""}" data-act="stock${id}" aria-pressed="${selected}">
+    <i class="band" aria-hidden="true"></i>
+    ${openingIcon("badge-selected-stamp.svg", "sel-stamp")}
+    <span class="name">${name}</span>
+    <span class="sector">${sector}</span>
+    <span class="pill">${openingIcon(TIER_ICON[style])}${style}</span>
+  </button>`;
+}
+function rerollButton(s) {
+  if (s.rerolls) {
+    return `<button type="button" class="mg-reroll is-paid" data-act="shuffle">${openingIcon("icon-refresh.svg", "ico")}<span>换一批</span><span class="cost">${MINI_DAY_REROLL_COST}${coinIconHtml({ size: 16 })}</span></button>`;
+  }
+  return `<button type="button" class="mg-reroll is-free" data-act="shuffle">${openingIcon("icon-refresh.svg", "ico")}<span>换一批</span><span class="free-tag">免费</span><span class="corner" aria-hidden="true">首免</span></button>`;
 }
 function stockPicker(s) {
-  return `<div class="mg-row"><b>选一只底仓股</b>
-    ${button("shuffle", "换一批", "plain")}
-    ${button("browse", "全部 " + stocks.length + " 只", "plain")}</div>
-    <div class="mg-modes mg-trio">${s.stocks.map(id => stockCard(s,id)).join("")}</div>
-    <div class="mg-row mg-preview"><span>今日看点 · ${stocks[s.stock][2]}</span><small>虚构标的</small></div>`;
-}
-function browseStocks(s) {
-  const ids = stocks.map((_, id) => id);
-  const groups = [...new Set(ids.map(styleOf))];
-  render(s, `<div class="mg-row"><b>全部底仓股 · ${ids.length} 只</b>${button("intro","返回选择","plain")}</div>` +
-    groups.map(style => `<h3>${style}</h3><div class="mg-modes mg-catalog">${ids.filter(id => styleOf(id) === style).map(id => stockCard(s,id,true)).join("")}</div>`).join(""));
+  if (!s.stocks.length || !stocks[s.stock]) return "<p>正在发放本批标的…</p>";
+  const style = styleOf(s.stock);
+  const pos = Math.max(0, s.stocks.indexOf(s.stock));
+  return `<div class="mg-pick-head"><b>选一只底仓股</b>${rerollButton(s)}</div>
+    <div class="mg-trio">${s.stocks.map((id) => stockCard(s, id)).join("")}</div>
+    <div class="mg-preview mg-spot ${TIER_CLASS[style]} pos-${pos}">
+      <i class="tape" aria-hidden="true"></i>
+      ${openingIcon("icon-spotlight.svg", "horn")}
+      <span class="label"><span>今日</span><span>看点</span></span>
+      <span class="text"><b>${stocks[s.stock][2]}</b><small>${stocks[s.stock][0]} · <i>${style}</i></small></span>
+      <small class="fic">虚构标的</small>
+    </div>`;
 }
 export async function openMiniGame(kind) {
   const user = getAuthState().user;
@@ -184,9 +220,12 @@ export async function openMiniGame(kind) {
     uid: user.id,
     busy: false,
     timed: true,
+    stocks: [],
+    stock: 0,
+    rerolls: 0,
+    nextCost: 0,
     key: crypto.randomUUID(),
   });
-  resetStocks(s);
   $("mgTitle").textContent = titles[kind];
   host.removeAttribute("aria-busy");
   openCtlOverlay(host);
@@ -205,6 +244,7 @@ async function request(s, path, body, resuming = false) {
     if (!current(s)) return;
     s.retry = null;
     s.data = data;
+    applyPool(s, data.pool);
     if (!body && data.game && !resuming) {
       render(
         s,
@@ -228,6 +268,37 @@ async function request(s, path, body, resuming = false) {
     if (s === session) host.removeAttribute("aria-busy");
   }
 }
+async function reroll(s) {
+  if (s.busy || !current(s) || s.kind !== "day") return;
+  if (s.nextCost && s.data.balance < s.nextCost) {
+    intro(s);
+    $("mgError").innerHTML = "余额不足，还差 " + coinAmountHtml(s.nextCost - s.data.balance);
+    return;
+  }
+  stop();
+  s.busy = true;
+  host.setAttribute("aria-busy", "true");
+  $("mgError").textContent = "";
+  try {
+    const { data } = await api("/mini-games/day/reroll", {
+      method: "POST",
+      body: { rerolls: s.rerolls || 0 },
+    });
+    if (data.charged) refreshJiuCoinStatus().catch(() => {});
+    if (!current(s)) return;
+    s.data = { ...s.data, ...data };
+    applyPool(s, data.pool);
+    intro(s);
+  } catch (e) {
+    if (!current(s)) return;
+    intro(s);
+    const msg = e.status === 402 ? "余额不足，这次没有扣费" : e.message || "换一批没有完成";
+    $("mgError").textContent = msg;
+  } finally {
+    s.busy = false;
+    if (s === session) host.removeAttribute("aria-busy");
+  }
+}
 function intro(s) {
   const k = s.kind === "king";
   const mode = k
@@ -236,23 +307,16 @@ function intro(s) {
   render(
     s,
     hero(k ? 3 : 1, k ? "看盘识股" : "打工实录") +
-      stats(
-        k
-          ? [
-              ["闯关", "5 关"],
-              ["题库", "96 组"],
-              ["最高分", s.data.best],
-            ]
-          : [
-              ["本金", "100 万"],
-              ["选择", "10 次"],
-              ["图鉴", s.data.book.length + "/" + endings.length],
-            ],
-      ) +
+      (k
+        ? stats([
+            ["闯关", "5 关"],
+            ["题库", "96 组"],
+            ["最高分", s.data.best],
+          ])
+        : dayLedgerHtml(s.data.book.length)) +
       `<p>${k ? "看三只股票同一时期的 20 根日 K，选出随后 5 个交易日累计涨幅最高的那只。都跌时，跌得最少的胜出。" : "早上九点，公司群和股友群同时响了。你有 50 万现金和价值 50 万的昨日底仓，今天买的股票明天才能卖。"}</p>` +
       mode +
       button("confirm", "开一局 · " + coinAmountHtml(MINI_COST[s.kind])) +
-      `<p class="mg-foot">仅扣入场费，${k ? "答题积分" : "剧情资产"}不兑换韭币</p>` +
       (k ? button("rules", "计分规则", "plain") : button("album", "结局图鉴 ›", "plain")),
   );
 }
@@ -287,21 +351,17 @@ function handle(action) {
   if (action === "intro") return intro(s);
   if (action === "again") {
     s.key = crypto.randomUUID();
-    resetStocks(s);
+    s.stocks = [];
+    s.stock = 0;
+    s.rerolls = 0;
     s.hudSnap = s.hudPrev = null;
     return request(s, s.kind, null);
   }
-  if (action === "browse") return browseStocks(s);
-  if (action === "shuffle") {
-    s.batch = (s.batch + 1) % s.batches.length;
-    s.stocks = s.batches[s.batch];
-    s.stock = s.stocks[0];
-    return intro(s);
-  }
+  if (action === "shuffle") return reroll(s);
   if (action.startsWith("stock")) {
-    s.stock = Number(action.slice(5));
-    s.batch = s.batches.findIndex(batch => batch.includes(s.stock));
-    s.stocks = s.batches[s.batch];
+    const id = Number(action.slice(5));
+    if (!s.stocks.includes(id)) return;
+    s.stock = id;
     return intro(s);
   }
   if (action.startsWith("mode")) {
@@ -379,17 +439,41 @@ function reveal(s, g) {
     }
   }, 220);
 }
+function timeBadgeHtml(time) {
+  const period = periodOf(time);
+  return `<span class="time-badge time-badge--${period.key}">${escapeHtml(time)}</span>`;
+}
+function epilogueHtml(d) {
+  const epi = d.epilogue;
+  if (!epi?.beats?.length) return "";
+  return (
+    `<section class="mg-epilogue">
+      <div class="scene-headline"><span class="time-badge time-badge--after">15:00+</span><h2 class="scene-title">收盘之后</h2><b class="mg-closed">已闭市</b></div>` +
+    epi.beats
+      .map(
+        (beat) =>
+          `<p class="mg-beat"><time>${escapeHtml(beat.time)}</time><span>${escapeHtml(beat.text)}</span></p>`,
+      )
+      .join("") +
+    `<blockquote class="mg-monologue"><small>今日复盘独白</small>${escapeHtml(epi.monologue)}</blockquote>
+    </section>`
+  );
+}
 function story(s, d) {
   const name = stocks[d.stock][0];
+  const clock = times[d.i];
+  const period = periodOf(clock);
   render(
     s,
-    `<div class="mg-row"><b>${times[d.i]}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
+    `<div class="mg-row"><b>${period.name}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
  <div class="mg-track"><i style="transform:scaleX(${(d.i + 1) / 10})"></i></div>` +
       sceneHero(d.i + 1, d.desc) +
+      tapeChartHtml(d.tape) +
       dayHudHtml(d, takeDayPrev(s, d, "story")) +
       `<small>持仓 ${money(d.old + d.fresh)} 股 · 可卖 ${money(d.old)} 股 · 现金 ${money(d.cash)}</small>
  ${d.i ? `<p class="mg-event">${escapeHtml(d.notes.at(-1).result)}</p>` : ""}
- <h2>${escapeHtml(d.title)}</h2><p>${escapeHtml(d.desc)}</p>` +
+ <div class="scene-headline">${timeBadgeHtml(clock)}<h2 class="scene-title">${escapeHtml(d.title)}</h2></div>
+ <p>${escapeHtml(d.desc)}</p>` +
       d.options
         .map((label, i) => button("pick" + i, `<b>${"ABC"[i]}</b>${escapeHtml(label)}`, "option"))
         .join(""),
@@ -405,7 +489,9 @@ function finish(s, g) {
       `<h2>${name}</h2><p>${copy}</p>
   <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
       dayHudHtml(d, takeDayPrev(s, d, "done"), { ending: true }) +
+      tapeReviewHtml(d.tape) +
       (d.investigation ? `<p class="mg-event">调查支线 · ${escapeHtml(d.investigation)}</p>` : "") +
+      epilogueHtml(d) +
       button("album", `结局图鉴 ${s.data.book.length}/${endings.length}`, "plain") +
       "<details><summary>今天的流水账</summary>" +
       d.notes

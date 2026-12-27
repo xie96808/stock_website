@@ -26,7 +26,96 @@ export function beginDay(stock, path = Math.floor(Math.random() * tapes.length))
 }
 // The quote tape is chosen once at entry. Different sectors have different
 // volatility, not different initial wealth. All trades are in 100-share lots.
-const quote = (d) => 1000 + Math.round((tapes[d.path][d.i] - 1000) * profiles[d.stock][0]);
+const quoteAt = (d, i) => {
+  const path = Number.isInteger(d.path) ? d.path : 0;
+  const stock = Number.isInteger(d.stock) ? d.stock : 0;
+  return 1000 + Math.round((tapes[path][i] - 1000) * (profiles[stock]?.[0] || 1));
+};
+const quote = (d) => quoteAt(d, d.i);
+const PREV_CLOSE = 1000;
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function sessionMinutes(time) {
+  const [h, m] = String(time).split(":").map(Number);
+  return h * 60 + m;
+}
+function bridge(from, to, steps, rand, wobble) {
+  const pts = [];
+  for (let s = 1; s < steps; s++) {
+    const u = s / steps;
+    const base = from + (to - from) * u;
+    const wave = Math.sin(Math.PI * u) * (rand() - 0.5) * 2 * wobble;
+    pts.push(Math.max(1, Math.round(base + wave)));
+  }
+  pts.push(to);
+  return pts;
+}
+export function dayTape(d) {
+  const path = Number.isInteger(d.path) ? d.path : 0;
+  const stock = Number.isInteger(d.stock) ? d.stock : 0;
+  const view = { path, stock };
+  const done = d.i >= times.length;
+  const lastAct = done ? times.length - 1 : Math.max(0, Math.min(d.i, times.length - 1));
+  const anchors = [];
+  for (let i = 0; i <= lastAct; i++) {
+    anchors.push({ i, t: times[i], fen: quoteAt(view, i) });
+  }
+  if (done) anchors.push({ i: times.length, t: "15:00", fen: quoteAt(view, times.length) });
+  const scale = profiles[stock]?.[0] || 1;
+  const wobble = Math.max(2, Math.round(6 * scale));
+  const points = [{ t: anchors[0].t, fen: anchors[0].fen, act: 0 }];
+  for (let a = 1; a < anchors.length; a++) {
+    const prev = anchors[a - 1];
+    const next = anchors[a];
+    const gap = Math.max(1, sessionMinutes(next.t) - sessionMinutes(prev.t));
+    const steps = Math.max(3, Math.min(8, Math.round(gap / 6)));
+    const rand = mulberry32((stock + 1) * 10007 + (path + 1) * 9176 + a * 131);
+    const mids = bridge(prev.fen, next.fen, steps, rand, wobble);
+    const startMin = sessionMinutes(prev.t);
+    for (let s = 0; s < mids.length; s++) {
+      const u = (s + 1) / mids.length;
+      const minute = Math.round(startMin + gap * u);
+      const hh = String(Math.floor(minute / 60)).padStart(2, "0");
+      const mm = String(minute % 60).padStart(2, "0");
+      points.push({
+        t: s === mids.length - 1 ? next.t : `${hh}:${mm}`,
+        fen: mids[s],
+        act: s === mids.length - 1 ? next.i : null,
+      });
+    }
+  }
+  const marks = (d.notes || [])
+    .map((note, i) => {
+      if (!note || !note.shares) return null;
+      return {
+        i,
+        t: times[i] || "15:00",
+        fen: note.price,
+        side: note.shares > 0 ? "buy" : "sell",
+        shares: Math.abs(note.shares),
+      };
+    })
+    .filter(Boolean);
+  const fens = points.map((p) => p.fen);
+  const last = points.at(-1);
+  return {
+    prevClose: PREV_CLOSE,
+    points,
+    marks,
+    lastFen: last.fen,
+    highFen: Math.max(...fens),
+    lowFen: Math.min(...fens),
+    closeFen: done ? quoteAt(view, times.length) : last.fen,
+  };
+}
 const amount = (n) => n.toLocaleString("zh-CN");
 const yuan = (p) => (p / 100).toFixed(2);
 const worth = (d) => d.cash + ((d.old + d.fresh) * quote(d)) / 100;
@@ -52,27 +141,35 @@ function scene(d) {
     case 0:
       return [
         "竞价结束",
-        name + "今天有场「" + news + "」。老板要十点看周报，你打开文件，里面只有四个字：下周计划。",
+        "晨会群已经在催到场。" +
+          name +
+          "今天有场「" +
+          news +
+          "」。老板要看周报，你打开文件，里面只有四个字：下周计划。",
         [
-          buy(40000, 8, -12, "成交了，周报倒是还没动"),
+          buy(40000, 8, -12, "成交了，周报倒是还没动。早会还差你一个"),
           sell(50000, 4, 0, "底仓清空，鼠标终于移向周报"),
-          ["先写周报，仓位不动", 0, 3, 22, "写了半页，标题占了四行", "report"],
+          ["先写周报，仓位不动", 0, 3, 22, "写了半页，标题占了四行。思考那栏还空着", "report"],
         ],
       ];
     case 1:
       return [
         "同事发来一个问号",
-        d.orders ? "老王瞄到了成交提示：「老师，下一步怎么说？」" : "老王看见你安静地打字：「今天连盘都不看了？」",
+        d.orders
+          ? "早会刚开，老王瞄到了成交提示：「老师，下一步怎么说？」"
+          : "老王看见你安静地打字，眉头皱着：「今天连盘都不看了？」",
         [
           ["答应收盘给他看实盘", 0, 7, -6, "老王把你的备注改成了营业部", "promise"],
-          ["把周报发给他帮忙看看", 0, 2, 15, "老王发现你把今年写成了去年", "report"],
-          ["拉上他去楼下买咖啡", 0, 12, -8, "咖啡是老王请的，午饭轮到你了", "friend"],
+          ["把周报发给他帮忙看看", 0, 2, 15, "老王发现你把今年写成了去年，还问思考在哪里", "report"],
+          ["拉上他去楼下买咖啡", 0, 12, -8, "别问，问就是开会去了。咖啡是老王请的，午饭轮到你了", "friend"],
         ],
       ];
     case 2:
       return [
         "早会点名",
-        d.report ? "老板翻到了你的风险分析页，问你举个例子。" : "投屏已经亮了，空白的周报格外刺眼。",
+        d.report
+          ? "老板翻到了你的风险分析页，问你举个例子。周报必须写思考，他已经准备追问。"
+          : "投屏已经亮了，空白的周报格外刺眼。旁边有人把白眼翻到了后脑勺。",
         [
           ["拿刚才的走势举例", 0, -4, d.report ? 16 : -10, "客户问这张图的横坐标为什么是九点半", "exposed"],
           ["关掉行情，认真讲项目", 0, 1, 20, "老板让你下午再给客户讲一遍", "pitch"],
@@ -82,9 +179,11 @@ function scene(d) {
     case 3:
       return [
         "突发消息",
-        shock + "。群里一片问号。" + (d.fresh ? "你今天新买的份额还不能卖。" : ""),
+        shock +
+          "。群里一片问号。你皱着眉头盯着手机，装作在回工作消息。" +
+          (d.fresh ? "你今天新买的份额还不能卖。" : ""),
         [
-          sell(50000, 8, 0, "你撤掉了手里能卖的底仓"),
+          sell(50000, 8, 0, "你撤掉了手里能卖的底仓，屏幕秒切回表格"),
           buy(25000, -12, -6, "老王问你是在补仓还是补课"),
           [profiles[d.stock][1], 0, 5, 8, profiles[d.stock][2], "checked"],
         ],
@@ -93,10 +192,10 @@ function scene(d) {
       return [
         "午盘前的电话",
         d.checked
-          ? "你刚核对完资料，老王打来电话想确认细节。"
+          ? "你刚核对完资料，跨部门的人还没回。老王打来电话想确认细节。"
           : d.promise
-            ? "老王问你还记不记得早上的约定。"
-            : "老王听了半天小道消息，来找你拿主意。",
+            ? "老王问你还记不记得早上的约定。微信群里已经有人在传裁员。"
+            : "老王听了半天小道消息，来找你拿主意。业务方的临时取数还堆在对话框里。",
         [
           ["只转发原始消息", 0, 6, 4, "老王说这回总算有出处了", "friend"],
           ["把持仓截图发进群", 0, 8, -9, "截图被置顶，连老板也点了个赞", "tip"],
@@ -107,14 +206,14 @@ function scene(d) {
       return [
         "午休只有半小时",
         d.friend
-          ? "老王拎着两份盒饭过来了，问你晚上打算吃什么。"
+          ? "刚准备下楼吃饭，老王拎着两份盒饭过来了，问你晚上打算吃什么。"
           : d.tip
-            ? "午饭桌上所有人都在等你讲那张截图。"
-            : "食堂只剩最后一个鸡腿，隔壁工位也在排队。",
+            ? "午饭桌上所有人都在等你讲那张截图。食堂窗口已经排起了队。"
+            : "食堂只剩最后一个鸡腿，隔壁工位也在排队。老板邮件这时甩来一堆 comments。",
         [
           ["和老王分一份饭", 0, 14, 0, "老王分给你半个鸡腿，约好收盘一起复盘", "lunch"],
-          ["趴下睡二十分钟", 0, 22, -5, "梦里涨停了两次，醒来还没开盘", "nap"],
-          ["赶工做客户演示", 0, -8, 25, "午休结束前，材料已经躺在老板邮箱里", "pitch"],
+          ["趴下睡二十分钟", 0, 22, -5, "梦里涨停了两次，醒来手都麻了，盘还没开", "nap"],
+          ["赶工做客户演示", 0, -8, 25, "午休结束前，材料已经躺在老板邮箱里。午饭凉了", "pitch"],
         ],
       ];
     case 6:
@@ -122,18 +221,25 @@ function scene(d) {
         "午后反转",
         update +
           "。" +
-          (d.nap ? "你刚睡醒，差点点错交易方向。" : d.checked ? "和你上午查到的线索对上了。" : "老王又开始刷屏。"),
+          (d.nap
+            ? "你刚睡醒，差点点错交易方向。脑子像裹了层棉花。"
+            : d.checked
+              ? "和你上午查到的线索对上了。"
+              : "老王又开始刷屏。") +
+          "需求被改了，群里还在对为什么被改。",
         [
           buy(30000, 5, -10, "又一笔成交，账户可用资金跟着缩水"),
           sell(50000, 6, 0, "清掉了可卖份额，老王发来一个问号"),
-          ["静音，去见客户", 0, 2, 18, "客户很欣赏你不看手机的习惯", "pitch"],
+          ["静音，去见客户", 0, 2, 18, "客户很欣赏你不看手机的习惯。对方其实就关心还能涨多少", "pitch"],
         ],
       ];
     case 7:
       if (d.edition === 2 && d.checked) {
         return [
           "老板站在你背后",
-          "还没来得及切回表格，老板看到了你的笔记：「" + profiles[d.stock][2] + "。这条线索能给客户看吗？」",
+          "还没来得及切回表格，老板看到了你的笔记：「" +
+            profiles[d.stock][2] +
+            "。这条线索能给客户看吗？」同一时段又甩来几件加急，新的永远排第一。",
           [
             ["补齐证据，写成简报", 0, -5, 18, "简报发出去了，老板让你在收盘前补一条结论", "brief"],
             ["先发给老王，看看他的反应", 0, 8, -4, "老王把你的笔记转进了股友群", "tip"],
@@ -144,12 +250,12 @@ function scene(d) {
       return [
         "老板站在你背后",
         d.exposed
-          ? "老板指着你的屏幕：「早会那张图，后来怎么走的？」"
+          ? "老板指着你的屏幕：「早会那张图，后来怎么走的？」工位背后就是玻璃，他站在外面也能看见。"
           : d.pitch
-            ? "客户临时想听你亲自讲两句。"
-            : "你还没来得及切回表格，老板就来了。",
+            ? "客户临时想听你亲自讲两句。对方其实就关心这票还能涨多少。"
+            : "你还没来得及切回表格，老板就来了。一进门就能瞟到屏幕上是啥。",
         [
-          ["主动讲项目进度", 0, -4, d.report || d.pitch ? 20 : 7, "老板留下了一张待办清单", "report"],
+          ["主动讲项目进度", 0, -4, d.report || d.pitch ? 20 : 7, "老板留下了一张待办清单，每条都标了立刻完成", "report"],
           ["把行情最小化，假装死机", 0, -9, -10, "老板真的叫来了网管", "crash"],
           ["坦白今天的操作", 0, 10, -4, "老板说他也在看同一只票", "tip"],
         ],
@@ -158,10 +264,12 @@ function scene(d) {
       return [
         "尾盘还有半小时",
         d.orders === 0
-          ? "你还没下单。"
+          ? "你还没下单。有人已经把包背起来，又放下了。"
           : d.old + d.fresh === 0
-            ? "持仓空了，老王问会不会后悔。"
-            : "账面浮动 " + amount(Math.round(worth(d) - CAPITAL)) + " 元。老王问你还动不动。",
+            ? "持仓空了，老王问会不会后悔。尾盘还有人在等回升。"
+            : "账面浮动 " +
+              amount(Math.round(worth(d) - CAPITAL)) +
+              " 元。老王问你还动不动。这曲线比这周的进度还难看。",
         [
           sell(50000, 4, -3, "最后一笔底仓也成交了"),
           buy(10000, -10, -9, "又添了一笔明天才能卖的仓位"),
@@ -170,7 +278,7 @@ function scene(d) {
             0,
             8,
             10,
-            d.pitch ? "客户想约明早九点半，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
+            d.pitch ? "客户想约明早开盘，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
             "plan",
           ],
         ],
@@ -189,10 +297,10 @@ function scene(d) {
       return [
         "收盘前三分钟",
         d.promise
-          ? "答应给老王的成绩单该交了。"
+          ? "答应给老王的成绩单该交了。收盘铃一响，群里又开始问割肉还是抄底。"
           : d.crash
             ? "网管刚修好电脑，打印机却吐出一封辞职信。"
-            : "人事问你为什么打印机里有封辞职信。",
+            : "人事问你为什么打印机里有封辞职信。到点了，有人最少还要再坐一会儿才敢走。",
         [
           [
             d.orders ? "给老王看今天的成交记录" : "给老王看空白的成交记录",
@@ -203,7 +311,7 @@ function scene(d) {
             "tip",
           ],
           ["把辞职信折成纸飞机", 0, 10, 10, "纸飞机精准落到了老板桌上", "plane"],
-          ["盯到收盘，不再操作", 0, -18, -10, "收盘铃响了，你终于松开鼠标", "watch"],
+          ["盯到收盘，不再操作", 0, -18, -10, "收盘铃响了，你终于松开鼠标。基金收益曲线比KPI还难看", "watch"],
         ],
       ];
     default:
@@ -238,6 +346,70 @@ export function ending(d) {
   if (d.fresh && v < CAPITAL) return 3;
   return 7;
 }
+export function dayEpilogue(d) {
+  const pnl = Math.round(worth(d) - CAPITAL);
+  const beats = [];
+  if (d.job <= 35) {
+    beats.push({
+      time: "15:05",
+      text: "收盘铃刚停，老板把周报打回来，思考那栏还空着。你把电脑重新打开。",
+    });
+  } else if (d.verified) {
+    beats.push({
+      time: "15:05",
+      text: "客户回了句材料清楚。你把简报存进文件夹，桌上那封辞职信还压在打印机旁边。",
+    });
+  } else if (d.pitch || d.report) {
+    beats.push({
+      time: "15:05",
+      text: "你把周报和客户材料又对了一遍。老板回了个收到，顺手又丢来两条 comments。",
+    });
+  } else {
+    beats.push({
+      time: "15:05",
+      text: "你把交易软件缩到角落，假装还在改表。包已经放到脚边，又被你踢了回去。",
+    });
+  }
+  if (d.job >= 60 && !d.crash) {
+    beats.push({
+      time: "18:35",
+      text:
+        pnl >= 0
+          ? "地铁上你没再打开交易页。股友群还在刷收盘截图，你把通知按掉了。"
+          : "地铁上有人外放收盘新闻。你把耳机戴上，账户数字还在眼前晃。",
+    });
+  } else {
+    beats.push({
+      time: "18:35",
+      text: "加班盒饭凉了。你一边扒饭一边翻群，有人在问今天到底谁卖在了高点。",
+    });
+  }
+  if (d.mood <= 30) {
+    beats.push({
+      time: "21:30",
+      text: "到家后手机扣在桌上。今天的分时还在脑子里来回走，你决定先不看。",
+    });
+  } else if (d.friend && d.lunch) {
+    beats.push({
+      time: "21:30",
+      text: "老王又发来半个鸡腿的表情。你回了个收到，这才把今天从工位上卸下来。",
+    });
+  } else {
+    beats.push({
+      time: "21:30",
+      text: "洗完澡你又点开一眼收盘价，然后把手机扣上。明天还要开盘。",
+    });
+  }
+  let monologue;
+  if (d.mood <= 27) monologue = "心态先收盘了。数字还在跳，你已经不想再解释今天为什么手抖。";
+  else if (d.job <= 20) monologue = "盘是看完了，活却没看完。收盘之后，真正难熬的是把周报重新打开。";
+  else if (pnl >= 20000) monologue = "账户是红的，周报却还欠着思考。今天到底算赢了盘，还是只是赶上了收盘铃。";
+  else if (pnl <= -20000) monologue = "曲线比这周的进度还难看。你把复盘写到一半，决定先把明天的事排上。";
+  else if (d.verified) monologue = "线索总算落到了纸面上。赚没赚到另说，至少客户问的时候你拿得出出处。";
+  else if (!d.orders) monologue = "一整天没动手，倒把办公室的茶续了几回。收盘之后，你居然觉得这样也不坏。";
+  else monologue = "没赚到大钱，也没把工作彻底砸了。收盘之后，你只想把这一天从脑子里清出去。";
+  return { beats, monologue };
+}
 export function publicDay(d) {
   const done = d.i === times.length;
   const [title, desc, options] = done ? [null, null, []] : scene(d);
@@ -263,5 +435,7 @@ export function publicDay(d) {
     title,
     desc,
     options: options.map((o) => o[0]),
+    epilogue: done ? dayEpilogue(d) : null,
+    tape: dayTape(d),
   };
 }

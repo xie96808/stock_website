@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareTestEnv, startTestServer } from "./helpers.js";
 import { buildBank } from "../src/lib/miniKing.js";
-import { beginDay, pathCount, act, ending, publicDay } from "../src/lib/miniDay.js";
+import { beginDay, pathCount, act, ending, publicDay, dayEpilogue, dayTape } from "../src/lib/miniDay.js";
 import { stocks, endings, profiles, drawBatches, styleOf } from "../../shared/miniGames.js";
 
 prepareTestEnv();
@@ -66,10 +66,18 @@ test("king: atomic entry, hidden future, resume, timeout and five rounds", async
   assert.equal((await post(other, url, { revision: 0, choice: 1 })).status, 404);
 });
 
+async function dayPool(auth) {
+  const r = await api("/api/v1/mini-games/day");
+  assert.equal(r.status, 200, JSON.stringify(r.json).slice(0, 220));
+  assert.equal(r.json.data.pool.stocks.length, 3);
+  return r.json.data.pool;
+}
+
 test("story purchase, persistent ending, insufficient balance and ledger rollback", async () => {
   const auth = await register("day_test"),
     id = auth.user.id;
-  const body = { key: "story-game-test-01", price: 30, stock: 1 };
+  const pool = await dayPool(auth);
+  const body = { key: "story-game-test-01", price: 30, stock: pool.stocks[0] };
   const set = db.prepare("UPDATE users SET jiu_coin_balance=? WHERE id=?");
   set.run(29, id);
   assert.equal((await post(auth, "day/start", body)).status, 402);
@@ -85,8 +93,11 @@ test("story purchase, persistent ending, insufficient balance and ledger rollbac
   assert.equal(wallet(id), 30);
   const r = await post(auth, "day/start", body);
   assert.equal(r.status, 200);
-  assert.equal(r.json.data.game.day.stock, 1);
+  assert.equal(r.json.data.game.day.stock, pool.stocks[0]);
   assert.equal(r.json.data.game.day.path, undefined);
+  assert.equal(r.json.data.game.day.tape.prevClose, 1000);
+  assert.ok(r.json.data.game.day.tape.points.length >= 1);
+  assert.equal(r.json.data.game.day.tape.marks.length, 0);
   assert.equal((await post(auth, "day/start", { ...body, key: "story-game-test-02" })).json.data.charged, 0);
   let g = r.json.data.game;
   assert.equal(wallet(id), 0);
@@ -94,6 +105,10 @@ test("story purchase, persistent ending, insufficient balance and ledger rollbac
     g = (await post(auth, g.id + "/step", { revision: g.revision, choice: n % 3 })).json.data.game;
   assert.equal(g.phase, "done");
   assert.equal(g.day.notes.length, 10);
+  assert.equal(g.day.epilogue.beats.length, 3);
+  assert.ok(g.day.epilogue.monologue);
+  assert.ok(g.day.tape.points.length > 10);
+  assert.equal(g.day.tape.closeFen, Math.round(Number(g.day.price) * 100));
   const info = (await api("/api/v1/mini-games/day")).json.data;
   assert.deepEqual(info.book, [g.ending]);
   assert.equal(info.balance, 0);
@@ -105,6 +120,73 @@ test("story purchase, persistent ending, insufficient balance and ledger rollbac
       .get(id),
     1,
   );
+});
+
+test("day: first reroll is free and returns a new non-duplicate batch", async () => {
+  const auth = await register("day_reroll_free");
+  const before = wallet(auth.user.id);
+  const first = await dayPool(auth);
+  assert.equal(first.rerolls, 0);
+  assert.equal(first.nextCost, 0);
+  const again = await dayPool(auth);
+  assert.deepEqual(again.stocks, first.stocks);
+  const rolled = await post(auth, "day/reroll", { rerolls: 0 });
+  assert.equal(rolled.status, 200, JSON.stringify(rolled.json).slice(0, 220));
+  assert.equal(rolled.json.data.charged, 0);
+  assert.equal(wallet(auth.user.id), before);
+  const next = rolled.json.data.pool;
+  assert.equal(next.rerolls, 1);
+  assert.equal(next.nextCost, 20);
+  assert.equal(next.stocks.length, 3);
+  assert.notDeepEqual(next.stocks, first.stocks);
+  assert.equal(new Set([...first.stocks, ...next.stocks]).size, 6);
+  assert.deepEqual((await dayPool(auth)).stocks, next.stocks);
+});
+
+test("day: later rerolls deduct 20 coins and fail cleanly when balance is short", async () => {
+  const auth = await register("day_reroll_paid");
+  const id = auth.user.id;
+  await dayPool(auth);
+  const free = await post(auth, "day/reroll", { rerolls: 0 });
+  assert.equal(free.status, 200);
+  assert.equal(free.json.data.charged, 0);
+  const before = wallet(id);
+  const paid = await post(auth, "day/reroll", { rerolls: 1 });
+  assert.equal(paid.status, 200, JSON.stringify(paid.json).slice(0, 220));
+  assert.equal(paid.json.data.charged, 20);
+  assert.equal(wallet(id), before - 20);
+  assert.equal(paid.json.data.pool.rerolls, 2);
+  assert.equal(
+    db.prepare("SELECT count(*) FROM jiu_coin_ledger WHERE user_id=? AND reason='mini_day_reroll'").pluck().get(id),
+    1,
+  );
+  db.prepare("UPDATE users SET jiu_coin_balance=? WHERE id=?").run(19, id);
+  const poor = await post(auth, "day/reroll", { rerolls: 2 });
+  assert.equal(poor.status, 402);
+  assert.match(String(poor.json.error.message), /余额不足/);
+  assert.equal(wallet(id), 19);
+  assert.equal((await dayPool(auth)).rerolls, 2);
+});
+
+test("day: start rejects stock indices outside the currently offered batch", async () => {
+  const auth = await register("day_offer_guard");
+  const pool = await dayPool(auth);
+  const outsider = stocks.findIndex((_, id) => !pool.stocks.includes(id));
+  assert.ok(outsider >= 0);
+  const blocked = await post(auth, "day/start", {
+    key: "story-offer-guard-01",
+    price: 30,
+    stock: outsider,
+  });
+  assert.equal(blocked.status, 400);
+  assert.match(String(blocked.json.error.message), /当前三只/);
+  const started = await post(auth, "day/start", {
+    key: "story-offer-guard-02",
+    price: 30,
+    stock: pool.stocks[1],
+  });
+  assert.equal(started.status, 200, JSON.stringify(started.json).slice(0, 220));
+  assert.equal(started.json.data.game.day.stock, pool.stocks[1]);
 });
 
 test("all ten decision stages have three valid choices, every path ends", () => {
@@ -175,4 +257,43 @@ test("day: six mixed batches without repeats and optional investigation for each
   delete legacy.edition;
   for (const n of [2,1,1,2,2,2,2,0]) act(legacy,n);
   assert.equal(legacy.notes[7].label, "主动讲项目进度");
+  const closed = beginDay(1, 0);
+  for (let n = 0; n < 10; n++) act(closed, n % 3);
+  const epi = dayEpilogue(closed);
+  assert.equal(epi.beats.length, 3);
+  assert.deepEqual(epi.beats.map((b) => b.time), ["15:05", "18:35", "21:30"]);
+  assert.ok(epi.monologue.length > 8);
+  const oldDone = beginDay(0, 0);
+  delete oldDone.edition;
+  oldDone.i = 10;
+  oldDone.notes = Array.from({ length: 10 }, () => ({ label: "旧档", result: "旧档", price: 1000, shares: 0 }));
+  assert.equal(publicDay(oldDone).epilogue.beats.length, 3);
 });
+
+test("day tape is deterministic, hits every act anchor, and rebuilds old saves", () => {
+  const d = beginDay(3, 2);
+  act(d, 0);
+  act(d, 2);
+  const first = publicDay(d);
+  const again = publicDay(d);
+  assert.deepEqual(first.tape, again.tape);
+  assert.equal(first.path, undefined);
+  assert.equal(first.tape.prevClose, 1000);
+  const anchors = first.tape.points.filter((p) => p.act != null);
+  assert.equal(anchors.length, d.i + 1);
+  for (const point of anchors) {
+    const view = { ...d, i: point.act };
+    assert.equal(point.fen, Math.round(Number(publicDay(view).price) * 100));
+  }
+  assert.equal(first.tape.marks.length, d.notes.filter((n) => n.shares).length);
+  assert.ok(first.tape.marks.every((m) => m.side === "buy" || m.side === "sell"));
+  const legacy = beginDay(1, 0);
+  delete legacy.edition;
+  act(legacy, 0);
+  const rebuilt = dayTape(legacy);
+  assert.ok(rebuilt.points.length > 2);
+  assert.equal(rebuilt.marks[0].side, "buy");
+  const bare = { stock: 1, i: 0, notes: [] };
+  assert.ok(dayTape(bare).points.length >= 1);
+});
+

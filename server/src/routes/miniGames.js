@@ -5,6 +5,7 @@ import { openDb } from "../db/connection.js";
 import { ok, fail } from "../lib/http.js";
 import { deal } from "../lib/miniKing.js";
 import { beginDay, act, ending, publicDay } from "../lib/miniDay.js";
+import { consumePool, ensurePool, offeredContains, publicPool, rerollPool } from "../lib/miniDayPool.js";
 import { getJiuCoinBalance, insertJiuCoinLedger } from "../lib/jiuCoin.js";
 import { invalidateCoinBoardCache } from "../lib/coinBoard.js";
 import { MINI_COST, stocks, times } from "../../../shared/miniGames.js";
@@ -51,9 +52,11 @@ function start(db, user, kind, body) {
   if (active) return { row: active };
   const price = MINI_COST[kind];
   if (body.price !== price) return reject("入场价已更新，请刷新后确认");
-  if (getJiuCoinBalance(user, db) < price) return reject("韭币不足，本次没有扣费", 402);
-  if (kind === "day" && (!Number.isInteger(body.stock) || !stocks[body.stock]))
-    return reject("请选择标的", 400);
+  if (kind === "day") {
+    if (!Number.isInteger(body.stock) || !stocks[body.stock]) return reject("请选择标的", 400);
+    if (!offeredContains(db, user, body.stock)) return reject("请从当前三只里选择", 400);
+  }
+  if (getJiuCoinBalance(user, db) < price) return reject("余额不足，本次没有扣费", 402);
   let deck;
   if (kind === "king") {
     const previous = db
@@ -86,7 +89,7 @@ function start(db, user, kind, body) {
       "UPDATE users SET jiu_coin_balance=jiu_coin_balance-? WHERE id=? AND jiu_coin_balance>=? RETURNING jiu_coin_balance AS balance",
     )
     .get(price, user, price);
-  if (!balance) return reject("韭币不足", 402);
+  if (!balance) return reject("余额不足，本次没有扣费", 402);
   db.prepare(
     "INSERT INTO mini_games(id,user_id,request_key,kind,price,phase,state_json) VALUES(?,?,?,?,?,?,?)",
   ).run(id, user, body.key, kind, price, kind === "day" ? "story" : "pick", JSON.stringify(state));
@@ -99,6 +102,7 @@ function start(db, user, kind, body) {
     refId: id,
     meta: { kind },
   });
+  if (kind === "day") consumePool(db, user);
   return { row: current(db, user, kind), charged: price };
 }
 function advance(db, user, id, body) {
@@ -153,10 +157,14 @@ function advance(db, user, id, body) {
   return { row: db.prepare("SELECT * FROM mini_games WHERE id=?").get(id) };
 }
 
-function send(res, db, user, result) {
+function send(res, db, user, result, kind) {
   if (result.message) return fail(res, result.status, "MINI_GAME_ERROR", result.message);
   if (result.charged) invalidateCoinBoardCache();
-  return ok(res, { ...summary(db, user), game: publicGame(result.row), charged: result.charged || 0 });
+  const game = publicGame(result.row);
+  const payload = { ...summary(db, user), game, charged: result.charged || 0 };
+  if (result.pool) payload.pool = result.pool;
+  else if (kind === "day" && !game) payload.pool = publicPool(ensurePool(db, user));
+  return ok(res, payload);
 }
 router.use("/mini-games", requireUser, (_req, res, next) => {
   res.set("Cache-Control", "private, no-store");
@@ -167,7 +175,20 @@ router.get("/mini-games/:kind", (req, res) => {
     user = req.user.id,
     kind = req.params.kind;
   if (!Object.hasOwn(MINI_COST, kind)) return fail(res, 400, "BAD_GAME", "未知玩法");
-  return send(res, db, user, { row: current(db, user, kind) });
+  return send(
+    res,
+    db,
+    user,
+    db.transaction(() => ({ row: current(db, user, kind) })).immediate(),
+    kind,
+  );
+});
+router.post("/mini-games/day/reroll", (req, res) => {
+  const db = openDb(),
+    user = req.user.id;
+  if (current(db, user, "day")) return fail(res, 409, "MINI_GAME_ERROR", "本局还没结束，不能换一批");
+  const body = req.body && typeof req.body === "object" ? req.body : {};
+  return send(res, db, user, db.transaction(() => rerollPool(db, user, body)).immediate(), "day");
 });
 router.post("/mini-games/:kind/start", (req, res) => {
   const db = openDb(),
@@ -179,7 +200,7 @@ router.post("/mini-games/:kind/start", (req, res) => {
     !/^[-a-zA-Z0-9_]{16,80}$/.test(req.body.key)
   )
     return fail(res, 400, "BAD_GAME", "开局参数错误");
-  return send(res, db, user, db.transaction(() => start(db, user, kind, req.body)).immediate());
+  return send(res, db, user, db.transaction(() => start(db, user, kind, req.body)).immediate(), kind);
 });
 router.post("/mini-games/:id/step", (req, res) => {
   const db = openDb(),
