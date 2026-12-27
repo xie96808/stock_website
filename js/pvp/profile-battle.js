@@ -1,18 +1,10 @@
 import { closeAuthModal, displayAvatarUrl, getAuthState, openAuthModal } from "../auth.js";
 import { applyFrameToImg } from "../avatar-frame.js";
-import { Route, prepareScreen, activateScreen, setRouteHash } from "../screen-router.js";
 import { rankPoints, rankProgress, rankIconPathForTitle } from "../../shared/pvpRating.js";
-import { formatPpm, formatWinRate, reasonLabel } from "./copy.js";
+import { formatWinRate } from "./copy.js";
 import { pvpEnabled, pvpFetch, whenAuthReady } from "./transport.js";
 import { noteRankProfile, openRankHelp, placementGamesLeft } from "./rank-help.js";
 
-
-function escapeAttr(s) {
-  return String(s ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;");
-}
 
 /** Inline rank-group icon next to a title string. */
 export function rankTitleWithIcon(titleText, { className = "pvp-rank-title" } = {}) {
@@ -31,13 +23,6 @@ export function rankTitleWithIcon(titleText, { className = "pvp-rank-title" } = 
   label.textContent = titleText || "";
   wrap.append(icon, label);
   return wrap;
-}
-
-function outcomeText(outcome) {
-  if (outcome === "win") return "胜";
-  if (outcome === "loss") return "负";
-  if (outcome === "draw") return "平";
-  return "结束";
 }
 
 export function appendRankProgress(parent, rating) {
@@ -207,11 +192,12 @@ export async function syncPvpProfile() {
     archive.dataset.state = "default";
     const label = document.createElement("span");
     label.className = "ctl-label";
-    label.textContent = "对战档案";
+    label.textContent = "我的战绩";
     archive.append(label);
     archive.addEventListener("click", () => {
       closeAuthModal();
-      showPvpHistory().catch(() => {});
+      if (typeof window.showMyGames === "function") window.showMyGames();
+      else import("../my-games.js").then((mod) => mod.showMyGames()).catch(() => {});
     });
     section.append(title, rank);
     const grid = document.getElementById("authEntryGrid");
@@ -234,178 +220,19 @@ export async function syncPvpProfile() {
   }
 }
 
-function renderStats(stats, user) {
-  const node = document.getElementById("pvpStats");
-  if (!node) return;
-  node.replaceChildren();
-  const card = document.createElement("div");
-  card.className = "pvp-dossier";
-  fillDossier(card, {
-    nickname: user?.nickname || "我",
-    avatarId: user?.avatarId || 1,
-    avatarUrl: user?.avatarUrl || null,
-    title: stats?.title?.name || "散户一段",
-    inPlacement: stats?.title?.inPlacement !== false,
-    rating: stats?.rating,
-    wins: stats?.wins || 0,
-    losses: stats?.losses || 0,
-    draws: stats?.draws || 0,
-    winRate: stats?.winRate,
-    empty: !stats || stats.empty,
-  });
-  node.append(card);
-  if (!stats || stats.empty) return;
-  const recentLabel = document.createElement("p");
-  recentLabel.className = "pvp-dots-label";
-  recentLabel.textContent = "近期战绩";
-  const dots = document.createElement("div");
-  dots.className = "pvp-dots";
-  for (const outcome of stats.recent || []) {
-    const dot = document.createElement("span");
-    dot.className = `pvp-dot pvp-dot-${outcome}`;
-    dot.textContent = outcomeText(outcome);
-    dots.append(dot);
-  }
-  const completed = document.createElement("p");
-  completed.className = "pvp-dossier-more";
-  completed.textContent = `完整局 ${stats.completedGames} · 完整局平均收益 ${formatPpm(stats.meanCompletedReturnPpm)} · 最佳完整局收益 ${formatPpm(stats.bestCompletedReturnPpm)} · 近 20 场认输 ${stats.recentForfeits}`;
-  if ((stats.recent || []).length) node.append(recentLabel);
-  node.append(dots, completed);
-}
-
-// 「战绩详情」fold: detailed rows hidden by default, toggled by a hand-drawn control.
-function setHistoryFold(open) {
-  const toggle = document.getElementById("pvpHistoryToggle");
-  const fold = document.getElementById("pvpHistoryFold");
-  if (!toggle || !fold) return;
-  toggle.setAttribute("aria-expanded", open ? "true" : "false");
-  const glyph = toggle.querySelector(".pvp-details-glyph");
-  if (glyph) glyph.textContent = open ? "▴" : "▾";
-  fold.dataset.open = open ? "true" : "false";
-  fold.inert = !open;
-  fold.setAttribute("aria-hidden", open ? "false" : "true");
-}
-
-function bindHistoryFold() {
-  const toggle = document.getElementById("pvpHistoryToggle");
-  if (!toggle || toggle.dataset.bound === "1") return;
-  toggle.dataset.bound = "1";
-  toggle.addEventListener("click", () => {
-    setHistoryFold(toggle.getAttribute("aria-expanded") !== "true");
-  });
-}
-
-function renderBlocks(data) {
-  const node = document.getElementById("pvpBlockList");
-  if (!node) return;
-  node.replaceChildren();
-  const entries = data?.entries || [];
-  if (!entries.length) {
-    const empty = document.createElement("p");
-    empty.textContent = "没有屏蔽的对手。";
-    node.append(empty);
-    return;
-  }
-  for (const row of entries) {
-    const item = document.createElement("div");
-    item.className = "pvp-block-item";
-    const name = document.createElement("span");
-    name.textContent = row.nickname || "对手";
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "pvp-btn ctl ctl-secondary";
-    button.dataset.ctlKind = "secondary";
-    button.dataset.state = "default";
-    button.innerHTML = '<span class="ctl-label">取消屏蔽</span>';
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        await pvpFetch(`/pvp/blocks/${encodeURIComponent(row.userId)}`, { method: "DELETE" });
-        button.textContent = "已取消";
-      } catch (err) {
-        button.disabled = false;
-        button.textContent = err.message || "没能取消";
-      }
-    });
-    item.append(name, button);
-    node.append(item);
-  }
-}
-
+/** Deep links and old 「对战档案」 callers land on the aggregated archive, 双人 tab. */
 export async function showPvpHistory() {
-  const on = await pvpEnabled();
-  if (!on) {
-    if (typeof window.showHome === "function") window.showHome();
-    return;
-  }
   const auth = await whenAuthReady();
   if (!auth.user) {
     openAuthModal("login");
     return;
   }
   import("./result.js").then((mod) => mod.releasePvpResult()).catch(() => {});
-  prepareScreen(Route.PVP_HISTORY);
-  activateScreen(Route.PVP_HISTORY);
-  setRouteHash(Route.PVP_HISTORY);
-  const list = document.getElementById("pvpHistoryList");
-  const empty = document.getElementById("pvpHistoryEmpty");
-  const statsNode = document.getElementById("pvpStats");
-  const blocks = document.getElementById("pvpBlockList");
-  if (list) list.replaceChildren();
-  bindHistoryFold();
-  setHistoryFold(false);
-  const foldToggle = document.getElementById("pvpHistoryToggle");
-  if (foldToggle) foldToggle.hidden = true;
-  if (statsNode) statsNode.replaceChildren();
-  if (blocks) blocks.replaceChildren();
-  if (empty) {
-    empty.hidden = false;
-    empty.textContent = "档案加载中…";
+  if (typeof window.showMyGames === "function") {
+    return window.showMyGames({ tab: "pvp", origin: "pvp-lobby" });
   }
-  try {
-    const [statsRes, matchesRes, blocksRes] = await Promise.all([
-      pvpFetch("/me/pvp/stats"),
-      pvpFetch("/me/pvp/matches?limit=20"),
-      pvpFetch("/pvp/blocks"),
-    ]);
-    if (empty) empty.hidden = true;
-    renderStats(statsRes.data, auth.user);
-    renderBlocks(blocksRes.data);
-    const entries = matchesRes.data.entries || [];
-    if (!entries.length) {
-      if (empty) {
-        empty.hidden = false;
-        empty.textContent = "尚无战绩";
-      }
-      return;
-    }
-    if (foldToggle) foldToggle.hidden = false;
-    for (const row of entries) {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.className = "pvp-history-item";
-      const title = document.createElement("strong");
-      title.className = `pvp-history-outcome is-${row.outcome || "end"}`;
-      const tag = document.createElement("span");
-      tag.className = `pvp-mode-tag is-${row.mode === "intraday" ? "intraday" : "daily"}`;
-      tag.textContent = row.mode === "intraday" ? "分时" : "日 K";
-      title.textContent = `${outcomeText(row.outcome)} · ${row.opponentNickname || "对手"}`;
-      title.append(document.createTextNode(" "), tag);
-      const meta = document.createElement("span");
-      meta.textContent = `${reasonLabel(row.terminalReason)} · 收益 ${formatPpm(row.returnPpm)}`;
-      item.append(title, meta);
-      item.addEventListener("click", async () => {
-        const result = await import("./result.js");
-        await result.openPvpMatch(row.matchId);
-      });
-      list?.appendChild(item);
-    }
-  } catch (err) {
-    if (empty) {
-      empty.hidden = false;
-      empty.textContent = err.message || "档案暂时打不开";
-    }
-  }
+  const mine = await import("../my-games.js");
+  return mine.showMyGames({ tab: "pvp", origin: "pvp-lobby" });
 }
 
 export { displayAvatarUrl };

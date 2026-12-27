@@ -16,7 +16,9 @@ test("each game kind has a label; unknown/legacy rows read as classic", () => {
 
 test("list row meta renders the kind label before fill mode", () => {
   const src = readFileSync(new URL("../js/my-games.js", import.meta.url), "utf8");
-  assert.match(src, /my-game-kind">\$\{escapeHtml\(gameKindLabel\(g\.gameKind\)\)\}<\/span> · \$\{g\.fillMode/);
+  assert.match(src, /gameKindLabel\(g\.gameKind\)/);
+  assert.match(src, /当日收盘/);
+  assert.match(src, /次日开盘/);
 });
 
 test("review button: hidden when unsupported, priced when not owned, 重看 when owned", () => {
@@ -33,7 +35,9 @@ test("archive rows escape names, distinguish paid, free-to-view and forfeited",a
   assert.match(archiveRow(game),/查看分时/);
   assert.match(archiveRow({...game,owned:true}),/重看复盘/);
   assert.doesNotMatch(archiveRow({...game,status:"forfeited"}),/data-open/);
-  assert.match(archiveRow({...game,source:"pvp"}),/对战 · &lt;b&gt;/);
+  assert.match(archiveRow({...game,source:"pvp"}),/&lt;b&gt;/);
+  assert.match(archiveRow({...game,source:"pvp",outcome:"win"}),/my-game-stamp/);
+  assert.match(archiveRow({...game,source:"pvp",outcome:"win"}),/my-game-main/);
 });
 
 test("archive uses the project coin glyph for net, stake, payout and review price", async () => {

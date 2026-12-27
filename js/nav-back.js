@@ -35,7 +35,10 @@ export function backSpecFor(key, ctx = {}) {
         case 'leaderboard':
         case 'my-games': {
             const o = ctx.origin;
-            const parent = o === 'sheet' ? SHEET : o === 'result' ? { id: 'result', label: '结算页' } : HOME;
+            const parent = o === 'sheet' ? SHEET
+                : o === 'result' ? { id: 'result', label: '结算页' }
+                : o === 'pvp-lobby' ? { id: 'pvp-lobby', label: '对战大厅' }
+                : HOME;
             return { parent, home: parent.id !== 'home' };
         }
         case 'puzzle-chapters':
@@ -78,15 +81,17 @@ export function detectOrigin(doc = typeof document !== 'undefined' ? document : 
     const result = doc.getElementById('resultScreen');
     if (result && result.classList.contains('active')) return 'result';
     if (doc.documentElement.classList.contains('pm-sheet-open')) return 'sheet';
+    const lobby = doc.getElementById('pvpLobbyScreen');
+    if (lobby && lobby.classList.contains('active')) return 'pvp-lobby';
     return 'home';
 }
 
 /** Remember where a leaderboard / my-games visit came from, then refresh its bar. */
-export function captureOrigin(key, { force = false } = {}) {
+export function captureOrigin(key, { force = false, origin } = {}) {
     const screenId = key === 'leaderboard' ? 'leaderboardScreen' : 'myGamesScreen';
     const el = typeof document !== 'undefined' ? document.getElementById(screenId) : null;
     const alreadyOpen = !!(el && el.classList.contains('active'));
-    if (!alreadyOpen || force) origins[key] = detectOrigin();
+    if (!alreadyOpen || force) origins[key] = origin || detectOrigin();
     refreshBackBar(key);
 }
 

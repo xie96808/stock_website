@@ -5,7 +5,6 @@ import { Route, prepareScreen, activateScreen, setRouteHash } from "../screen-ro
 import { escapeHtml, formatRemain, remainingMs } from "./copy.js";
 import { buildInviteCanvas, canSendToWeChat, copyInviteLink, forgetInvitePayload, getInvitePayload, saveInviteImage, sendInviteToWeChat } from "./invite-share.js";
 import { mountRankHelp } from "./rank-help.js";
-import { fillDossier } from "./profile-battle.js";
 import { mountBattleCover, setPvpAvatar } from "./bot-art.js";
 import { holdPvpSocket, pvpEnabled, pvpFetch, startPoll, whenAuthReady } from "./transport.js";
 import { setInviteMode } from "./invite-share.js";
@@ -489,54 +488,36 @@ function renderList(entries, state) {
   }
 }
 
-function drawProfile(node, profile) {
-  const played = Number(profile.wins || 0) + Number(profile.losses || 0) + Number(profile.draws || 0);
-  // fillDossier rebuilds its children on every lobby refresh.
-  const balance = document.getElementById("pvpLobbyBalance");
-  fillDossier(node, { ...profile, winRate: profile.winRate ?? (played ? profile.wins / played : null) });
-  if (node && balance) node.append(balance);
+function drawProfile(profile) {
   setText("pvpSelfName", profile.nickname || "我");
   setText("pvpSelfRank", profile.title || "定级中");
   setPvpAvatar(document.getElementById("pvpSelfPic"), profile);
 }
 
 function paintLobbyMe(state) {
-  const node = document.getElementById("pvpLobbyMe");
   if (state?.me) {
-    drawProfile(node, state.me);
+    drawProfile(state.me);
     return;
   }
   const auth = getAuthState().user;
-  if (!auth) {
-    if (node) node.hidden = true;
-    return;
-  }
-  drawProfile(node, {
+  if (!auth) return;
+  drawProfile({
     nickname: auth.nickname,
     avatarId: auth.avatarId || 1,
     avatarUrl: auth.avatarUrl || null,
     avatarFrame: auth.avatarFrame || null,
     avatarMedal: auth.avatarMedal || null,
     title: "散户一段",
-    inPlacement: true,
-    empty: true,
   });
   pvpFetch("/me/pvp/stats").then(({ data }) => {
     if (!showing || latestState !== state || getAuthState().user?.id !== auth.id) return;
-    drawProfile(node, {
+    drawProfile({
       nickname: auth.nickname,
       avatarId: auth.avatarId || 1,
       avatarUrl: auth.avatarUrl || null,
       avatarFrame: auth.avatarFrame || null,
       avatarMedal: auth.avatarMedal || null,
       title: data?.title?.name || "散户一段",
-      inPlacement: data ? !!data.title?.inPlacement : true,
-      rating: data?.rating,
-      wins: data?.wins || 0,
-      losses: data?.losses || 0,
-      draws: data?.draws || 0,
-      winRate: data?.winRate,
-      empty: !data || data.empty,
     });
   }).catch(() => {});
 }
@@ -634,13 +615,7 @@ function renderState(state) {
     const mini = document.getElementById(id);
     if (mini && mini.getAttribute("aria-busy") !== "true") mini.disabled = !shareOk;
   }
-  const balance = state.balance == null ? "—" : escapeHtml(state.balance);
   setText("pvpSelfBalance", `${state.balance ?? "—"} 韭币`);
-  const balanceNode = document.getElementById("pvpLobbyBalance");
-  if (balanceNode) {
-    balanceNode.innerHTML = `余额 <span class="jiu-coin-amt"><span class="jiu-price-num">${balance}</span>${coinIconHtml({ size: 12 })}</span>`;
-    balanceNode.setAttribute("aria-label", `余额 ${state.balance ?? "—"} 韭币`);
-  }
   const active = document.getElementById("pvpActiveMatch");
   if (active) active.hidden = !state.activeMatchId;
   paintLobbyMe(state);
@@ -728,7 +703,7 @@ function closeLobbySheet(restoreFocus = showing) {
 
 function openLobbySheet(id, heading) {
   const sheet = document.getElementById("duelSheet");
-  for (const key of ["duelInvite", "duelStats", "duelRules"]) {
+  for (const key of ["duelInvite", "duelRules"]) {
     document.getElementById(key).hidden = key !== id;
   }
   if (id === "duelInvite") {
@@ -772,15 +747,14 @@ async function displayInviteQr(button) {
 function wireLobbySheets() {
   const sheet = document.getElementById("duelSheet");
   const click = (id, fn) => document.getElementById(id).addEventListener("click", fn);
-  click("pvpStatsOpen", () => openLobbySheet("duelStats", "我的战绩"));
+  click("pvpStatsOpen", () => {
+    leavePvpLobby();
+    if (typeof window.showMyGames === "function") window.showMyGames({ tab: "pvp", origin: "pvp-lobby" });
+  });
   click("pvpRulesOpen", () => openLobbySheet("duelRules", "对战规则"));
   click("pvpInviteOpen", () => openLobbySheet("duelInvite", "邀请好友对战"));
   click("pvpSelfAvatar", () => openAuthModal("settings"));
   click("duelClose", () => closeLobbySheet());
-  click("duelHistory", () => {
-    leavePvpLobby();
-    window.showPvpHistory();
-  });
   click("duelQr", ({ currentTarget }) => withMiniBusy(currentTarget, () => displayInviteQr(currentTarget)));
   click("pvpRefresh", async ({ currentTarget }) => {
     if (currentTarget.disabled) return;

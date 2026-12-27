@@ -23,7 +23,7 @@ test("P3 control assets ship in assets/controls", () => {
 
 test("PvP result: three icon controls with short labels", () => {
   const html = read("index.html");
-  const result = html.split('id="pvpResultScreen"')[1].split('id="pvpHistoryScreen"')[0];
+  const result = html.split('id="pvpResultScreen"')[1].split('id="pvpInviteDialog"')[0];
   const again = result.indexOf('id="pvpResultAgain"');
   const save = result.indexOf('id="pvpResultShareImage"');
   const friend = result.indexOf('id="pvpResultShareFriend"');
