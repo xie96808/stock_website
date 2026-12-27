@@ -1,3 +1,4 @@
+import miniGamesRoutes from "./routes/miniGames.js";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express from "express";
@@ -116,7 +117,7 @@ export function createApp({ skipMigrate = false, skipStatic = false } = {}) {
       return requireCsrf(req, res, next);
     }
     next();
-  }, authRoutes, gamesRoutes, leaderboardRoutes, announcementsRoutes, quizRoutes, dailyChallengeRoutes, puzzleRoutes, feedbackRoutes, pvpRoutes, luckyWheelRoutes, itemsRoutes, activityRoutes, streakRoutes, inviteRoutes, achievementRoutes, frameRoutes, cosmeticRoutes, shopRoutes, gameReviewRoutes, adminRoutes, intradayRoutes);
+  }, authRoutes, gamesRoutes, leaderboardRoutes, announcementsRoutes, quizRoutes, dailyChallengeRoutes, puzzleRoutes, feedbackRoutes, pvpRoutes, luckyWheelRoutes, itemsRoutes, activityRoutes, streakRoutes, inviteRoutes, achievementRoutes, frameRoutes, cosmeticRoutes, shopRoutes, gameReviewRoutes, adminRoutes, intradayRoutes, miniGamesRoutes);
 
   app.use("/api", (req, res) => fail(res, 404, "NOT_FOUND", "接口不存在"));
 
