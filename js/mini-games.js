@@ -3,6 +3,7 @@ import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
 import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
 import { MINI_COST, stocks, endings, times, CAPITAL } from "../shared/miniGames.js";
+import { endingArtSrc, resolveDayScene } from "./mini-day-art.js";
 const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
 function chart(rows, extra = 0) {
   let bars = rows.slice(0, 20 + extra),
@@ -27,6 +28,30 @@ const button = (action, txt, style = "main") =>
   `<button type="button" class="mg-${style}" data-act="${action}">${txt}</button>`;
 function hero(index, caption) {
   return `<div class="mg-hero"><img data-mascot="${index}" alt=""><b>${caption}</b></div>`;
+}
+function sceneHero(act, desc) {
+  const src = resolveDayScene(act, desc);
+  if (!src) return hero(1, "第 " + act + " 幕");
+  return `<div class="mg-hero mg-scene"><img class="mg-scene-art" src="${src}" alt=""><b>第 ${act} 幕</b></div>`;
+}
+function endingHero(index) {
+  const src = endingArtSrc(index);
+  if (!src) return hero(1, "收盘");
+  return `<div class="mg-hero mg-ending"><img class="mg-ending-art" src="${src}" alt=""><b>收盘</b></div>`;
+}
+function albumHtml(book) {
+  return (
+    '<h2>结局图鉴</h2><div class="mg-book">' +
+    endings
+      .map(([name], i) => {
+        if (book.includes(i)) {
+          return `<figure class="found"><img src="${endingArtSrc(i)}" alt=""><figcaption>${name}</figcaption></figure>`;
+        }
+        return `<figure class="locked"><div class="mg-lock" aria-hidden="true"><span>未解锁</span></div><figcaption>未解锁 ${i + 1}</figcaption></figure>`;
+      })
+      .join("") +
+    "</div>"
+  );
 }
 
 // The release build renames HTML-referenced images. Reuse the resolved home
@@ -264,15 +289,7 @@ function handle(action) {
   if (action === "album")
     return render(
       s,
-      '<h2>结局图鉴</h2><div class="mg-book">' +
-        endings
-          .map(
-            ([name], i) =>
-              `<span class="${s.data.book.includes(i) ? "found" : ""}">${s.data.book.includes(i) ? name : "未解锁 " + (i + 1)}</span>`,
-          )
-          .join("") +
-        "</div>" +
-        button(s.data.game?.phase === "done" ? "result" : "intro", "返回"),
+      albumHtml(s.data.book) + button(s.data.game?.phase === "done" ? "result" : "intro", "返回"),
     );
   if (action === "result") return draw(s);
   if (action === "next") return step(s, "next");
@@ -331,7 +348,7 @@ function story(s, d) {
     s,
     `<div class="mg-row"><b>${times[d.i]}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
  <div class="mg-track"><i style="transform:scaleX(${(d.i + 1) / 10})"></i></div>` +
-      hero([1, 2, 3, 2, 1, 3, 1, 2, 3, 1][d.i], "第 " + (d.i + 1) + " 幕") +
+      sceneHero(d.i + 1, d.desc) +
       stats([
         ["模拟资产", money(d.wealth)],
         ["心态", d.mood],
@@ -352,7 +369,7 @@ function finish(s, g) {
       [name, copy] = endings[g.ending],
       net = Math.round(d.wealth - CAPITAL);
     html =
-      hero(net >= 0 ? 1 : 2, "收盘") +
+      endingHero(g.ending) +
       `<h2>${name}</h2><p>${copy}</p>
   <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
       stats([
