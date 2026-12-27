@@ -44,3 +44,10 @@
   .an-time { text-align: left; display: flex; align-items: baseline; gap: 0.4rem; }
   .an-top img.ava { width: 36px; height: 36px; }
 }
+
+#coinFlow { scroll-margin-top: 1rem; }
+.coin-line { padding: .45rem 0; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.coin-line > div:not(.an-htrack) { display: flex; justify-content: space-between; gap: .4rem; }
+.coin-line strong { overflow-wrap: anywhere; }
+.coin-line small { opacity: .75; }
+.coin-line .an-htrack { height: .35rem; margin: .24rem 0; }

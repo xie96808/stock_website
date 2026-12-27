@@ -96,6 +96,7 @@ test("GET /admin/analytics is admin only and returns the full shape", async () =
   const pcsrf = await loginAs(plain.username, plain.password);
   const denied = await api("/api/v1/admin/analytics", { csrf: pcsrf });
   assert.equal(denied.status, 403);
+  assert.equal((await api(`/api/v1/admin/users/${plain.user.id}`)).status, 403);
   clearJar();
   assert.equal((await api("/api/v1/admin/analytics")).status, 401);
 
@@ -108,6 +109,10 @@ test("GET /admin/analytics is admin only and returns the full shape", async () =
   for (const k of ["online", "users", "activity", "usage", "top3", "hours", "retention", "games", "economy", "series", "tracking"]) {
     assert.ok(k in d, `missing ${k}`);
   }
+  assert.ok(Array.isArray(d.economy.flow.rows));
+  const detail = await api(`/api/v1/admin/users/${plain.user.id}`);
+  assert.equal(detail.status, 200);
+  assert.deepEqual(Object.keys(detail.json.data.recentCoins[0]).sort(), ["balance", "delta", "label", "time"]);
   assert.equal(d.days, 14);
   assert.equal(d.series.length, 14);
   assert.equal(d.series[13].day, d.today);
@@ -201,4 +206,56 @@ test("analytics on an empty database does not throw and reports nulls, not NaN",
   assert.equal(out.hours.peakHour, null);
   assert.equal(out.online.now, 0);
   assert.ok(!JSON.stringify(out).includes("NaN"));
+});
+
+test("coin flow: Shanghai cutoff, spend vs transfers, mini-game split, deduplication and wallet scope", async () => {
+  const db = openDb();
+  const a = (await mkUser("flowa")).user.id;
+  const b = (await mkUser("flowb")).user.id;
+  const guest = (await mkUser("flowg")).user.id;
+  db.prepare("UPDATE users SET is_guest=1 WHERE id=?").run(guest);
+  const put = db.prepare(`INSERT INTO jiu_coin_ledger
+    (user_id, reason, delta, balance_after, created_at, meta_json) VALUES (?,?,?,500,?,?)`);
+  const at = "2024-03-01 16:00:00";
+  const now = Date.parse("2024-03-08T07:00:00Z");
+  const add = (uid, reason, delta, meta = null, time = at) => put.run(uid, reason, delta, time, meta);
+  for (const {id} of db.prepare("SELECT id FROM users WHERE is_bot=1 OR is_guest=1 OR role='admin' OR status='deleted'").all()) {
+    add(id, "mini_day_reroll", -999);
+  }
+  add(a, "mini_game_entry", -30, '{"kind":"day"}');
+  add(a, "mini_game_entry", -15, '{"kind":"king"}');
+  add(a, "mini_game_entry", -7, 'broken');
+  add(a, "mini_day_reroll", -20);
+  add(a, "mini_day_reroll", -20);
+  add(b, "mini_day_reroll", -20);
+  add(a, "mini_day_reroll", 0);
+  add(a, "mini_day_reroll", -90, null, "2024-03-01 15:59:59");
+  add(a, "mini_day_reroll", -90, null, "2024-03-08 07:00:01");
+  add(a, "gift_sent", -100);
+  add(b, "gift_received", 70);
+  add(a, "intraday_escrow", -200);
+  add(a, "intraday_payout", 230);
+  add(a, "admin_adjust", -10);
+  add(a, "pvp_refund", 30);
+  add(a, "future_feature", -5);
+  const { economy } = getAdminAnalytics({days:7, now});
+  const f = economy.flow;
+  assert.deepEqual([f.spent, f.purchases, f.spenders], [112, 6, 2]);
+  assert.deepEqual([f.incoming, f.outgoing, f.net], [330, 427, -97]);
+  assert.deepEqual(f.rows.find(r => r.reason === "mini_day_reroll"), {
+    label:"股神的一天 · 换批", reason:"mini_day_reroll", type:"spend", users:2, entries:3, amount:60,
+  });
+  assert.equal(f.rows.filter(r=>r.reason==="mini_game_entry").length,3);
+  assert.equal(f.rows.find(r=>r.label.startsWith("谁是涨停王")).amount,15);
+  assert.equal(f.rows.find(r=>r.reason==="future_feature").type,"other");
+  const wallets = db.prepare("SELECT jiu_coin_balance AS n FROM users WHERE role='user' AND status!='deleted' AND is_guest=0 AND is_bot=0").all();
+  assert.equal(economy.jiuCoinTotal, wallets.reduce((v,w)=>v+w.n,0));
+  assert.equal(economy.jiuCoinAvg, Math.round(economy.jiuCoinTotal / wallets.length));
+  assert.equal(getAdminAnalytics({days:14,now}).economy.flow.spent,202);
+  const {recentCoins} = await import("../src/lib/adminCoinFlow.js");
+  for(let i=0;i<22;i++) add(a, "admin_adjust", i+1, null, "2030-06-02 16:00:00");
+  const recent=recentCoins(db,a);
+  assert.equal(recent.length,20);
+  assert.equal(recent[0].time,"2030-06-03 00:00:00");
+  assert.equal(recent[0].delta,22);
 });

@@ -138,3 +138,18 @@ test('admin page: new 「数据」 tab + panel exist, the old tabs are all still
   // the default tab is still 账号
   assert.match(readFileSync(new URL('../admin/admin.js', import.meta.url), 'utf8'), /let initialTab = "users";/);
 });
+
+test('coin flow renders spending shares, escapes reason labels and handles an empty window', () => {
+  const flow = {incoming: 0, outgoing: 0, net: 0, spent: 0, spenders: 0, purchases: 0, rows: []};
+  const page = () => renderAnalytics(sample({economy: {flow}}));
+  assert.match(page(), /区间内暂无流水/);
+  assert.doesNotMatch(page(), /NaN|Infinity/);
+  Object.assign(flow, {outgoing: 50, net: -50, spent: 50, purchases: 2, spenders: 1, rows: [
+    {type:'spend',label:'股神的一天 · 换批',amount:20,users:1,entries:1},
+    {type:'spend',label:'<script>',amount:30,users:1,entries:1},
+  ]});
+  assert.match(page(), /40\.0%/);
+  assert.match(page(), /1 人 · 2 笔/);
+  assert.match(page(), /&lt;script&gt;/);
+  assert.doesNotMatch(page(), /<script>/);
+});

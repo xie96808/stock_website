@@ -1,3 +1,4 @@
+import { coinFlow } from "./adminCoinFlow.js";
 import { openDb } from "../db/connection.js";
 import { shanghaiDay, ONLINE_WINDOW_MS } from "./activity.js";
 
@@ -67,7 +68,8 @@ export function getAdminAnalytics({ days = 30, now = Date.now() } = {}, db = ope
             SUM(CASE WHEN u.status = 'active' THEN 1 ELSE 0 END) AS active,
             SUM(CASE WHEN u.status = 'disabled' THEN 1 ELSE 0 END) AS disabled,
             SUM(u.leaderboard_opt_in) AS lb,
-            SUM(u.jiu_coin_balance) AS coins
+            SUM(CASE WHEN u.is_bot=0 THEN u.jiu_coin_balance ELSE 0 END) AS coins,
+            SUM(u.is_bot=0) AS wallets
        FROM users u WHERE ${USER_OK}`
   ).get();
   const deletedCount = num(db.prepare(`SELECT COUNT(*) AS n FROM users u WHERE u.role = 'user' AND u.status = 'deleted'`).get()?.n);
@@ -348,7 +350,8 @@ export function getAdminAnalytics({ days = 30, now = Date.now() } = {}, db = ope
     },
     economy: {
       jiuCoinTotal: num(u?.coins),
-      jiuCoinAvg: totalUsers ? Math.round(num(u?.coins) / totalUsers) : null,
+      jiuCoinAvg: u.wallets ? Math.round(num(u.coins) / u.wallets) : null,
+      flow: coinFlow(db, from, now),
     },
     series,
   };

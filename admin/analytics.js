@@ -222,11 +222,39 @@ function gamesAndEconomy(d) {
     <div class="an-chart"><h3>各玩法开局数 <small>近 ${d.days} 天</small></h3>${hbars(kinds, { fmt: (v) => `${fmtInt(v)} 局` })}
       <p class="an-cap">人均每活跃日 <b>${d.games.perActiveUserDayWindow == null ? "—" : d.games.perActiveUserDayWindow.toFixed(1)}</b> 局</p></div>
     <div class="an-chart"><h3>韭币</h3><div class="stats">
-      <div class="stat"><b>${fmtInt(d.economy.jiuCoinTotal)}</b><span>流通总量</span><em>全部用户余额</em></div>
+      <div class="stat"><b>${fmtInt(d.economy.jiuCoinTotal)}</b><span>流通总量</span><em>普通玩家余额</em></div>
       <div class="stat"><b>${fmtInt(d.economy.jiuCoinAvg)}</b><span>人均余额</span><em>&nbsp;</em></div>
       <div class="stat"><b>${fmtPct(d.users.leaderboardOptInRate)}</b><span>上榜意愿</span><em>${fmtInt(d.users.leaderboardOptIn)} 人开启</em></div>
     </div></div>
-  </div>${intradayPanel(d)}`;
+  </div>${coinPanel(d)}${intradayPanel(d)}`;
+}
+
+function coinPanel(d) {
+  const f = d.economy.flow;
+  if (!f) return "";
+  const list = (type, title, total) => {
+    const items = f.rows.filter((r) => r.type === type);
+    return `<div class="an-chart"><h3>${title} <small>${fmtInt(total)} 韭币</small></h3>
+      ${items.map(r => `<div class="coin-line">
+        <div><strong>${esc(r.label)}</strong><b>${fmtInt(r.amount)}</b></div>
+        <div class="an-htrack"><i style="width:${(100 * r.amount / total).toFixed(2)}%"></i></div>
+        <div><small>${fmtInt(r.users)} 人 · ${fmtInt(r.entries)} 笔</small><small>${fmtPct(r.amount / total)}</small></div>
+      </div>`).join("") || '<p class="an-cap">区间内暂无流水</p>'}</div>`;
+  };
+  return `<section id="coinFlow"><h2>韭币去向 · 近 ${fmtInt(d.days)} 天</h2>
+    <div class="stats">
+      <div class="stat"><b>${fmtInt(f.spent)}</b><span>消费总额</span><em>${fmtInt(f.spenders)} 人 · ${fmtInt(f.purchases)} 笔</em></div>
+      <div class="stat"><b>${fmtInt(f.outgoing)}</b><span>总流出</span><em>消费 + 其他流出</em></div>
+      <div class="stat"><b>${fmtInt(f.incoming)}</b><span>总流入</span><em>含结算和退款</em></div>
+      <div class="stat"><b>${fmtSignedInt(f.net)}</b><span>净变动</span><em>流入 − 流出</em></div>
+    </div>
+    <div class="an-grid">
+      ${list("spend", "消费去向", f.spent)}
+      ${list("other", "其他流出", f.outgoing - f.spent)}
+      ${list("income", "流入来源", f.incoming)}
+    </div>
+    <p class="note left">按北京时间统计普通注册玩家的非零流水，不含机器人、管理员、游客和已注销账号。消费按购买、入场等原始扣款统计，退款另列。托管、送礼和后台扣减不计入消费。占比以所在列为分母，人数按列内每项去重。单人明细见「用户」→ 展开账号。</p>
+  </section>`;
 }
 
 function intradayPanel(d) {
@@ -254,9 +282,9 @@ function stamp(text) {
   if (el) el.textContent = text;
 }
 
-export async function loadAnalytics({ silent = false } = {}) {
+export async function loadAnalytics({ silent = false, focusCoins = false } = {}) {
   const body = $("anBody");
-  if (!body || loading) return;
+  if (!body || (silent && loading)) return;
   loading = true;
   const mine = ++seq;
   if (!silent) body.innerHTML = `<p class="note left">加载中…</p>`;
@@ -269,12 +297,13 @@ export async function loadAnalytics({ silent = false } = {}) {
       return;
     }
     body.innerHTML = renderAnalytics(json.data);
+    if (focusCoins) $("coinFlow")?.scrollIntoView({ block: "start" });
     const t = new Date(json.data.generatedAt);
     stamp(`更新于 ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}:${String(t.getSeconds()).padStart(2, "0")}`);
   } catch {
-    if (!silent) body.innerHTML = `<p class="msg">网络错误，稍后重试</p>`;
+    if (mine === seq && !silent) body.innerHTML = `<p class="msg">网络错误，稍后重试</p>`;
   } finally {
-    loading = false;
+    if (mine === seq) loading = false;
   }
 }
 
@@ -292,7 +321,16 @@ function startTimer() {
 export function initAnalytics() {
   const tab = document.querySelector('.tabs .tab[data-tab="analytics"]');
   if (!tab || !$("anBody")) return;
-  tab.addEventListener("click", () => { loadAnalytics(); startTimer(); });
+  let focusCoins = false;
+  tab.addEventListener("click", () => {
+    loadAnalytics({ focusCoins });
+    focusCoins = false;
+    startTimer();
+  });
+  $("coinFlowLink")?.addEventListener("click", () => {
+    focusCoins = true;
+    tab.click();
+  });
   $("anRefresh")?.addEventListener("click", () => loadAnalytics());
   $("anDays")?.addEventListener("change", (e) => { days = Number(e.target.value) || 30; loadAnalytics(); });
   document.addEventListener("visibilitychange", () => { if (panelVisible()) loadAnalytics({ silent: true }); });

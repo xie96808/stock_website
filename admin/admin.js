@@ -203,6 +203,11 @@ function userDetailHtml(u, d) {
       <dt>上榜</dt><dd>${user.leaderboardOptIn ? "参与" : "不参与"}</dd>
       <dt>注册</dt><dd>${escapeHtml(user.createdAt || "—")}${user.deletedAt ? ` · 注销 ${escapeHtml(user.deletedAt)}` : ""}</dd>
     </dl>
+    ${d?.recentCoins?.length ? `<details><summary>韭币流水 · 最近 ${d.recentCoins.length} 笔</summary>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>北京时间</th><th>用途</th><th>变动</th><th>变动后余额</th></tr></thead>
+      <tbody>${d.recentCoins.map(c => `<tr><td>${escapeHtml(c.time)}</td><td>${escapeHtml(c.label)}</td>
+        <td>${c.delta > 0 ? "+" : ""}${Number(c.delta).toLocaleString("zh-CN")}</td><td>${Number(c.balance).toLocaleString("zh-CN")}</td></tr>`).join("")}</tbody></table></div>
+    </details>` : ""}
     ${canMod ? `<div class="row inline-mod">
       <input class="grow" data-reason-uid="${user.id}" maxlength="200" placeholder="原因（必填）" />
       <button type="button" data-ban-uid="${user.id}" data-to="${isBan ? "active" : "disabled"}">${isBan ? "解禁" : "禁用"}</button>
