@@ -1,5 +1,7 @@
 /** Homepage arcade (C2 r6): decorative hero, guest-only CTA bounce, CTA wiring. */
-import { getAuthState, selectAuthChromeMode } from "./auth.js";
+import { MINI_COST } from "../shared/miniGames.js";
+import { coinAmountHtml } from "./unit-icons.js";
+import { getAuthState, selectAuthChromeMode, showToast } from "./auth.js";
 import { guestPlayEnabled, guestPlayEnabledSync } from "./guest-play.js";
 import { homeGuestState, GUEST_GO } from "./guest-play-pure.js";
 import { refreshDailyChallengeFlag, isDailyChallengeEnabled, fetchDailyChallengeStatus } from "./daily-challenge.js";
@@ -376,6 +378,22 @@ function wireClicks() {
     pvp.addEventListener("click", () => {
       if (typeof window.showPvpLobby === "function") window.showPvpLobby();
     });
+  }
+  const mini = $("miniEntries");
+  if (mini) {
+    for (const btn of mini.querySelectorAll("[data-mini]")) {
+      const kind = btn.dataset.mini;
+      btn.querySelector(".mini-fee").innerHTML = coinAmountHtml(MINI_COST[kind]) + " / 局";
+      btn.onclick = async () => {
+        try {
+          const { openMiniGame } = await import("./mini-games.js");
+          if (mini.getClientRects().length) await openMiniGame(kind);
+        } catch { showToast("小游戏暂时打不开，请刷新后重试"); }
+      };
+    }
+    fetch("/api/v1/config").then(r => r.json()).then(json => {
+      mini.hidden = !json?.data?.features?.miniGames;
+    }).catch(() => {});
   }
   const learn = $("homeArcadeLearn");
   if (learn) {
