@@ -1,0 +1,387 @@
+import { api, getAuthState, openAuthModal } from "./auth.js";
+import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
+import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
+import { refreshJiuCoinStatus } from "./jiu-coin.js";
+import { MINI_COST, stocks, endings, times, CAPITAL } from "../shared/miniGames.js";
+const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+function chart(rows, extra = 0) {
+  let bars = rows.slice(0, 20 + extra),
+    lo = Math.min(...bars.map((b) => b[3])),
+    hi = Math.max(...bars.map((b) => b[2])),
+    vol = Math.max(...bars.map((b) => b[4]), 1);
+  const y = (v) => 5 + (65 * (hi - v)) / (hi - lo || 1),
+    step = 330 / (extra ? 25 : 20);
+  return `<svg viewBox="0 0 340 100" preserveAspectRatio="none" role="img" aria-label="日K和成交量"><path d="M4 17H336M4 46H336M4 75H336" stroke="#e2d7c4" stroke-dasharray="3 3"/>${extra ? '<rect x="269" width="67" height="100" fill="#eab244" opacity=".15"/><path d="M269 0V100" stroke="#ab7643" stroke-dasharray="4 3"/>' : ""}${bars
+    .map(([o, c, h, l, v], i) => {
+      let x = 5 + (i + 0.5) * step,
+        col = c >= o ? "#c34433" : "#308060";
+      return `<g fill="${col}"><path d="M${x} ${y(l)}V${y(h)}" stroke="${col}" stroke-width="1.4"/><rect x="${x - step * 0.3}" y="${y(Math.max(o, c))}" width="${step * 0.6}" height="${Math.max(1.4, Math.abs(y(o) - y(c)))}"/><rect opacity=".48" x="${x - step * 0.3}" y="${97 - (18 * v) / vol}" width="${step * 0.6}" height="${(18 * v) / vol}"/></g>`;
+    })
+    .join("")}</svg>`;
+}
+const money = (n) => Math.round(n).toLocaleString("zh-CN");
+const titles = { king: "谁是涨停王", day: "股神的一天" };
+let host, session;
+const $ = (id) => document.getElementById(id);
+const button = (action, txt, style = "main") =>
+  `<button type="button" class="mg-${style}" data-act="${action}">${txt}</button>`;
+function hero(index, caption) {
+  return `<div class="mg-hero"><img data-mascot="${index}" alt=""><b>${caption}</b></div>`;
+}
+
+// The release build renames HTML-referenced images. Reuse the resolved home
+// artwork rather than guessing a filename that only exists in a checkout.
+export function mountMiniArt(img, doc = document) {
+  const level = img.dataset.mascot;
+  const dark = doc.documentElement.dataset.theme === "dark";
+  const themes = dark ? ["night", "day"] : ["day", "night"];
+  const sources = themes.map(theme => doc.querySelector(`.art img.mascot-l${level}.${theme}`)?.src);
+  sources.push(doc.querySelector("#homeLanes .ha-mascot img")?.src);
+  const urls = [...new Set(sources.filter(Boolean))];
+  function next() {
+    if (urls.length) img.src = urls.shift();
+    else {
+      img.onerror = null;
+      img.parentElement.hidden = true;
+    }
+  }
+  img.onerror = next;
+  next();
+}
+function stats(items) {
+  return (
+    '<div class="mg-stats">' +
+    items.map(([label, value]) => `<div><small>${label}</small><b>${value}</b></div>`).join("") +
+    "</div>"
+  );
+}
+function stop() {
+  if (session) clearInterval(session.timer);
+}
+function leave() {
+  stop();
+  session = null;
+  if (host && !host.hidden) closeCtlOverlay(host);
+}
+function current(s) {
+  return (
+    s === session &&
+    !host.hidden &&
+    !host.classList.contains("is-leaving") &&
+    s.uid === getAuthState().user?.id
+  );
+}
+function render(s, html) {
+  if (!current(s)) return;
+  stop();
+  $("mgWallet").innerHTML = s.data ? coinAmountHtml(s.data.balance) : "";
+  $("mgContent").innerHTML = html;
+  const img = $("mgContent").querySelector("img[data-mascot]");
+  if (img) mountMiniArt(img);
+  $("mgError").textContent = "";
+  host.querySelector(".mg-paper").scrollTop = 0;
+}
+function mount() {
+  host = document.createElement("div");
+  host.id = "miniGames";
+  host.hidden = true;
+  host.className = "ctl-overlay";
+  host.innerHTML = `<div class="mg-paper" role="dialog" aria-modal="true" aria-labelledby="mgTitle">
+ <nav><button type="button" aria-label="关闭" data-act="leave">‹ 首页</button><strong id="mgTitle"></strong><span id="mgWallet"></span></nav>
+ <p role="status" id="mgError"></p><div id="mgContent"></div></div>`;
+  document.body.append(host);
+  host.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]");
+    if (b) handle(b.dataset.act);
+  });
+  document.addEventListener("stockgame:auth-changed", () => {
+    if (session && session.uid !== getAuthState().user?.id) leave();
+  });
+  host.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      leave();
+    }
+    if (e.key === "Tab") {
+      const list = host.querySelectorAll("button:not(:disabled)");
+      if (e.shiftKey && e.target === list[0]) {
+        e.preventDefault();
+        list[list.length - 1].focus();
+      } else if (!e.shiftKey && e.target === list[list.length - 1]) {
+        e.preventDefault();
+        list[0].focus();
+      }
+    }
+  });
+}
+function candidates() {
+  const ids = stocks.map((_, i) => i);
+  const pick = [];
+  while (pick.length < 3) pick.push(ids.splice(Math.floor(Math.random() * ids.length), 1)[0]);
+  return pick;
+}
+export async function openMiniGame(kind) {
+  const user = getAuthState().user;
+  if (!user) return openAuthModal("login");
+  if (!host) mount();
+  if (!host.hidden && !host.classList.contains("is-leaving")) return;
+  const s = (session = {
+    kind,
+    uid: user.id,
+    busy: false,
+    timed: true,
+    stocks: candidates(),
+    key: crypto.randomUUID(),
+  });
+  s.stock = s.stocks[0];
+  $("mgTitle").textContent = titles[kind];
+  host.removeAttribute("aria-busy");
+  openCtlOverlay(host);
+  render(s, "正在读取战绩…");
+  await request(s, kind, null);
+}
+async function request(s, path, body, resuming = false) {
+  if (s.busy || !current(s)) return;
+  stop();
+  s.busy = true;
+  host.setAttribute("aria-busy", "true");
+  $("mgError").textContent = "";
+  try {
+    const { data } = await api("/mini-games/" + path, body ? { method: "POST", body } : {});
+    if (data.charged) refreshJiuCoinStatus().catch(() => {});
+    if (!current(s)) return;
+    s.retry = null;
+    s.data = data;
+    if (!body && data.game && !resuming) {
+      render(
+        s,
+        hero(s.kind === "king" ? 3 : 1, "上次未完") +
+          `<h2>接着上次的进度玩？</h2><p>已付入场费，继续本局不再扣币。</p>` +
+          button("resume", "继续本局"),
+      );
+    } else if (!data.game) intro(s);
+    else draw(s);
+  } catch (e) {
+    if (!current(s)) return;
+    s.retry = { path, body };
+    render(
+      s,
+      `<h2>本次操作未完成</h2><p>${escapeHtml(e.message || "网络暂时不稳定")}</p>` +
+        button("retry", "重新确认进度") +
+        button("leave", "返回首页", "plain"),
+    );
+  } finally {
+    s.busy = false;
+    if (s === session) host.removeAttribute("aria-busy");
+  }
+}
+function intro(s) {
+  const k = s.kind === "king";
+  const mode = k
+    ? `<div class="mg-modes">${["15 秒挑战", "不限时慢玩"].map((name, i) => `<button data-act="mode${i}" aria-pressed="${s.timed === (i === 0)}">${name}</button>`).join("")}</div>`
+    : `<h3>选一只底仓股 <small>虚构标的 · 随机三选一</small></h3><div class="mg-modes">${s.stocks.map((id) => `<button data-act="stock${id}" aria-pressed="${s.stock === id}">${stocks[id][0]}<small>${stocks[id][1]}</small></button>`).join("")}</div>`;
+  render(
+    s,
+    hero(k ? 3 : 1, k ? "看盘识股" : "打工实录") +
+      stats(
+        k
+          ? [
+              ["闯关", "5 关"],
+              ["题库", "96 组"],
+              ["最高分", s.data.best],
+            ]
+          : [
+              ["本金", "100 万"],
+              ["选择", "10 次"],
+              ["图鉴", s.data.book.length + "/" + endings.length],
+            ],
+      ) +
+      `<p>${k ? "看三只股票同一时期的 20 根日 K，选出随后 5 个交易日累计涨幅最高的那只。都跌时，跌得最少的胜出。" : "早上九点，公司群和股友群同时响了。你有 50 万现金和价值 50 万的昨日底仓，今天买的股票明天才能卖。"}</p>` +
+      mode +
+      button("confirm", "开一局 · " + coinAmountHtml(MINI_COST[s.kind])) +
+      `<p class="mg-foot">仅扣入场费，${k ? "答题积分" : "剧情资产"}不兑换韭币</p>` +
+      (k ? button("rules", "计分规则", "plain") : button("album", "结局图鉴 ›", "plain")),
+  );
+}
+function confirmPlay(s) {
+  const k = s.kind === "king",
+    price = MINI_COST[s.kind];
+  const enough = s.data.balance >= price;
+  render(
+    s,
+    hero(k ? 3 : 1, "入场确认") +
+      `<h2>${k ? (s.timed ? "15 秒挑战" : "不限时慢玩") : stocks[s.stock][0]}</h2>
+ <p>本局花费 ${coinAmountHtml(price)}，${enough ? "扣费后剩余 " + coinAmountHtml(s.data.balance - price) : "当前余额不足"}。</p>
+ <p>离开后可继续本局，不重复扣费。${k && s.timed ? "限时题退出后仍会计时。" : ""}</p>` +
+      (enough ? button("pay", "确认支付 " + coinAmountHtml(price) + " 并开局") : "") +
+      button("intro", "返回选择", "plain"),
+  );
+}
+function step(s, choice) {
+  const g = s.data.game;
+  return request(s, g.id + "/step", {
+    revision: g.revision,
+    ...(choice === "next" ? { action: "next" } : { choice }),
+  });
+}
+function handle(action) {
+  const s = session;
+  if (!s) return;
+  if (action === "leave") return leave();
+  if (!current(s) || s.busy) return;
+  if (action === "retry") return request(s, s.retry.path, s.retry.body);
+  if (action === "resume") return request(s, s.kind, null, true);
+  if (action === "intro") return intro(s);
+  if (action === "again") {
+    s.key = crypto.randomUUID();
+    s.stocks = candidates();
+    s.stock = s.stocks[0];
+    return request(s, s.kind, null);
+  }
+  if (action.startsWith("stock")) {
+    s.stock = Number(action.slice(5));
+    return intro(s);
+  }
+  if (action.startsWith("mode")) {
+    s.timed = action === "mode0";
+    return intro(s);
+  }
+  if (action === "confirm") return confirmPlay(s);
+  if (action === "pay")
+    return request(s, s.kind + "/start", {
+      key: s.key,
+      price: MINI_COST[s.kind],
+      stock: s.stock,
+      timed: s.timed,
+    });
+  if (action === "rules")
+    return render(
+      s,
+      hero(3, "计分规则") +
+        "<h2>连中有加分</h2><p>答对得 100 分，连续答对每关再加 20 分，最高 180 分。答错或超时断连。按第五天收盘价对比题面最后一天收盘价排名。</p><p>图表独立缩放，来自 2026 年 12 月历史行情，非实盘。</p>" +
+        button("intro", "知道了"),
+    );
+  if (action === "album")
+    return render(
+      s,
+      '<h2>结局图鉴</h2><div class="mg-book">' +
+        endings
+          .map(
+            ([name], i) =>
+              `<span class="${s.data.book.includes(i) ? "found" : ""}">${s.data.book.includes(i) ? name : "未解锁 " + (i + 1)}</span>`,
+          )
+          .join("") +
+        "</div>" +
+        button(s.data.game?.phase === "done" ? "result" : "intro", "返回"),
+    );
+  if (action === "result") return draw(s);
+  if (action === "next") return step(s, "next");
+  if (action.startsWith("pick")) return step(s, Number(action.slice(4)));
+}
+function draw(s) {
+  const g = s.data.game;
+  if (g.phase === "story") return story(s, g.day);
+  if (g.phase === "done") return finish(s, g);
+  if (g.phase === "reveal") return reveal(s, g);
+  const deadline = performance.now() + g.left;
+  render(
+    s,
+    `<div class="mg-row"><b>第 ${g.round + 1} / 5 关</b><span>${g.score} 分</span><strong id="mgClock">${g.timed ? "15 秒" : "慢玩"}</strong></div>
+ <div class="mg-track"><i id="mgBar"></i></div><h2>未来五天，谁涨得最多？</h2>
+ ${g.bars.map((b, i) => button("pick" + i, `<span class="mg-row"><b>${"ABC"[i]}</b><small>选这只 ›</small></span>${chart(b)}`, "pick")).join("")}
+ <div class="mg-row"><small>近 20 个交易日 · 含成交量</small>${button("pick-1", "跳过", "plain")}</div>`,
+  );
+  if (g.timed)
+    s.timer = setInterval(() => {
+      if (!current(s)) return clearInterval(s.timer);
+      const ms = Math.max(0, deadline - performance.now());
+      $("mgClock").textContent = Math.ceil(ms / 1000) + " 秒";
+      $("mgBar").style.transform = "scaleX(" + ms / 15000 + ")";
+      if (!ms) step(s, -1);
+    }, 100);
+}
+function reveal(s, g) {
+  const { pick, win, gain } = g.answer;
+  const q = g.question;
+  render(
+    s,
+    `<div class="mg-row"><b>第 ${g.round + 1} 关</b><small>${q.date} → ${q.end}</small></div><h2 id="mgVerdict">行情揭晓中…</h2><div id="mgPicks"></div><div id="mgNext"></div>`,
+  );
+  let n = 0;
+  s.timer = setInterval(() => {
+    if (!current(s)) return clearInterval(s.timer);
+    n++;
+    $("mgPicks").innerHTML = q.p
+      .map(({ n: name, b }, i) => {
+        const v = 100 * (b[19 + n][1] / b[19][1] - 1);
+        return `<div class="mg-pick ${n === 5 && win === i ? "winner" : ""}"><div class="mg-row"><b>${"ABC"[i]} · ${escapeHtml(name)}</b><small>${i === pick ? "我选的" : ""}${n === 5 && win === i ? " ★ 第一" : ""}</small><strong class="${v >= 0 ? "rise" : "fall"}">${pct(v)}</strong></div>${chart(b, n)}</div>`;
+      })
+      .join("");
+    if (n === 5) {
+      stop();
+      $("mgVerdict").textContent =
+        (pick < 0 ? "本关跳过" : gain ? "眼光不错！" : "这把看走眼了") + "　+" + gain + " 分";
+      $("mgNext").innerHTML = button("next", g.round === 4 ? "看成绩单" : "下一关 ›");
+    }
+  }, 220);
+}
+function story(s, d) {
+  const name = stocks[d.stock][0];
+  render(
+    s,
+    `<div class="mg-row"><b>${times[d.i]}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
+ <div class="mg-track"><i style="transform:scaleX(${(d.i + 1) / 10})"></i></div>` +
+      hero([1, 2, 3, 2, 1, 3, 1, 2, 3, 1][d.i], "第 " + (d.i + 1) + " 幕") +
+      stats([
+        ["模拟资产", money(d.wealth)],
+        ["心态", d.mood],
+        ["工作进度", d.job + "%"],
+      ]) +
+      `<small>持仓 ${money(d.old + d.fresh)} 股 · 可卖 ${money(d.old)} 股 · 现金 ${money(d.cash)}</small>
+ ${d.i ? `<p class="mg-event">${escapeHtml(d.notes.at(-1).result)}</p>` : ""}
+ <h2>${escapeHtml(d.title)}</h2><p>${escapeHtml(d.desc)}</p>` +
+      d.options
+        .map((label, i) => button("pick" + i, `<b>${"ABC"[i]}</b>${escapeHtml(label)}`, "option"))
+        .join(""),
+  );
+}
+function finish(s, g) {
+  let html;
+  if (g.day) {
+    const d = g.day,
+      [name, copy] = endings[g.ending],
+      net = Math.round(d.wealth - CAPITAL);
+    html =
+      hero(net >= 0 ? 1 : 2, "收盘") +
+      `<h2>${name}</h2><p>${copy}</p>
+  <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
+      stats([
+        ["模拟盈亏", (net > 0 ? "+" : "") + money(net)],
+        ["心态", d.mood],
+        ["工作进度", d.job + "%"],
+      ]) +
+      button("album", `结局图鉴 ${s.data.book.length}/${endings.length}`, "plain") +
+      "<details><summary>今天的流水账</summary>" +
+      d.notes
+        .map((o, i) => `<p><b>${times[i]}　${escapeHtml(o.label)}</b><br>${escapeHtml(o.result)}</p>`)
+        .join("") +
+      "</details>";
+  } else {
+    const right = g.history.filter((r) => r.gain).length;
+    html =
+      hero(right >= 3 ? 1 : 2, "收盘") +
+      `<h2>${["反向明灯", "再看两眼", "盘感初醒", "眼光有点毒", "民间高手", "涨停王"][right]}</h2>` +
+      stats([
+        ["答对", right + "/5"],
+        ["总分", g.score],
+        ["最高分", s.data.best],
+      ]) +
+      g.history
+        .map(
+          (h, i) =>
+            `<div class="mg-row mg-log"><b>${i + 1}</b><span>${h.pick < 0 ? "跳过" : "选了" + escapeHtml(h.names[h.pick])}</span><small>第一 · ${escapeHtml(h.names[h.win])} ${pct(h.change)}</small></div>`,
+        )
+        .join("");
+  }
+  render(s, html + button("again", "再来一局") + button("leave", "返回首页", "plain"));
+}

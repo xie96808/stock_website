@@ -167,6 +167,7 @@ export function gamesConfigPayload() {
     avatarCount: 12,
     passwordMinLength: 4,
     features: {
+      miniGames: true,
       registration: !!config.registrationEnabled,
       guestPlay: !!(config.guestPlayEnabled && config.registrationEnabled && config.cloudGamesEnabled),
       cloudGames: !!config.cloudGamesEnabled,

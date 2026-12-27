@@ -1,0 +1,240 @@
+import { stocks, times, CAPITAL } from "../../../shared/miniGames.js";
+// Ten quotes plus closing auction, in fen. Three possible tapes per stock.
+const tapes = [
+  [1070, 1025, 1005, 954, 965, 965, 1038, 1020, 1062, 1050, 1093],
+  [1025, 1030, 1055, 995, 974, 974, 1010, 978, 952, 935, 911],
+  [965, 955, 975, 933, 938, 938, 970, 985, 1030, 1005, 1014],
+];
+export function beginDay(stock, path = Math.floor(Math.random() * tapes.length)) {
+  return {
+    stock,
+    path,
+    i: 0,
+    cash: CAPITAL / 2,
+    old: 50000,
+    fresh: 0,
+    mood: 65,
+    job: 40,
+    notes: [],
+    orders: 0,
+  };
+}
+// The quote tape is chosen once at entry. Different sectors have different
+// volatility, not different initial wealth. All trades are in 100-share lots.
+const volatility = [1, 0.93, 0.74, 1.05, 0.67, 0.81];
+const quote = (d) => 1000 + Math.round((tapes[d.path][d.i] - 1000) * volatility[d.stock]);
+const amount = (n) => n.toLocaleString("zh-CN");
+const yuan = (p) => (p / 100).toFixed(2);
+const worth = (d) => d.cash + ((d.old + d.fresh) * quote(d)) / 100;
+function scene(d) {
+  const [name, , news, shock, update] = stocks[d.stock],
+    price = quote(d);
+  // [choice, shares, mood delta, work delta, consequence, story flag]
+  const buy = (cap, m, j, why) => {
+    const q = Math.min(cap, Math.floor(d.cash / price) * 100);
+    return q
+      ? ["买入 " + amount(q) + " 股", q, m, j, why]
+      : ["余额不够，记一笔模拟单", 0, 2, 2, "连一手都买不起，笔记本倒是还有空位"];
+  };
+  const sell = (cap, m, j, why) => {
+    const q = Math.min(cap, d.old);
+    return q
+      ? ["卖出 " + amount(q) + " 股", -q, m, j, why]
+      : d.fresh
+        ? ["查看可卖数量", 0, -2, 5, "今天新买的还锁着。你在屏幕上贴了张 T+1 便签"]
+        : ["空仓围观群聊", 0, 3, 2, "你没有持仓，倒比群主还关心股价"];
+  };
+  switch (d.i) {
+    case 0:
+      return [
+        "竞价结束",
+        name + "今天有场「" + news + "」。老板要十点看周报，你打开文件，里面只有四个字：下周计划。",
+        [
+          buy(40000, 8, -12, "成交了，周报倒是还没动"),
+          sell(50000, 4, 0, "底仓清空，鼠标终于移向周报"),
+          ["先写周报，仓位不动", 0, 3, 22, "写了半页，标题占了四行", "report"],
+        ],
+      ];
+    case 1:
+      return [
+        "同事发来一个问号",
+        d.orders
+          ? "老王瞄到了成交提示：「老师，下一步怎么说？」"
+          : "老王看见你安静地打字：「今天连盘都不看了？」",
+        [
+          ["答应收盘给他看实盘", 0, 7, -6, "老王把你的备注改成了营业部", "promise"],
+          ["把周报发给他帮忙看看", 0, 2, 15, "老王发现你把今年写成了去年", "report"],
+          ["拉上他去楼下买咖啡", 0, 12, -8, "咖啡是老王请的，午饭轮到你了", "friend"],
+        ],
+      ];
+    case 2:
+      return [
+        "早会点名",
+        d.report ? "老板翻到了你的风险分析页，问你举个例子。" : "投屏已经亮了，空白的周报格外刺眼。",
+        [
+          ["拿刚才的走势举例", 0, -4, d.report ? 16 : -10, "客户问这张图的横坐标为什么是九点半", "exposed"],
+          ["关掉行情，认真讲项目", 0, 1, 20, "老板让你下午再给客户讲一遍", "pitch"],
+          sell(20000, -5, -12, "提示音响彻会议室，老板也听见了"),
+        ],
+      ];
+    case 3:
+      return [
+        "突发消息",
+        shock + "。群里一片问号。" + (d.fresh ? "你今天新买的份额还不能卖。" : ""),
+        [
+          sell(50000, 8, 0, "你撤掉了手里能卖的底仓"),
+          buy(25000, -12, -6, "老王问你是在补仓还是补课"),
+          ["去找消息原文", 0, 5, 8, "你找到视频完整版，事情没那么简单", "checked"],
+        ],
+      ];
+    case 4:
+      return [
+        "午盘前的电话",
+        d.checked
+          ? "你刚看完原片，老王打来电话想确认细节。"
+          : d.promise
+            ? "老王问你还记不记得早上的约定。"
+            : "老王听了半天小道消息，来找你拿主意。",
+        [
+          ["只转发原始消息", 0, 6, 4, "老王说这回总算有出处了", "friend"],
+          ["把持仓截图发进群", 0, 8, -9, "截图被置顶，连老板也点了个赞", "tip"],
+          ["先把未交的材料补齐", 0, -4, 18, "周报终于过审，手机却多了十条未读", "report"],
+        ],
+      ];
+    case 5:
+      return [
+        "午休只有半小时",
+        d.friend
+          ? "老王拎着两份盒饭过来了，问你晚上打算吃什么。"
+          : d.tip
+            ? "午饭桌上所有人都在等你讲那张截图。"
+            : "食堂只剩最后一个鸡腿，隔壁工位也在排队。",
+        [
+          ["和老王分一份饭", 0, 14, 0, "老王分给你半个鸡腿，约好收盘一起复盘", "lunch"],
+          ["趴下睡二十分钟", 0, 22, -5, "梦里涨停了两次，醒来还没开盘", "nap"],
+          ["赶工做客户演示", 0, -8, 25, "午休结束前，材料已经躺在老板邮箱里", "pitch"],
+        ],
+      ];
+    case 6:
+      return [
+        "午后反转",
+        update +
+          "。" +
+          (d.nap
+            ? "你刚睡醒，差点点错交易方向。"
+            : d.checked
+              ? "和你上午查到的线索对上了。"
+              : "老王又开始刷屏。"),
+        [
+          buy(30000, 5, -10, "又一笔成交，账户可用资金跟着缩水"),
+          sell(50000, 6, 0, "清掉了可卖份额，老王发来一个问号"),
+          ["静音，去见客户", 0, 2, 18, "客户很欣赏你不看手机的习惯", "pitch"],
+        ],
+      ];
+    case 7:
+      return [
+        "老板站在你背后",
+        d.exposed
+          ? "老板指着你的屏幕：「早会那张图，后来怎么走的？」"
+          : d.pitch
+            ? "客户临时想听你亲自讲两句。"
+            : "你还没来得及切回表格，老板就来了。",
+        [
+          ["主动讲项目进度", 0, -4, d.report || d.pitch ? 20 : 7, "老板留下了一张待办清单", "report"],
+          ["把行情最小化，假装死机", 0, -9, -10, "老板真的叫来了网管", "crash"],
+          ["坦白今天的操作", 0, 10, -4, "老板说他也在看同一只票", "tip"],
+        ],
+      ];
+    case 8:
+      return [
+        "尾盘还有半小时",
+        d.orders === 0
+          ? "你还没下单。"
+          : d.old + d.fresh === 0
+            ? "持仓空了，老王问会不会后悔。"
+            : "账面浮动 " + amount(Math.round(worth(d) - CAPITAL)) + " 元。老王问你还动不动。",
+        [
+          sell(50000, 4, -3, "最后一笔底仓也成交了"),
+          buy(10000, -10, -9, "又添了一笔明天才能卖的仓位"),
+          [
+            d.pitch ? "给客户回电话" : "把交易软件缩到角落",
+            0,
+            8,
+            10,
+            d.pitch ? "客户想约明早九点半，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
+            "plan",
+          ],
+        ],
+      ];
+    case 9:
+      return [
+        "收盘前三分钟",
+        d.promise
+          ? "答应给老王的成绩单该交了。"
+          : d.crash
+            ? "网管刚修好电脑，打印机却吐出一封辞职信。"
+            : "人事问你为什么打印机里有封辞职信。",
+        [
+          [
+            d.orders ? "给老王看今天的成交记录" : "给老王看空白的成交记录",
+            0,
+            6,
+            -3,
+            d.orders ? "老王把你拉进了三个复盘群" : "老王说，原来高手都不动手",
+            "tip",
+          ],
+          ["把辞职信折成纸飞机", 0, 10, 10, "纸飞机精准落到了老板桌上", "plane"],
+          ["盯到收盘，不再操作", 0, -18, -10, "收盘铃响了，你终于松开鼠标", "watch"],
+        ],
+      ];
+    default:
+      throw new Error("day already finished");
+  }
+}
+export function act(d, n) {
+  if (!Number.isInteger(n) || n < 0 || n > 2) throw new Error("invalid choice");
+  const [label, q, m, j, result, flag] = scene(d)[2][n];
+  const price = quote(d);
+  if (q > 0) d.fresh += q;
+  else d.old += q;
+  d.cash -= (q * price) / 100;
+  if (q) d.orders++;
+  if (flag) d[flag] = true;
+  d.mood = Math.min(100, Math.max(0, d.mood + m));
+  d.job = Math.min(100, Math.max(0, d.job + j));
+  d.notes.push({ label, result, price, shares: q });
+  d.i++;
+}
+export function ending(d) {
+  const v = worth(d);
+  if (d.mood <= 27) return 6;
+  if (d.job <= 20) return 5;
+  if (d.promise && d.tip) return 2;
+  if (d.old + d.fresh === 0) return d.notes.filter((n) => n.shares < 0).at(-1).price > quote(d) ? 8 : 4;
+  if (!d.orders) return 10;
+  if (d.friend && d.lunch) return 11;
+  if (d.plane) return 9;
+  if (d.job >= 95 && d.report) return 1;
+  if (v >= 1050000) return 0;
+  if (d.fresh && v < CAPITAL) return 3;
+  return 7;
+}
+export function publicDay(d) {
+  const done = d.i === times.length;
+  const [title, desc, options] = done ? [null, null, []] : scene(d);
+  return {
+    i: d.i,
+    stock: d.stock,
+    cash: d.cash,
+    old: d.old,
+    fresh: d.fresh,
+    mood: d.mood,
+    job: d.job,
+    price: yuan(quote(d)),
+    wealth: worth(d),
+    notes: d.notes,
+    title,
+    desc,
+    options: options.map((o) => o[0]),
+  };
+}

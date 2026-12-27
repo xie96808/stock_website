@@ -955,3 +955,76 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
     font-size: 28px;
   }
 }
+
+/* Mini games live on the home page, outside the trading mode picker. */
+#miniEntries[hidden], #miniGames[hidden], #mgError:empty { display: none !important; }
+#miniEntries .ha-scard { gap: 8px; padding: 7px 8px; min-height: 66px; }
+#miniEntries .ico img { object-fit: cover; border-radius: 50%; border: 1px solid var(--line); }
+#miniEntries b { font: bold clamp(14px, 3.9vw, 17px) var(--kaiti); white-space: nowrap; }
+#miniEntries .mini-fee { display: flex; align-items: center; gap: 4px; color: var(--ink-soft); font:12px var(--sans); }
+#miniGames {
+  position: fixed; inset: 0; display: grid; place-items: center; z-index: 148;
+  background: rgba(35,26,17,.54); color: var(--ink); font: 16px/1.5 var(--kaiti);
+}
+.mg-paper {
+  box-sizing: border-box; width: min(100%, 490px); background: var(--paper);
+  max-height: 100vh; max-height: 100dvh; overflow: auto; overscroll-behavior: contain;
+  padding: max(10px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom));
+  border: 2px solid var(--line); border-radius: 16px 12px 18px 13px;
+}
+#miniGames nav, .mg-row,.mg-stats,.mg-modes {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+#miniGames nav { border-bottom: 1px dashed var(--line); padding-bottom: 7px; margin-bottom: 12px; }
+#miniGames nav strong { font-size: 1.23rem; }
+#miniGames button { font: bold 1rem var(--kaiti); padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+#miniGames button:active { transform: translateY(1px); }
+#miniGames nav button { min-height: 36px; }
+#miniGames[aria-busy="true"] #mgContent { opacity: .66; pointer-events: none; }
+#miniGames h2 { font: bold 1.28rem var(--kaiti); margin: 12px 0 6px; }
+#miniGames h3 { font: bold 1rem var(--kaiti); margin: 12px 0 6px; }
+#miniGames p { font: 14px/1.65 var(--sans); margin: 9px 0; }
+#miniGames small, #miniGames .mg-foot { color: var(--ink-soft); font: 12px/1.5 var(--sans); }
+#miniGames .mg-foot { text-align: center; }
+.mg-hero { margin: 12px 0; overflow: hidden; position: relative; border: 1.5px solid #675640; border-radius: 11px 16px 10px 14px; }
+.mg-hero img { width: 100%; height: clamp(132px, 23vh, 220px); display:block; object-fit:cover; object-position:center 37%; }
+.mg-hero b { position:absolute; top:12px; left:12px; background:#fff6dfec; color:#a93821; writing-mode:vertical-rl; padding:7px 4px; transform:rotate(-4deg); border:2px solid; border-radius:4px; }
+.mg-stats { text-align: center; margin: 14px 0 10px; border-block:1px solid var(--line); padding:10px 0; gap:0; }
+.mg-stats div {flex:1}
+.mg-stats div + div {border-left:1px solid var(--line)}
+.mg-stats b {display:block;font:bold 18px Georgia,var(--kaiti)}
+#miniGames button.mg-main,#miniGames button.mg-option {
+ display:flex; align-items:center; justify-content:center; gap:9px; width:100%; margin:10px auto 0;
+ color:#392a1e; min-height:50px; border:10px solid transparent;
+ border-image:url("../assets/controls/ctl-primary-default@2x.webp") 24 38 fill / 12px 19px stretch;
+}
+#miniGames button.mg-option {
+ border-image:url("../assets/controls/ctl-option-row-default@2x.webp") 20 24 fill / 10px 12px stretch;
+ justify-content:flex-start; text-align:left; padding:1px 8px;
+}
+.mg-option b { color:#ae432c; font:italic bold 18px Georgia; }
+.mg-modes {margin:10px 0 16px;align-items:stretch}
+#miniGames .mg-modes button {flex:1; border:1px solid var(--line); padding:9px 1px; border-radius:9px 11px 8px 10px; font-size:.92rem}
+#miniGames .mg-modes button[aria-pressed="true"] {border:2px solid var(--terra); color:var(--terra);background:var(--card)}
+.mg-modes small {display:block;margin-top:4px}
+#miniGames button.mg-plain {font-size:14px;color:var(--terra);text-decoration:underline;text-underline-offset:4px;min-height:42px;}
+.mg-track {height:4px; background:var(--line); margin:10px 0;}
+.mg-track i {display:block;height:100%;transform-origin:left;background:var(--terra)}
+#mgClock,.mg-row b {color:var(--terra)}
+#miniGames .mg-pick {width:100%;display:block; box-sizing:border-box;border:1.5px solid var(--line); border-radius:12px 10px 15px 8px; padding:6px 9px; margin:9px 0; background:var(--card); box-shadow:1px 2px var(--line)}
+.mg-pick svg {width:100%;height:clamp(76px,13vh,124px);display:block}
+#miniGames .mg-pick.winner {border:2px solid #b37c21}
+.mg-pick .rise {color:var(--gain-color)}
+.mg-pick .fall {color:var(--loss-color)}
+.mg-event {border-left:3px solid var(--terra);padding:5px 10px;background:var(--card)}
+.mg-book {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mg-book span {border:1px dashed var(--line);padding:10px;text-align:center;border-radius:8px;color:var(--mute)}
+.mg-book .found {border:2px solid;color:var(--terra)}
+.mg-log {border-bottom:1px dashed var(--line);padding:9px 0;font-size:.92rem}
+@media(max-width:380px) {
+ #miniEntries {width:94%;gap:6px}
+ #miniEntries .ha-scard {padding:6px 5px;gap:4px}
+ #miniEntries .ico, #miniEntries .ico img {width:32px;height:32px}
+ .mg-paper{padding-inline:12px}
+ .mg-stats b {font-size:16px}
+}

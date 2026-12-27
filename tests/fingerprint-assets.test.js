@@ -559,3 +559,41 @@ test('fingerprint: avatar presets stay unhashed even when HTML references them',
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('mini-game art resolves shipped day/night images and retries a missing variant', async () => {
+  const { mountMiniArt } = await import('../js/mini-games.js');
+  const dir = mkdtempSync(join(tmpdir(), 'mini-art-'));
+  try {
+    mkdirSync(join(dir, 'images'));
+    writeFileSync(join(dir, 'index.html'), readFileSync(join(ROOT, 'index.html')));
+    const src = {};
+    for (const level of [1, 2, 3]) {
+      for (const theme of ['day', 'night']) {
+        const name = 'mascot-l' + level + '-' + theme + '.jpg';
+        writeFileSync(join(dir, 'images', name), readFileSync(join(ROOT, 'images', name)));
+      }
+    }
+    fingerprintRelease(dir);
+    const html = readFileSync(join(dir, 'index.html'), 'utf8');
+    for (const [, theme, level, url] of html.matchAll(/<img class="(day|night) mascot-l([123])" src="([^"]+)"/g)) {
+      assert.match(url, /\.[a-f0-9]{10}\.jpg$/);
+      assert.ok(existsSync(join(dir, url)));
+      src[`.art img.mascot-l${level}.${theme}`] = { src: url };
+    }
+    assert.equal(Object.keys(src).length, 6);
+    for (const mascot of [1, 2, 3]) {
+      for (const theme of ['light', 'dark']) {
+        const img = { dataset: { mascot }, parentElement: {} };
+        mountMiniArt(img, { documentElement: { dataset: { theme } }, querySelector: key => src[key] });
+        const first = img.src;
+        assert.ok(first.includes('mascot-l' + mascot + (theme === 'dark' ? '-night.' : '-day.')));
+        img.onerror();
+        assert.notEqual(img.src, first);
+        img.onerror();
+        assert.equal(img.parentElement.hidden, true);
+      }
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

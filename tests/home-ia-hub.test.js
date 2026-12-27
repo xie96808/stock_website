@@ -16,11 +16,14 @@ test('home-ia exports showPuzzleChapters + setHubMascotLevel', async () => {
   assert.match(src, /hidePuzzleChaptersPanel/);
 });
 
-test('puzzle-chapter navigates hub→chapters→levels; hide returns chapters', () => {
+test('puzzle-chapter navigates hub→chapters→levels; hide returns chapters', async () => {
   const src = fs.readFileSync(path.join(ROOT, 'js/puzzle-chapter.js'), 'utf8');
   assert.match(src, /export function onPuzzleChapterSelect/);
   assert.match(src, /showPuzzleChapters/);
-  assert.match(src, /← 返回章节/);
+  // The shared back bar owns the label; the chapter module only mounts the slot.
+  assert.match(src, /data-sg-back="puzzle-levels"/);
+  const {backSpecFor} = await import('../js/nav-back.js');
+  assert.equal(backSpecFor('puzzle-levels').parent.label, '章节');
   // hidePuzzleScreen prefers chapters L3 over sim hub
   const hideIdx = src.indexOf('export function hidePuzzleScreen');
   const hideSlice = src.slice(hideIdx, hideIdx + 500);
@@ -63,4 +66,13 @@ test('puzzle-chapter select wires ch1…ch4; fetches chapter query', () => {
   assert.match(src, /puzzles\?chapter=\$\{encodeURIComponent\(activeChapterId\)\}/);
   assert.match(src, /残局挑战 · 第三章/);
   assert.match(src, /残局挑战 · 第四章/);
+});
+
+test('mini games have separate home entries between PvP and the secondary cards', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const home = html.split('id="homeLanes"')[1].split('id="simHub"')[0];
+  for (const kind of ['king','day']) {
+    const at = home.indexOf('data-mini="'+kind+'"');
+    assert.ok(at > home.indexOf('id="homeArcadePvp"') && at < home.indexOf('id="homeArcadeLearn"'));
+  }
 });
