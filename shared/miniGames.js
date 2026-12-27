@@ -1,5 +1,7 @@
 // Only the admission fee touches the wallet. The story's CNY account is fictional.
 export const MINI_COST = Object.freeze({ king: 15, day: 30 });
+/** First 「换一批」 on a selection session is free; every later reroll costs this many coins. */
+export const MINI_DAY_REROLL_COST = 20;
 export const CAPITAL = 1_000_000;
 export const times = ["09:25", "09:40", "10:05", "10:36", "11:20", "12:15", "13:10", "13:50", "14:35", "14:57"];
 export const stocks = [

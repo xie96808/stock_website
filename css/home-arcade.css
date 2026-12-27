@@ -1112,4 +1112,8 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
 #miniGames .mg-trio { margin: 3px 0 8px; }
 .mg-preview { font-size: .9rem; margin-bottom: 12px; }
 .mg-preview span { color: var(--terra); }
-#miniGames .mg-catalog { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+#miniGames button.mg-plain[data-act="shuffle"] {
+  display: inline-flex; align-items: center; gap: 4px;
+  text-decoration: none; min-height: 42px; padding: 4px 2px;
+}
+#miniGames button.mg-plain[data-act="shuffle"] .jiu-coin-amt { text-decoration: none; }
