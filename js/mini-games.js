@@ -26,7 +26,27 @@ const $ = (id) => document.getElementById(id);
 const button = (action, txt, style = "main") =>
   `<button type="button" class="mg-${style}" data-act="${action}">${txt}</button>`;
 function hero(index, caption) {
-  return `<div class="mg-hero"><img src="images/mascot-l${index}-day.jpg" alt=""><b>${caption}</b></div>`;
+  return `<div class="mg-hero"><img data-mascot="${index}" alt=""><b>${caption}</b></div>`;
+}
+
+// The release build renames HTML-referenced images. Reuse the resolved home
+// artwork rather than guessing a filename that only exists in a checkout.
+export function mountMiniArt(img, doc = document) {
+  const level = img.dataset.mascot;
+  const dark = doc.documentElement.dataset.theme === "dark";
+  const themes = dark ? ["night", "day"] : ["day", "night"];
+  const sources = themes.map(theme => doc.querySelector(`.art img.mascot-l${level}.${theme}`)?.src);
+  sources.push(doc.querySelector("#homeLanes .ha-mascot img")?.src);
+  const urls = [...new Set(sources.filter(Boolean))];
+  function next() {
+    if (urls.length) img.src = urls.shift();
+    else {
+      img.onerror = null;
+      img.parentElement.hidden = true;
+    }
+  }
+  img.onerror = next;
+  next();
 }
 function stats(items) {
   return (
@@ -56,6 +76,8 @@ function render(s, html) {
   stop();
   $("mgWallet").innerHTML = s.data ? coinAmountHtml(s.data.balance) : "";
   $("mgContent").innerHTML = html;
+  const img = $("mgContent").querySelector("img[data-mascot]");
+  if (img) mountMiniArt(img);
   $("mgError").textContent = "";
   host.querySelector(".mg-paper").scrollTop = 0;
 }
