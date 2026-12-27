@@ -2,8 +2,9 @@ import { api, getAuthState, openAuthModal } from "./auth.js";
 import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
 import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
-import { MINI_COST, stocks, endings, times, CAPITAL } from "../shared/miniGames.js";
+import { MINI_COST, stocks, endings, times } from "../shared/miniGames.js";
 import { endingArtSrc, resolveDayScene } from "./mini-day-art.js";
+import { dayHudHtml, stampHtml } from "./mini-day-hud.js";
 const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
 function chart(rows, extra = 0) {
   let bars = rows.slice(0, 20 + extra),
@@ -27,17 +28,27 @@ const $ = (id) => document.getElementById(id);
 const button = (action, txt, style = "main") =>
   `<button type="button" class="mg-${style}" data-act="${action}">${txt}</button>`;
 function hero(index, caption) {
-  return `<div class="mg-hero"><img data-mascot="${index}" alt=""><b>${caption}</b></div>`;
+  return `<div class="mg-hero"><img data-mascot="${index}" alt="">${stampHtml(caption)}</div>`;
 }
 function sceneHero(act, desc) {
   const src = resolveDayScene(act, desc);
   if (!src) return hero(1, "第 " + act + " 幕");
-  return `<div class="mg-hero mg-scene"><img class="mg-scene-art" src="${src}" alt=""><b>第 ${act} 幕</b></div>`;
+  return `<div class="mg-hero mg-scene"><img class="mg-scene-art" src="${src}" alt="">${stampHtml("第 " + act + " 幕")}</div>`;
 }
 function endingHero(index) {
   const src = endingArtSrc(index);
   if (!src) return hero(1, "收盘");
-  return `<div class="mg-hero mg-ending"><img class="mg-ending-art" src="${src}" alt=""><b>收盘</b></div>`;
+  return `<div class="mg-hero mg-ending"><img class="mg-ending-art" src="${src}" alt="">${stampHtml("收盘")}</div>`;
+}
+function takeDayPrev(s, d, phase) {
+  const snap = { phase, i: d.i, wealth: d.wealth, mood: d.mood, job: d.job };
+  if (s.hudSnap && s.hudSnap.phase === phase && s.hudSnap.i === d.i) return s.hudPrev || null;
+  let prev = s.hudSnap || null;
+  if (prev && phase === "story" && !(prev.phase === "story" && prev.i === d.i - 1)) prev = null;
+  if (prev && phase === "done" && prev.phase !== "story") prev = null;
+  s.hudPrev = prev;
+  s.hudSnap = snap;
+  return prev;
 }
 function albumHtml(book) {
   return (
@@ -261,6 +272,7 @@ function handle(action) {
     s.key = crypto.randomUUID();
     s.stocks = candidates();
     s.stock = s.stocks[0];
+    s.hudSnap = s.hudPrev = null;
     return request(s, s.kind, null);
   }
   if (action.startsWith("stock")) {
@@ -349,11 +361,7 @@ function story(s, d) {
     `<div class="mg-row"><b>${times[d.i]}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
  <div class="mg-track"><i style="transform:scaleX(${(d.i + 1) / 10})"></i></div>` +
       sceneHero(d.i + 1, d.desc) +
-      stats([
-        ["模拟资产", money(d.wealth)],
-        ["心态", d.mood],
-        ["工作进度", d.job + "%"],
-      ]) +
+      dayHudHtml(d, takeDayPrev(s, d, "story")) +
       `<small>持仓 ${money(d.old + d.fresh)} 股 · 可卖 ${money(d.old)} 股 · 现金 ${money(d.cash)}</small>
  ${d.i ? `<p class="mg-event">${escapeHtml(d.notes.at(-1).result)}</p>` : ""}
  <h2>${escapeHtml(d.title)}</h2><p>${escapeHtml(d.desc)}</p>` +
@@ -366,17 +374,12 @@ function finish(s, g) {
   let html;
   if (g.day) {
     const d = g.day,
-      [name, copy] = endings[g.ending],
-      net = Math.round(d.wealth - CAPITAL);
+      [name, copy] = endings[g.ending];
     html =
       endingHero(g.ending) +
       `<h2>${name}</h2><p>${copy}</p>
   <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
-      stats([
-        ["模拟盈亏", (net > 0 ? "+" : "") + money(net)],
-        ["心态", d.mood],
-        ["工作进度", d.job + "%"],
-      ]) +
+      dayHudHtml(d, takeDayPrev(s, d, "done"), { ending: true }) +
       button("album", `结局图鉴 ${s.data.book.length}/${endings.length}`, "plain") +
       "<details><summary>今天的流水账</summary>" +
       d.notes

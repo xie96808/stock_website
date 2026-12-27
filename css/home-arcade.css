@@ -988,16 +988,24 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
 #miniGames .mg-foot { text-align: center; }
 .mg-hero { margin: 12px 0; overflow: hidden; position: relative; border: 1.5px solid #675640; border-radius: 11px 16px 10px 14px; }
 .mg-hero img { width: 100%; height: clamp(132px, 23vh, 220px); display:block; object-fit:cover; object-position:center 37%; }
-.mg-hero b {
-  position:absolute; top:12px; left:12px; z-index:2;
-  box-sizing:border-box; height:auto; width:auto;
-  background:#fff6dfec; color:#a93821;
-  writing-mode:vertical-rl; text-orientation:upright;
-  white-space:nowrap; letter-spacing:.06em;
-  font:bold 15px/1.2 var(--kaiti);
-  padding:11px 7px;
+.mg-hero b.mg-stamp {
+  position:absolute; top:10px; left:10px; z-index:2;
+  box-sizing:border-box;
+  display:inline-flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:1px; min-width:30px; padding:7px 6px;
+  background:rgba(250, 245, 232, 0.92); color:#a93821;
+  writing-mode:horizontal-tb; text-orientation:mixed;
+  font:bold 14px/1 var(--kaiti); letter-spacing:0;
   transform:rotate(-4deg);
-  border:2px solid; border-radius:4px;
+  border:2px solid #a93821; border-radius:5px 4px 6px 4px;
+  box-shadow:1px 2px 0 rgba(58, 53, 48, 0.28);
+}
+.mg-hero b.mg-stamp span {
+  display:block; line-height:1; text-align:center; min-width:1em;
+}
+[data-theme="dark"] .mg-hero b.mg-stamp {
+  background:rgba(36, 32, 24, 0.92); color:#e07060; border-color:#e07060;
+  box-shadow:1px 2px 0 rgba(0, 0, 0, 0.35);
 }
 .mg-hero.mg-scene { background: var(--card); }
 .mg-hero.mg-scene img.mg-scene-art {
@@ -1012,7 +1020,37 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
 .mg-stats { text-align: center; margin: 14px 0 10px; border-block:1px solid var(--line); padding:10px 0; gap:0; }
 .mg-stats div {flex:1}
 .mg-stats div + div {border-left:1px solid var(--line)}
-.mg-stats b {display:block;font:bold 18px Georgia,var(--kaiti)}
+.mg-stats b {display:block;font:bold 18px Georgia,var(--kaiti); font-variant-numeric: tabular-nums;}
+.mg-stats.mg-hud {
+  display:grid; grid-template-columns:1.28fr .78fr 1fr; gap:6px;
+  margin:12px 0 8px; padding:0; border:0; text-align:center;
+}
+.mg-hud .mg-hud-cell {
+  flex:none; min-width:0; padding:7px 5px 8px;
+  background:var(--card); border:1.5px solid var(--line);
+  border-radius:9px 11px 8px 10px; box-shadow:1px 1px 0 var(--line);
+}
+.mg-hud .mg-hud-cell + .mg-hud-cell { border-left:1.5px solid var(--line); }
+.mg-hud small { display:block; margin-bottom:3px; letter-spacing:.04em; }
+.mg-hud .mg-num {
+  display:block; font:bold 16px/1.15 var(--mono), var(--kaiti);
+  font-variant-numeric:tabular-nums; letter-spacing:-0.03em; color:var(--ink);
+}
+.mg-hud .mg-delta, .mg-hud .mg-arrow {
+  font:bold 11px/1.2 var(--mono), var(--kaiti); font-variant-numeric:tabular-nums;
+  font-style:normal;
+}
+.mg-hud .mg-delta { display:block; margin-top:3px; }
+.mg-hud .rise, .mg-hud .mg-num.rise { color:var(--gain-color); }
+.mg-hud .fall, .mg-hud .mg-num.fall { color:var(--loss-color); }
+.mg-meter, .mg-bar {
+  display:block; width:100%; margin-top:5px; overflow:hidden;
+  background:var(--paper-2); border:1.4px solid var(--line);
+}
+.mg-meter { height:5px; border-radius:2px 3px 2px 3px; }
+.mg-bar { height:8px; border-radius:3px 5px 3px 4px; }
+.mg-meter i, .mg-bar i { display:block; height:100%; background:var(--terra); }
+.mg-bar i { background:linear-gradient(90deg, #c4a07a, var(--terra)); }
 #miniGames button.mg-main,#miniGames button.mg-option {
  display:flex; align-items:center; justify-content:center; gap:9px; width:100%; margin:10px auto 0;
  color:#392a1e; min-height:50px; border:10px solid transparent;
@@ -1067,4 +1105,6 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
  #miniEntries .ico, #miniEntries .ico img {width:32px;height:32px}
  .mg-paper{padding-inline:12px}
  .mg-stats b {font-size:16px}
+ .mg-hud .mg-num { font-size:14px; }
+ .mg-stats.mg-hud { gap:5px; }
 }
