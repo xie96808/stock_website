@@ -31,6 +31,26 @@ test("mini tape chart draws prev-close, live price and buy/sell marks", () => {
   assert.doesNotMatch(html, /韭币/);
 });
 
+test("late-session high buy marks drop below the point so they miss the live price", () => {
+  const html = tapeChartHtml({
+    prevClose: 1000,
+    lastFen: 1012,
+    highFen: 1040,
+    lowFen: 980,
+    closeFen: 1012,
+    points: [
+      { t: "09:25", fen: 1004, act: 0 },
+      { t: "14:30", fen: 1040, act: 7 },
+      { t: "14:50", fen: 1012, act: 8 },
+    ],
+    marks: [{ i: 7, t: "14:30", fen: 1040, side: "buy", shares: 1000 }],
+  });
+  const mark = html.match(/<g class="mg-tape-mark is-buy">[\s\S]*?<\/g>/)[0];
+  const cy = Number(mark.match(/cy="([\d.]+)"/)[1]);
+  const ty = Number(mark.match(/ y="([\d.]+)"/)[1]);
+  assert.ok(ty > cy, "buy label should sit below a late high point");
+});
+
 test("settlement tape card titles the full-day review", () => {
   const html = tapeReviewHtml(tape);
   assert.match(html, /今日分时与买卖点/);

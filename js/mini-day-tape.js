@@ -81,7 +81,7 @@ export function tapeChartHtml(tape, { tall = false } = {}) {
   const prev = tape.prevClose || 1000;
   const w = 340;
   const h = tall ? 124 : 64;
-  const box = { l: 8, t: tall ? 16 : 8, w: 324, h: tall ? 86 : 46 };
+  const box = { l: 8, t: tall ? 22 : 16, w: 324, h: tall ? 78 : 38 };
   const fens = tape.points.map((p) => p.fen).concat(prev);
   const pad = Math.max(8, Math.round((Math.max(...fens) - Math.min(...fens)) * 0.12) || 8);
   const lo = Math.min(...fens) - pad;
@@ -109,7 +109,8 @@ export function tapeChartHtml(tape, { tall = false } = {}) {
       const buy = m.side === "buy";
       const color = buy ? UP : SELL;
       const label = buy ? "买" : "卖";
-      const ty = Math.max(10, y - 8);
+      const nearPrice = x > box.l + box.w * 0.62 && y < box.t + 14;
+      const ty = nearPrice ? Math.min(h - 4, y + 12) : Math.max(box.t - 2, y - 7);
       return `<g class="mg-tape-mark ${buy ? "is-buy" : "is-sell"}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.1" fill="${color}"/><text x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" fill="${color}">${label}</text></g>`;
     })
     .join("");

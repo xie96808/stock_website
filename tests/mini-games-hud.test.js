@@ -1,9 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { stampHtml, dayHudHtml } from "../js/mini-day-hud.js";
 import { CAPITAL } from "../shared/miniGames.js";
 
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const css = readFileSync(new URL("../css/home-arcade.css", import.meta.url), "utf8");
 const js = readFileSync(new URL("../js/mini-games.js", import.meta.url), "utf8");
 
@@ -16,7 +19,7 @@ test("stamp stacks glyphs and stays labeled for 第1幕 / 第10幕 / 收盘", ()
   assert.doesNotMatch(stampHtml("看盘识股"), /writing-mode/);
 });
 
-test("gameplay HUD hides mood and job digits and keeps wealth numbers", () => {
+test("gameplay HUD keeps three cards, hides mood and job digits, and uses the orange cat", () => {
   const html = dayHudHtml({ wealth: CAPITAL + 12500, mood: 73, job: 40 });
   assert.match(html, /模拟资产/);
   assert.match(html, /1,012,500/);
@@ -24,23 +27,22 @@ test("gameplay HUD hides mood and job digits and keeps wealth numbers", () => {
   assert.match(html, /class="mg-delta rise"/);
   assert.match(html, /心态/);
   assert.match(html, /工作进度/);
+  assert.equal((html.match(/mg-hud-cell/g) || []).length, 3);
   assert.match(html, /aria-valuenow="73"/);
   assert.match(html, /aria-valuenow="40"/);
   assert.match(html, /data-value="73"/);
   assert.match(html, /data-value="40"/);
   assert.match(html, /width:73%/);
   assert.match(html, /width:40%/);
-  assert.match(html, /mg-meter-cat/);
-  assert.match(html, /is-calm/);
+  assert.match(html, /assets\/mini-games\/hud\/cat-head\.png/);
+  assert.doesNotMatch(html, /mg-cat-svg/);
   assert.doesNotMatch(html, />73</);
   assert.doesNotMatch(html, />40%</);
   assert.doesNotMatch(html, /韭币/);
+  assert.ok(existsSync(join(ROOT, "assets/mini-games/hud/cat-head.png")));
 });
 
-test("mood cats change face across high, mid and low bands", () => {
-  assert.match(dayHudHtml({ wealth: CAPITAL, mood: 80, job: 40 }), /is-calm/);
-  assert.match(dayHudHtml({ wealth: CAPITAL, mood: 53, job: 62 }), /is-tense/);
-  assert.match(dayHudHtml({ wealth: CAPITAL, mood: 22, job: 18 }), /is-crash/);
+test("later turns keep wealth delta and still hide mood and job digits", () => {
   const mid = dayHudHtml(
     { wealth: CAPITAL - 8000, mood: 53, job: 62 },
     { wealth: CAPITAL, mood: 65, job: 40 },
@@ -65,19 +67,22 @@ test("ending HUD prints signed P&L with A-share arrows and cat meters", () => {
   assert.match(down, /-12,400/);
   assert.match(down, /class="mg-num fall"/);
   assert.match(down, /aria-valuenow="18"/);
-  assert.match(down, /is-crash/);
 });
 
-test("CSS centers the stamp with flex and draws thick cat meters", () => {
+test("CSS restores the three-card HUD and draws thick cat meters", () => {
   assert.match(css, /\.mg-hero b\.mg-stamp\s*\{[^}]*display:\s*inline-flex/);
   assert.match(css, /\.mg-hero b\.mg-stamp\s*\{[^}]*flex-direction:\s*column/);
   assert.match(css, /\.mg-hero b\.mg-stamp\s*\{[^}]*align-items:\s*center/);
   assert.match(css, /\.mg-hero b\.mg-stamp\s*\{[^}]*justify-content:\s*center/);
   assert.doesNotMatch(css, /\.mg-hero b\s*\{[^}]*writing-mode:\s*vertical-rl/);
   assert.match(css, /font-variant-numeric:\s*tabular-nums/);
+  assert.match(css, /\.mg-stats\.mg-hud\s*\{[^}]*grid-template-columns:\s*1\.28fr/);
   assert.match(css, /\.mg-meter-track\s*\{[^}]*height:\s*15px/);
   assert.match(css, /\.mg-meter-cat\s*\{[^}]*transition:\s*left/);
+  assert.match(css, /\.mg-stats\.mg-hud \.mg-hud-cell \+ \.mg-hud-cell\s*\{[^}]*border-left:\s*0/);
   assert.match(css, /\.mg-meter-shell\s*\{[^}]*overflow:\s*visible/);
+  assert.match(css, /\.mg-meter-shell\s*\{[^}]*flex:\s*none/);
+  assert.match(css, /\.mg-stats\.mg-hud\s*\{[^}]*align-items:\s*stretch/);
   assert.match(js, /dayHudHtml/);
   assert.match(js, /stampHtml/);
 });
