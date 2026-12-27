@@ -988,7 +988,27 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
 #miniGames .mg-foot { text-align: center; }
 .mg-hero { margin: 12px 0; overflow: hidden; position: relative; border: 1.5px solid #675640; border-radius: 11px 16px 10px 14px; }
 .mg-hero img { width: 100%; height: clamp(132px, 23vh, 220px); display:block; object-fit:cover; object-position:center 37%; }
-.mg-hero b { position:absolute; top:12px; left:12px; background:#fff6dfec; color:#a93821; writing-mode:vertical-rl; padding:7px 4px; transform:rotate(-4deg); border:2px solid; border-radius:4px; }
+.mg-hero b {
+  position:absolute; top:12px; left:12px; z-index:2;
+  box-sizing:border-box; height:auto; width:auto;
+  background:#fff6dfec; color:#a93821;
+  writing-mode:vertical-rl; text-orientation:upright;
+  white-space:nowrap; letter-spacing:.06em;
+  font:bold 15px/1.2 var(--kaiti);
+  padding:11px 7px;
+  transform:rotate(-4deg);
+  border:2px solid; border-radius:4px;
+}
+.mg-hero.mg-scene { background: var(--card); }
+.mg-hero.mg-scene img.mg-scene-art {
+  height: auto; aspect-ratio: 2 / 1; object-fit: cover; object-position: center center;
+}
+.mg-hero.mg-ending { display: grid; place-items: center; background: var(--card); padding: 16px 12px 12px 46px; }
+.mg-hero.mg-ending img.mg-ending-art {
+  width: min(78%, 240px); height: auto; aspect-ratio: 1 / 1;
+  object-fit: cover; object-position: center; border-radius: 10px 14px 9px 12px;
+  border: 1.5px solid #675640;
+}
 .mg-stats { text-align: center; margin: 14px 0 10px; border-block:1px solid var(--line); padding:10px 0; gap:0; }
 .mg-stats div {flex:1}
 .mg-stats div + div {border-left:1px solid var(--line)}
@@ -1017,9 +1037,29 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
 .mg-pick .rise {color:var(--gain-color)}
 .mg-pick .fall {color:var(--loss-color)}
 .mg-event {border-left:3px solid var(--terra);padding:5px 10px;background:var(--card)}
-.mg-book {display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.mg-book span {border:1px dashed var(--line);padding:10px;text-align:center;border-radius:8px;color:var(--mute)}
-.mg-book .found {border:2px solid;color:var(--terra)}
+.mg-book {display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mg-book figure {
+  margin:0; overflow:hidden; background:var(--card);
+  border:1.5px solid #675640; border-radius:11px 16px 10px 14px;
+  box-shadow:1px 2px 0 var(--line);
+}
+.mg-book img { width:100%; aspect-ratio:1; object-fit:cover; object-position:center; display:block; }
+.mg-book figcaption {
+  padding:7px 6px 8px; text-align:center; font:bold 13px/1.35 var(--kaiti); color:var(--terra);
+}
+.mg-book .locked { border-style:dashed; box-shadow:none; }
+.mg-book .locked figcaption { color:var(--mute); font-weight:normal; }
+.mg-book .mg-lock {
+  aspect-ratio:1; display:grid; place-items:center;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255,246,223,.55), transparent 58%),
+    repeating-linear-gradient(-18deg, #efe4cc 0 10px, #e7d8b8 10px 20px);
+}
+.mg-book .mg-lock span {
+  display:inline-block; padding:8px 7px; color:#a93821; background:#fff6dfec;
+  border:2px solid #a93821; border-radius:4px; transform:rotate(-8deg);
+  font:bold 15px/1 var(--kaiti); letter-spacing:.12em;
+}
 .mg-log {border-bottom:1px dashed var(--line);padding:9px 0;font-size:.92rem}
 @media(max-width:380px) {
  #miniEntries {width:94%;gap:6px}
