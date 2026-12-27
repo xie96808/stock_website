@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareTestEnv, startTestServer } from "./helpers.js";
 import { buildBank } from "../src/lib/miniKing.js";
-import { beginDay, act, ending, publicDay } from "../src/lib/miniDay.js";
-import { stocks, endings } from "../../shared/miniGames.js";
+import { beginDay, pathCount, act, ending, publicDay } from "../src/lib/miniDay.js";
+import { stocks, endings, profiles, drawBatches, styleOf } from "../../shared/miniGames.js";
 
 prepareTestEnv();
 
@@ -130,7 +130,7 @@ test("all ten decision stages have three valid choices, every path ends", () => 
       walk(next);
     }
   }
-  for (let s = 0; s < stocks.length; s++) for (let path = 0; path < 3; path++) walk(beginDay(s, path));
+  for (let s = 0; s < stocks.length; s++) for (let path = 0; path < pathCount; path++) walk(beginDay(s, path));
   for (let s = 0; s < stocks.length; s++) {
     const d = beginDay(s);
     for (let i = 0; i < 10; i++) {
@@ -155,4 +155,24 @@ test("96 distinct December windows, no reused stocks or ambiguous winner", () =>
     }
     assert.equal(new Set(q.p.map((a) => a.r.toFixed(2))).size, 3);
   }
+});
+
+test("day: six mixed batches without repeats and optional investigation for each stock", () => {
+  const batches = drawBatches();
+  assert.equal(batches.length, 6);
+  assert.equal(new Set(batches.flat()).size, 18);
+  assert.equal(profiles.length, stocks.length);
+  for (const batch of batches) {
+    assert.deepEqual(batch.map(styleOf), ["稳健", "均衡", "高波动"]);
+    for (const id of batch) {
+      const d = beginDay(id);
+      for (const n of [2,1,1,2,2,2,2,0,2,0]) act(d,n);
+      assert.equal(d.notes[3].label, profiles[id][1]);
+      assert.match(publicDay(d).investigation, /核实完成/);
+    }
+  }
+  const legacy = beginDay(1,0);
+  delete legacy.edition;
+  for (const n of [2,1,1,2,2,2,2,0]) act(legacy,n);
+  assert.equal(legacy.notes[7].label, "主动讲项目进度");
 });

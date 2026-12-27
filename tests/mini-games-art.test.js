@@ -14,8 +14,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { fingerprintRelease } from "../deploy/fingerprint-assets.mjs";
-import { beginDay, act, publicDay } from "../server/src/lib/miniDay.js";
-import { stocks } from "../shared/miniGames.js";
+import { beginDay, pathCount, act, publicDay } from "../server/src/lib/miniDay.js";
+import { stocks, profiles } from "../shared/miniGames.js";
 import {
   ENDING_ART_DIR,
   ENDING_ART_FILES,
@@ -46,7 +46,7 @@ function collectScenarioTexts() {
     }
   }
   for (let s = 0; s < stocks.length; s++) {
-    for (let path = 0; path < 3; path++) walk(beginDay(s, path));
+    for (let path = 0; path < pathCount; path++) walk(beginDay(s, path));
   }
   return [...seen.values()];
 }
@@ -74,7 +74,7 @@ test("all 40 scene illustrations exist under assets/mini-games/scenes", () => {
 
 test("every distinct 股神的一天 scenario text resolves to a shipped scene file", () => {
   const rows = collectScenarioTexts();
-  assert.equal(rows.length, 55, "expected 55 distinct scenario texts, got " + rows.length);
+  assert.equal(rows.length, 163, "expected 163 distinct scenario texts, got " + rows.length);
   const used = new Set();
   for (const row of rows) {
     const src = resolveDayScene(row.act, row.desc);
@@ -100,7 +100,7 @@ test("act 1 and act 4 match the chosen stock, including 南山酒业新品提价
     const d = beginDay(s, 0);
     assert.equal(
       resolveDayScene(1, publicDay(d).desc),
-      SCENE_ART_DIR + SCENE_ART_FILES[s],
+      SCENE_ART_DIR + SCENE_ART_FILES[profiles[s][3]],
     );
     d.i = 3;
     const shock = publicDay(d).desc;
@@ -111,7 +111,7 @@ test("act 1 and act 4 match the chosen stock, including 南山酒业新品提价
       "scene-04-3-buhege-zhang.jpg",
       "scene-04-4-qingkucun.jpg",
       "scene-04-5-gangkou-dawu.jpg",
-    ][s]);
+    ][profiles[s][3]]);
     d.fresh = 100;
     assert.equal(resolveDayScene(4, publicDay(d).desc), resolveDayScene(4, shock));
   }
@@ -131,7 +131,7 @@ test("act 7 matches stock update and nap/checked/laowang mood", () => {
     d.i = 6;
     const base = publicDay(d).desc;
     assert.match(base, /老王又开始刷屏/);
-    assert.equal(resolveDayScene(7, base), SCENE_ART_DIR + files[s]);
+    assert.equal(resolveDayScene(7, base), SCENE_ART_DIR + files[profiles[s][3]]);
 
     d.nap = true;
     const nap = publicDay(d).desc;

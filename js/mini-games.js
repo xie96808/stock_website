@@ -2,7 +2,7 @@ import { api, getAuthState, openAuthModal } from "./auth.js";
 import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
 import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
-import { MINI_COST, stocks, endings, times } from "../shared/miniGames.js";
+import { MINI_COST, stocks, drawBatches, styleOf, endings, times } from "../shared/miniGames.js";
 import { endingArtSrc, resolveDayScene } from "./mini-day-art.js";
 import { dayHudHtml, stampHtml } from "./mini-day-hud.js";
 const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
@@ -150,11 +150,29 @@ function mount() {
     }
   });
 }
-function candidates() {
-  const ids = stocks.map((_, i) => i);
-  const pick = [];
-  while (pick.length < 3) pick.push(ids.splice(Math.floor(Math.random() * ids.length), 1)[0]);
-  return pick;
+function resetStocks(s) {
+  if (s.kind !== "day") return;
+  s.batches = drawBatches();
+  s.batch = 0;
+  s.stocks = s.batches[0];
+  s.stock = s.stocks[0];
+}
+function stockCard(s, id, compact = false) {
+  const [name, sector] = stocks[id];
+  return `<button data-act="stock${id}" aria-pressed="${s.stock === id}">${name}<small>${sector}</small>${compact ? "" : "<small>" + styleOf(id) + "</small>"}</button>`;
+}
+function stockPicker(s) {
+  return `<div class="mg-row"><b>选一只底仓股</b>
+    ${button("shuffle", "换一批", "plain")}
+    ${button("browse", "全部 " + stocks.length + " 只", "plain")}</div>
+    <div class="mg-modes mg-trio">${s.stocks.map(id => stockCard(s,id)).join("")}</div>
+    <div class="mg-row mg-preview"><span>今日看点 · ${stocks[s.stock][2]}</span><small>虚构标的</small></div>`;
+}
+function browseStocks(s) {
+  const ids = stocks.map((_, id) => id);
+  const groups = [...new Set(ids.map(styleOf))];
+  render(s, `<div class="mg-row"><b>全部底仓股 · ${ids.length} 只</b>${button("intro","返回选择","plain")}</div>` +
+    groups.map(style => `<h3>${style}</h3><div class="mg-modes mg-catalog">${ids.filter(id => styleOf(id) === style).map(id => stockCard(s,id,true)).join("")}</div>`).join(""));
 }
 export async function openMiniGame(kind) {
   const user = getAuthState().user;
@@ -166,10 +184,9 @@ export async function openMiniGame(kind) {
     uid: user.id,
     busy: false,
     timed: true,
-    stocks: candidates(),
     key: crypto.randomUUID(),
   });
-  s.stock = s.stocks[0];
+  resetStocks(s);
   $("mgTitle").textContent = titles[kind];
   host.removeAttribute("aria-busy");
   openCtlOverlay(host);
@@ -215,7 +232,7 @@ function intro(s) {
   const k = s.kind === "king";
   const mode = k
     ? `<div class="mg-modes">${["15 秒挑战", "不限时慢玩"].map((name, i) => `<button data-act="mode${i}" aria-pressed="${s.timed === (i === 0)}">${name}</button>`).join("")}</div>`
-    : `<h3>选一只底仓股 <small>虚构标的 · 随机三选一</small></h3><div class="mg-modes">${s.stocks.map((id) => `<button data-act="stock${id}" aria-pressed="${s.stock === id}">${stocks[id][0]}<small>${stocks[id][1]}</small></button>`).join("")}</div>`;
+    : stockPicker(s);
   render(
     s,
     hero(k ? 3 : 1, k ? "看盘识股" : "打工实录") +
@@ -270,13 +287,21 @@ function handle(action) {
   if (action === "intro") return intro(s);
   if (action === "again") {
     s.key = crypto.randomUUID();
-    s.stocks = candidates();
-    s.stock = s.stocks[0];
+    resetStocks(s);
     s.hudSnap = s.hudPrev = null;
     return request(s, s.kind, null);
   }
+  if (action === "browse") return browseStocks(s);
+  if (action === "shuffle") {
+    s.batch = (s.batch + 1) % s.batches.length;
+    s.stocks = s.batches[s.batch];
+    s.stock = s.stocks[0];
+    return intro(s);
+  }
   if (action.startsWith("stock")) {
     s.stock = Number(action.slice(5));
+    s.batch = s.batches.findIndex(batch => batch.includes(s.stock));
+    s.stocks = s.batches[s.batch];
     return intro(s);
   }
   if (action.startsWith("mode")) {
@@ -380,6 +405,7 @@ function finish(s, g) {
       `<h2>${name}</h2><p>${copy}</p>
   <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
       dayHudHtml(d, takeDayPrev(s, d, "done"), { ending: true }) +
+      (d.investigation ? `<p class="mg-event">调查支线 · ${escapeHtml(d.investigation)}</p>` : "") +
       button("album", `结局图鉴 ${s.data.book.length}/${endings.length}`, "plain") +
       "<details><summary>今天的流水账</summary>" +
       d.notes

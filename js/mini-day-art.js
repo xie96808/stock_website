@@ -1,3 +1,4 @@
+import { stocks, profiles } from "../shared/miniGames.js";
 /** Frontend-only art paths for 「股神的一天」. Files live under assets/ so the
  *  release fingerprint step leaves the URLs unchanged. */
 
@@ -89,6 +90,14 @@ const ACT7 = [
   ["货轮终于出港", "scene-07-5-shenlan.jpg"],
 ];
 
+// Reuse a matching sector illustration without changing the original six or the gallery.
+for (let id = 6; id < stocks.length; id++) {
+  const family = profiles[id][3];
+  for (const [pairs, field] of [[ACT1,0],[ACT4,3],[ACT7,4]]) {
+    pairs.push([stocks[id][field], pairs[family][1]]);
+  }
+}
+
 function sceneSrc(file) {
   return file ? SCENE_ART_DIR + file : "";
 }
@@ -125,7 +134,7 @@ export function resolveDayScene(act, desc) {
     case 4:
       return matchNeedle(text, ACT4);
     case 5:
-      if (text.includes("刚看完原片")) return sceneSrc("scene-05-a-yuanpian-dianhua.jpg");
+      if (text.includes("刚看完原片") || text.includes("刚核对完资料")) return sceneSrc("scene-05-a-yuanpian-dianhua.jpg");
       if (text.includes("早上的约定")) return sceneSrc("scene-05-b-zaoshang-yueding.jpg");
       if (text.includes("小道消息")) return sceneSrc("scene-05-c-xiaodao-xiaoxi.jpg");
       return "";
