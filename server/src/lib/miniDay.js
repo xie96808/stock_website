@@ -1,12 +1,17 @@
-import { stocks, times, CAPITAL } from "../../../shared/miniGames.js";
-// Ten quotes plus closing auction, in fen. Three possible tapes per stock.
+import { stocks, times, profiles, CAPITAL } from "../../../shared/miniGames.js";
+// Ten quotes plus closing auction, in fen. The first three paths are stable for older saves.
 const tapes = [
   [1070, 1025, 1005, 954, 965, 965, 1038, 1020, 1062, 1050, 1093],
   [1025, 1030, 1055, 995, 974, 974, 1010, 978, 952, 935, 911],
   [965, 955, 975, 933, 938, 938, 970, 985, 1030, 1005, 1014],
+  [1010, 961, 978, 925, 950, 950, 1020, 1035, 1050, 1068, 1085],
+  [974, 985, 1010, 1000, 1060, 1060, 1075, 1020, 998, 960, 942],
+  [1006, 1018, 995, 985, 1012, 1012, 1028, 1015, 996, 1014, 1002],
 ];
+export const pathCount = tapes.length;
 export function beginDay(stock, path = Math.floor(Math.random() * tapes.length)) {
   return {
+    edition: 2,
     stock,
     path,
     i: 0,
@@ -21,8 +26,7 @@ export function beginDay(stock, path = Math.floor(Math.random() * tapes.length))
 }
 // The quote tape is chosen once at entry. Different sectors have different
 // volatility, not different initial wealth. All trades are in 100-share lots.
-const volatility = [1, 0.93, 0.74, 1.05, 0.67, 0.81];
-const quote = (d) => 1000 + Math.round((tapes[d.path][d.i] - 1000) * volatility[d.stock]);
+const quote = (d) => 1000 + Math.round((tapes[d.path][d.i] - 1000) * profiles[d.stock][0]);
 const amount = (n) => n.toLocaleString("zh-CN");
 const yuan = (p) => (p / 100).toFixed(2);
 const worth = (d) => d.cash + ((d.old + d.fresh) * quote(d)) / 100;
@@ -58,9 +62,7 @@ function scene(d) {
     case 1:
       return [
         "同事发来一个问号",
-        d.orders
-          ? "老王瞄到了成交提示：「老师，下一步怎么说？」"
-          : "老王看见你安静地打字：「今天连盘都不看了？」",
+        d.orders ? "老王瞄到了成交提示：「老师，下一步怎么说？」" : "老王看见你安静地打字：「今天连盘都不看了？」",
         [
           ["答应收盘给他看实盘", 0, 7, -6, "老王把你的备注改成了营业部", "promise"],
           ["把周报发给他帮忙看看", 0, 2, 15, "老王发现你把今年写成了去年", "report"],
@@ -84,14 +86,14 @@ function scene(d) {
         [
           sell(50000, 8, 0, "你撤掉了手里能卖的底仓"),
           buy(25000, -12, -6, "老王问你是在补仓还是补课"),
-          ["去找消息原文", 0, 5, 8, "你找到视频完整版，事情没那么简单", "checked"],
+          [profiles[d.stock][1], 0, 5, 8, profiles[d.stock][2], "checked"],
         ],
       ];
     case 4:
       return [
         "午盘前的电话",
         d.checked
-          ? "你刚看完原片，老王打来电话想确认细节。"
+          ? "你刚核对完资料，老王打来电话想确认细节。"
           : d.promise
             ? "老王问你还记不记得早上的约定。"
             : "老王听了半天小道消息，来找你拿主意。",
@@ -120,11 +122,7 @@ function scene(d) {
         "午后反转",
         update +
           "。" +
-          (d.nap
-            ? "你刚睡醒，差点点错交易方向。"
-            : d.checked
-              ? "和你上午查到的线索对上了。"
-              : "老王又开始刷屏。"),
+          (d.nap ? "你刚睡醒，差点点错交易方向。" : d.checked ? "和你上午查到的线索对上了。" : "老王又开始刷屏。"),
         [
           buy(30000, 5, -10, "又一笔成交，账户可用资金跟着缩水"),
           sell(50000, 6, 0, "清掉了可卖份额，老王发来一个问号"),
@@ -132,6 +130,17 @@ function scene(d) {
         ],
       ];
     case 7:
+      if (d.edition === 2 && d.checked) {
+        return [
+          "老板站在你背后",
+          "还没来得及切回表格，老板看到了你的笔记：「" + profiles[d.stock][2] + "。这条线索能给客户看吗？」",
+          [
+            ["补齐证据，写成简报", 0, -5, 18, "简报发出去了，老板让你在收盘前补一条结论", "brief"],
+            ["先发给老王，看看他的反应", 0, 8, -4, "老王把你的笔记转进了股友群", "tip"],
+            sell(20000, 4, -8, "你先减了仓，老板还在等你回答"),
+          ],
+        ];
+      }
       return [
         "老板站在你背后",
         d.exposed
@@ -167,6 +176,16 @@ function scene(d) {
         ],
       ];
     case 9:
+      if (d.brief)
+        return [
+          "收盘前三分钟",
+          "人事问你为什么打印机里有封辞职信。偏偏这时客户追问：「" + name + "的消息，算落实了吗？」",
+          [
+            ["附上原始记录，只写核实过的部分", 0, 8, 14, "客户收下了简报，老王也撤回了群里的小道消息", "verified"],
+            ["贴上自己的盈亏截图", 0, 5, -10, "客户回了句：我问的是公司，不是你的账户", "tip"],
+            ["把简报和辞职信一起收进抽屉", 0, -6, -8, "收盘铃响了，草稿箱里还有一封没发出的邮件", "draft"],
+          ],
+        ];
       return [
         "收盘前三分钟",
         d.promise
@@ -232,6 +251,14 @@ export function publicDay(d) {
     job: d.job,
     price: yuan(quote(d)),
     wealth: worth(d),
+    investigation:
+      done && d.edition === 2 && d.checked
+        ? d.verified
+          ? "核实完成 · 客户采纳"
+          : d.brief
+            ? "提交简报 · 未完成核实"
+            : "找到线索 · 未提交简报"
+        : null,
     notes: d.notes,
     title,
     desc,
