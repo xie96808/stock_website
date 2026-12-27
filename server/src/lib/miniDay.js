@@ -12,6 +12,7 @@ export const pathCount = tapes.length;
 export function beginDay(stock, path = Math.floor(Math.random() * tapes.length)) {
   return {
     edition: 2,
+    sideStories: true,
     stock,
     path,
     i: 0,
@@ -119,6 +120,48 @@ export function dayTape(d) {
 const amount = (n) => n.toLocaleString("zh-CN");
 const yuan = (p) => (p / 100).toFixed(2);
 const worth = (d) => d.cash + ((d.old + d.fresh) * quote(d)) / 100;
+// Morning choice → lunch invitation → closing decision. Existing saves keep their original options.
+const errands = [
+  {
+    lunch: "老王举着那张截图：午盘直播，你来当嘉宾？",
+    accept: ["只讲踩过的坑", 0, 9, -3, "直播间涌进了整个财务部", "lunch"],
+    follow: ["回直播间翻弹幕", 0, -4, 8, "榜一大哥的头像怎么像老板？", "onAir"],
+    final: "成绩单该交了。榜一发来连麦申请：是老板！",
+    resolve: ["接通，反问老板持仓", 0, 16, -12, "老板秒下线，直播间全在刷问号", "tip"],
+    badge: "直播翻车",
+  },
+  {
+    lunch: "老王拿最后一个鸡腿打赌：你能找出周报里第三个错吗？",
+    accept: ["拿红笔，接招", 0, -4, 16, "第三个错：署名还是前任同事", "lunch"],
+    follow: ["抢救错发的周报", 0, -6, 16, "撤回失败，老板已读", "typo"],
+    final: "打印机里有封辞职信，背面印的正是你的周报。",
+    resolve: ["翻到背面，现场改稿", 0, 6, 18, "老板圈了个优，又在正面批了个不同意", "report"],
+    badge: "改稿之王",
+  },
+  {
+    lunch: "老王拎着两份盒饭：早上咖啡我请了，下午你替我接个电话？",
+    accept: ["收下盒饭，替他值班", 0, 14, -3, "老王把座机转到了你桌上", "lunch"],
+    follow: ["接起老王的分机", 0, 8, -5, "电话那头：请问哪位订了四十杯咖啡？", "delivery"],
+    final: "网管刚修好电脑，四十杯咖啡堵住了门。老王还没回来。",
+    resolve: ["推着咖啡车去开会", 0, 12, 12, "全员到齐，比老板点名还管用", "pitch"],
+    badge: "咖啡救场",
+  },
+];
+// Optional reactions never consume a trading decision. Expiry is checked on the server.
+const reactions = {
+  boss: { hideScreen: ["job", 8, "切回周报"] },
+  phone: { answer: ["mood", 8, "老王请客"], mute: ["job", 6, "专心赶稿"] },
+};
+export function reactDay(d, action, now = Date.now()) {
+  const event = d.event;
+  if (!event || event.result || now >= event.until || !Object.hasOwn(reactions[event.kind], action)) return false;
+  const [stat, bonus, text] = reactions[event.kind][action];
+  const gain = Math.min(100 - d[stat], bonus);
+  d[stat] += gain;
+  event.result = text + " · " + (stat === "job" ? "工作" : "心态") + (gain ? " +" + gain : "已满");
+  return true;
+}
+
 function scene(d) {
   const [name, , news, shock, update] = stocks[d.stock],
     price = quote(d);
@@ -168,8 +211,8 @@ function scene(d) {
       return [
         "早会点名",
         d.report
-          ? "老板翻到了你的风险分析页，问你举个例子。周报必须写思考，他已经准备追问。"
-          : "投屏已经亮了，空白的周报格外刺眼。旁边有人把白眼翻到了后脑勺。",
+          ? "老板翻到了你的风险分析页，问你举个例子。"
+          : "投屏已经亮了，空白的周报格外刺眼。",
         [
           ["拿刚才的走势举例", 0, -4, d.report ? 16 : -10, "客户问这张图的横坐标为什么是九点半", "exposed"],
           ["关掉行情，认真讲项目", 0, 1, 20, "老板让你下午再给客户讲一遍", "pitch"],
@@ -180,7 +223,7 @@ function scene(d) {
       return [
         "突发消息",
         shock +
-          "。群里一片问号。你皱着眉头盯着手机，装作在回工作消息。" +
+          "。群里一片问号。" +
           (d.fresh ? "你今天新买的份额还不能卖。" : ""),
         [
           sell(50000, 8, 0, "你撤掉了手里能卖的底仓，屏幕秒切回表格"),
@@ -190,32 +233,36 @@ function scene(d) {
       ];
     case 4:
       return [
-        "午盘前的电话",
+        "午休来电",
         d.checked
           ? "你刚核对完资料，跨部门的人还没回。老王打来电话想确认细节。"
           : d.promise
             ? "老王问你还记不记得早上的约定。微信群里已经有人在传裁员。"
-            : "老王听了半天小道消息，来找你拿主意。业务方的临时取数还堆在对话框里。",
+            : "老王听了半天小道消息，来找你拿主意。",
         [
           ["只转发原始消息", 0, 6, 4, "老王说这回总算有出处了", "friend"],
           ["把持仓截图发进群", 0, 8, -9, "截图被置顶，连老板也点了个赞", "tip"],
           ["先把未交的材料补齐", 0, -4, 18, "周报终于过审，手机却多了十条未读", "report"],
         ],
       ];
-    case 5:
+    case 5: {
+      const errand = !d.tip && errands[d.morning];
       return [
-        "午休只有半小时",
-        d.friend
-          ? "刚准备下楼吃饭，老王拎着两份盒饭过来了，问你晚上打算吃什么。"
-          : d.tip
-            ? "午饭桌上所有人都在等你讲那张截图。食堂窗口已经排起了队。"
-            : "食堂只剩最后一个鸡腿，隔壁工位也在排队。老板邮件这时甩来一堆 comments。",
+        "迟到的午饭",
+        errand
+          ? errand.lunch
+          : d.friend
+            ? "刚准备下楼吃饭，老王拎着两份盒饭过来了，问你晚上打算吃什么。"
+            : d.tip
+              ? "午饭桌上所有人都在等你讲那张截图。食堂窗口已经排起了队。"
+              : "食堂只剩最后一个鸡腿，隔壁工位也在排队。老板邮件这时甩来一堆 comments。",
         [
-          ["和老王分一份饭", 0, 14, 0, "老王分给你半个鸡腿，约好收盘一起复盘", "lunch"],
-          ["趴下睡二十分钟", 0, 22, -5, "梦里涨停了两次，醒来手都麻了，盘还没开", "nap"],
-          ["赶工做客户演示", 0, -8, 25, "午休结束前，材料已经躺在老板邮箱里。午饭凉了", "pitch"],
+          errand ? errand.accept : ["和老王分一份饭", 0, 14, 0, "老王分给你半个鸡腿，约好收盘一起复盘", "lunch"],
+          ["趴下睡二十分钟", 0, 22, -5, "梦里涨停了两次，醒来手都麻了，行情早就变了", "nap"],
+          ["赶工做客户演示", 0, -8, 25, "材料发出去了，午饭也凉了", "pitch"],
         ],
       ];
+    }
     case 6:
       return [
         "午后反转",
@@ -255,38 +302,47 @@ function scene(d) {
             ? "客户临时想听你亲自讲两句。对方其实就关心这票还能涨多少。"
             : "你还没来得及切回表格，老板就来了。一进门就能瞟到屏幕上是啥。",
         [
-          ["主动讲项目进度", 0, -4, d.report || d.pitch ? 20 : 7, "老板留下了一张待办清单，每条都标了立刻完成", "report"],
+          [
+            "主动讲项目进度",
+            0,
+            -4,
+            d.report || d.pitch ? 20 : 7,
+            "老板留下了一张待办清单，每条都标了立刻完成",
+            "report",
+          ],
           ["把行情最小化，假装死机", 0, -9, -10, "老板真的叫来了网管", "crash"],
           ["坦白今天的操作", 0, 10, -4, "老板说他也在看同一只票", "tip"],
         ],
       ];
     case 8:
       return [
-        "尾盘还有半小时",
+        "收盘倒计时十分钟",
         d.orders === 0
           ? "你还没下单。有人已经把包背起来，又放下了。"
           : d.old + d.fresh === 0
             ? "持仓空了，老王问会不会后悔。尾盘还有人在等回升。"
             : "账面浮动 " +
               amount(Math.round(worth(d) - CAPITAL)) +
-              " 元。老王问你还动不动。这曲线比这周的进度还难看。",
+              " 元。老王问你还动不动。",
         [
           sell(50000, 4, -3, "最后一笔底仓也成交了"),
           buy(10000, -10, -9, "又添了一笔明天才能卖的仓位"),
-          [
-            d.pitch ? "给客户回电话" : "把交易软件缩到角落",
-            0,
-            8,
-            10,
-            d.pitch ? "客户想约明早开盘，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
-            "plan",
-          ],
+          d.acceptedErrand && !d.brief
+            ? errands[d.morning].follow
+            : [
+                d.pitch ? "给客户回电话" : "把交易软件缩到角落",
+                0,
+                8,
+                10,
+                d.pitch ? "客户想约明早开盘，你看了眼持仓" : "你在收盘前把明天的事都安排好了",
+                "plan",
+              ],
         ],
       ];
     case 9:
       if (d.brief)
         return [
-          "收盘前三分钟",
+          "收盘铃响",
           "人事问你为什么打印机里有封辞职信。偏偏这时客户追问：「" + name + "的消息，算落实了吗？」",
           [
             ["附上原始记录，只写核实过的部分", 0, 8, 14, "客户收下了简报，老王也撤回了群里的小道消息", "verified"],
@@ -295,22 +351,26 @@ function scene(d) {
           ],
         ];
       return [
-        "收盘前三分钟",
-        d.promise
-          ? "答应给老王的成绩单该交了。收盘铃一响，群里又开始问割肉还是抄底。"
-          : d.crash
-            ? "网管刚修好电脑，打印机却吐出一封辞职信。"
-            : "人事问你为什么打印机里有封辞职信。到点了，有人最少还要再坐一会儿才敢走。",
+        "收盘铃响",
+        d.followed
+          ? errands[d.morning].final
+          : d.promise
+            ? "答应给老王的成绩单该交了。收盘铃一响，群里又开始问割肉还是抄底。"
+            : d.crash
+              ? "网管刚修好电脑，打印机却吐出一封辞职信。"
+              : "人事问你为什么打印机里有封辞职信。到点了，有人最少还要再坐一会儿才敢走。",
         [
-          [
-            d.orders ? "给老王看今天的成交记录" : "给老王看空白的成交记录",
-            0,
-            6,
-            -3,
-            d.orders ? "老王把你拉进了三个复盘群" : "老王说，原来高手都不动手",
-            "tip",
-          ],
-          ["把辞职信折成纸飞机", 0, 10, 10, "纸飞机精准落到了老板桌上", "plane"],
+          d.followed
+            ? errands[d.morning].resolve
+            : [
+                d.orders ? "给老王看今天的成交记录" : "给老王看空白的成交记录",
+                0,
+                6,
+                -3,
+                d.orders ? "老王把你拉进了三个复盘群" : "老王说，原来高手都不动手",
+                "tip",
+              ],
+          [d.followed ? "折架纸飞机飞向老板" : "把辞职信折成纸飞机", 0, 10, 10, "纸飞机精准落到了老板桌上", "plane"],
           ["盯到收盘，不再操作", 0, -18, -10, "收盘铃响了，你终于松开鼠标。基金收益曲线比KPI还难看", "watch"],
         ],
       ];
@@ -329,8 +389,18 @@ export function act(d, n) {
   if (flag) d[flag] = true;
   d.mood = Math.min(100, Math.max(0, d.mood + m));
   d.job = Math.min(100, Math.max(0, d.job + j));
-  d.notes.push({ label, result, price, shares: q });
+  if (d.sideStories && d.i === 1) d.morning = n;
+  if (d.i === 5 && !d.tip && errands[d.morning] && n === 0) d.acceptedErrand = true;
+  if (d.i === 8 && d.acceptedErrand && !d.brief && n === 2) d.followed = true;
+  const note = { label, result, price, shares: q };
+  if (d.followed && d.i === 9 && n === 0) note.badge = errands[d.morning].badge;
+  if (d.event?.result) note.reaction = d.event.result;
+  d.notes.push(note);
   d.i++;
+  if (d.event) delete d.event;
+  if (d.sideStories && (d.i === 2 || d.i === 4)) {
+    d.event = { kind: d.i === 2 ? "boss" : "phone", until: Date.now() + 10000 };
+  }
 }
 export function ending(d) {
   const v = worth(d);
@@ -410,8 +480,9 @@ export function dayEpilogue(d) {
   else monologue = "没赚到大钱，也没把工作彻底砸了。收盘之后，你只想把这一天从脑子里清出去。";
   return { beats, monologue };
 }
-export function publicDay(d) {
+export function publicDay(d, { includeTape = true } = {}) {
   const done = d.i === times.length;
+  const remaining = d.event && !d.event.result ? d.event.until - Date.now() : 0;
   const [title, desc, options] = done ? [null, null, []] : scene(d);
   return {
     i: d.i,
@@ -423,6 +494,12 @@ export function publicDay(d) {
     job: d.job,
     price: yuan(quote(d)),
     wealth: worth(d),
+    sticker:
+      (d.i === 5 && !d.tip) || (d.i === 8 && d.acceptedErrand && !d.brief) || d.followed
+        ? ["phone", "book", "coffee"][d.morning] || null
+        : null,
+    event: remaining > 0 ? { kind: d.event.kind, left: remaining } : null,
+    impact: d.event?.result || null,
     investigation:
       done && d.edition === 2 && d.checked
         ? d.verified
@@ -436,6 +513,6 @@ export function publicDay(d) {
     desc,
     options: options.map((o) => o[0]),
     epilogue: done ? dayEpilogue(d) : null,
-    tape: dayTape(d),
+    tape: includeTape ? dayTape(d) : undefined,
   };
 }

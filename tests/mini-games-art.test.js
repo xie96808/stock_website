@@ -36,7 +36,7 @@ function collectScenarioTexts() {
   const seen = new Map();
   function walk(d) {
     if (d.i === 10) return;
-    const pub = publicDay(d);
+    const pub = publicDay(d, { includeTape: false });
     const key = d.i + "\0" + normalizeDesc(d.i, pub.desc);
     if (!seen.has(key)) seen.set(key, { act: d.i + 1, desc: pub.desc, stock: d.stock });
     for (let n = 0; n < 3; n++) {
@@ -74,7 +74,7 @@ test("all 40 scene illustrations exist under assets/mini-games/scenes", () => {
 
 test("every distinct 股神的一天 scenario text resolves to a shipped scene file", () => {
   const rows = collectScenarioTexts();
-  assert.equal(rows.length, 163, "expected 163 distinct scenario texts, got " + rows.length);
+  assert.equal(rows.length, 168, "expected 168 distinct scenario texts, got " + rows.length);
   const used = new Set();
   for (const row of rows) {
     const src = resolveDayScene(row.act, row.desc);

@@ -4,7 +4,7 @@ import { requireUser } from "../middleware/request.js";
 import { openDb } from "../db/connection.js";
 import { ok, fail } from "../lib/http.js";
 import { deal } from "../lib/miniKing.js";
-import { beginDay, act, ending, publicDay } from "../lib/miniDay.js";
+import { beginDay, act, reactDay, ending, publicDay } from "../lib/miniDay.js";
 import { consumePool, ensurePool, offeredContains, publicPool, rerollPool } from "../lib/miniDayPool.js";
 import { getJiuCoinBalance, insertJiuCoinLedger } from "../lib/jiuCoin.js";
 import { invalidateCoinBoardCache } from "../lib/coinBoard.js";
@@ -115,7 +115,9 @@ function advance(db, user, id, body) {
     score = null,
     end = null;
   const i = body.choice;
-  if (phase === "reveal") {
+  if (phase === "story" && typeof body.reaction === "string") {
+    if (!reactDay(state.day, body.reaction)) return { row };
+  } else if (phase === "reveal") {
     if (body.action !== "next") return reject("请先查看本关结果");
     if (state.round === 4) {
       phase = "done";

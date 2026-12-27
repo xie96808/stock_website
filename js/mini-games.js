@@ -1,9 +1,10 @@
+import { emojiArtHtml } from "./emoji-art.js";
 import { api, getAuthState, openAuthModal } from "./auth.js";
 import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
 import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
 import { coinIconHtml } from "./icon-art.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
-import { MINI_COST, MINI_DAY_REROLL_COST, stocks, styleOf, endings, times, periodOf } from "../shared/miniGames.js";
+import { MINI_COST, MINI_DAY_REROLL_COST, stocks, profiles, styleOf, endings, times, periodOf } from "../shared/miniGames.js";
 import { endingArtSrc, resolveDayScene } from "./mini-day-art.js";
 import { dayHudHtml, stampHtml } from "./mini-day-hud.js";
 import { tapeChartHtml, tapeReviewHtml } from "./mini-day-tape.js";
@@ -178,6 +179,18 @@ function dayLedgerHtml(bookCount) {
     "</div>"
   );
 }
+// Small pen-and-wash sector marks, keyed to the same six families as scene art.
+const sectorMarks = [
+  '<path fill="#92b7b0" d="M10 10l23-1 1 24-24 1z"/><path fill="#fff0c9" d="M16 16l12-1v12l-12 1z"/><path d="M15 5v5m7-6v5m6-5v5M15 34v5m7-6v5m6-5v5M5 15h5m-6 7h6m-5 6h5m24-13h5m-5 7h6m-6 6h5"/>',
+  '<path fill="#d99469" d="M5 30l1-9 6-2 5-9 12 1 5 9 5 2v8z"/><path fill="#e5efea" d="M14 19l4-7 10 1 3 6z"/><path d="M22 13v6"/><circle cx="13" cy="30" r="4"/><circle cx="32" cy="30" r="4"/>',
+  '<path fill="#eed599" d="M7 14l24-1-2 14q-9 12-19 0z"/><path d="M31 16q14-2 6 8l-7 2M5 34q13 4 30-1M15 10q-4-3 0-6m7 6q4-3 0-6"/><path fill="#af6851" d="M14 20q1-5 5-1 6-5 5 1l-5 6z"/>',
+  '<path fill="#aabcc4" d="M6 14q0-4 6-4l21 1q5 0 4 6l-1 15-29 1z"/><path d="M21 10V5M3 18v8m37-8v8M16 27h11"/><circle cx="21" cy="5" r="2" fill="#da7958"/><circle cx="15" cy="20" r="2"/><circle cx="28" cy="20" r="2"/>',
+  '<path fill="#a9bd79" d="M21 27Q5 27 5 11q14-1 16 16zm1-6Q20 5 38 5q0 16-16 16z"/><path d="M21 36q-1-18 9-24m-9 15-9-9M7 37q13-6 28-1"/>',
+  '<path fill="#a3bec9" d="M4 23l36-3-7 12-21 1z"/><path fill="#edcc92" d="M13 22v-9h16l2 8z"/><path d="M19 13V6h5v6m-7 5h1m5 0h2M4 36q4-4 9 0t9 0 9 0 9 0"/>',
+];
+function sectorMark(id) {
+  return `<svg aria-hidden="true" viewBox="0 0 44 44" width="39" height="39" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${sectorMarks[profiles[id][3]]}</svg>`;
+}
 function stockCard(s, id) {
   const [name, sector] = stocks[id];
   const style = styleOf(id);
@@ -185,7 +198,7 @@ function stockCard(s, id) {
   return `<button type="button" class="mg-stock ${TIER_CLASS[style]}${selected ? " is-selected" : ""}" data-act="stock${id}" aria-pressed="${selected}">
     <i class="band" aria-hidden="true"></i>
     ${openingIcon("badge-selected-stamp.svg", "sel-stamp")}
-    <span class="name">${name}</span>
+    ${sectorMark(id)}<span class="name">${name}</span>
     <span class="sector">${sector}</span>
     <span class="pill">${openingIcon(TIER_ICON[style])}${style}</span>
   </button>`;
@@ -226,6 +239,7 @@ export async function openMiniGame(kind) {
     nextCost: 0,
     key: crypto.randomUUID(),
   });
+  host.classList.toggle("mg-day", kind === "day");
   $("mgTitle").textContent = titles[kind];
   host.removeAttribute("aria-busy");
   openCtlOverlay(host);
@@ -253,7 +267,10 @@ async function request(s, path, body, resuming = false) {
           button("resume", "继续本局"),
       );
     } else if (!data.game) intro(s);
-    else draw(s);
+    else {
+      s.justReacted = Boolean(body?.reaction);
+      draw(s);
+    }
   } catch (e) {
     if (!current(s)) return;
     s.retry = { path, body };
@@ -314,7 +331,7 @@ function intro(s) {
             ["最高分", s.data.best],
           ])
         : dayLedgerHtml(s.data.book.length)) +
-      `<p>${k ? "看三只股票同一时期的 20 根日 K，选出随后 5 个交易日累计涨幅最高的那只。都跌时，跌得最少的胜出。" : "早上九点，公司群和股友群同时响了。你有 50 万现金和价值 50 万的昨日底仓，今天买的股票明天才能卖。"}</p>` +
+      `<p>${k ? "看三只股票同一时期的 20 根日 K，选出随后 5 个交易日累计涨幅最高的那只。都跌时，跌得最少的胜出。" : "50 万现金，50 万底仓。今天新买的股票，明天才能卖。"}</p>` +
       mode +
       button("confirm", "开一局 · " + coinAmountHtml(MINI_COST[s.kind])) +
       (k ? button("rules", "计分规则", "plain") : button("album", "结局图鉴 ›", "plain")),
@@ -356,6 +373,11 @@ function handle(action) {
     s.rerolls = 0;
     s.hudSnap = s.hudPrev = null;
     return request(s, s.kind, null);
+  }
+  if (["hideScreen", "answer", "mute"].includes(action)) {
+    const g = s.data.game;
+    if (!g?.day?.event) return;
+    return request(s, g.id + "/step", { revision: g.revision, reaction: action });
   }
   if (action === "shuffle") return reroll(s);
   if (action.startsWith("stock")) {
@@ -459,25 +481,58 @@ function epilogueHtml(d) {
     </section>`
   );
 }
+function daySticker(d) {
+  return d.sticker ? `<span class="day-sticker">${emojiArtHtml("cm-" + d.sticker, {size: 30})}</span>` : "";
+}
+function interruption(d) {
+  if (d.impact) return `<span class="day-impact" role="status">${escapeHtml(d.impact)}</span>`;
+  if (!d.event) return "";
+  const boss = d.event.kind === "boss";
+  const actions = boss ? button("hideScreen","切回周报","quick") :
+    button("answer","接听","quick") + button("mute","静音","quick");
+  return `<div class="day-alert" role="group" aria-label="突发事件">
+    ${emojiArtHtml(boss ? "cm-book" : "cm-phone", {size: 24})}
+    <strong>${boss ? "老板来了！" : "老王来电"}</strong><time></time>${actions}
+  </div>`;
+}
 function story(s, d) {
   const name = stocks[d.stock][0];
-  const clock = times[d.i];
-  const period = periodOf(clock);
-  render(
-    s,
-    `<div class="mg-row"><b>${period.name}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
- <div class="mg-track"><i style="transform:scaleX(${(d.i + 1) / 10})"></i></div>` +
-      sceneHero(d.i + 1, d.desc) +
-      tapeChartHtml(d.tape) +
-      dayHudHtml(d, takeDayPrev(s, d, "story")) +
-      `<small>持仓 ${money(d.old + d.fresh)} 股 · 可卖 ${money(d.old)} 股 · 现金 ${money(d.cash)}</small>
- ${d.i ? `<p class="mg-event">${escapeHtml(d.notes.at(-1).result)}</p>` : ""}
- <div class="scene-headline">${timeBadgeHtml(clock)}<h2 class="scene-title">${escapeHtml(d.title)}</h2></div>
- <p>${escapeHtml(d.desc)}</p>` +
-      d.options
-        .map((label, i) => button("pick" + i, `<b>${"ABC"[i]}</b>${escapeHtml(label)}`, "option"))
-        .join(""),
-  );
+  const last = d.notes.at(-1);
+  const stickerChoice = d.i === 8 ? 2 : 0;
+  render(s, `<section class="day-story">
+    <div class="mg-row day-quote"><strong>${name}</strong><span>${periodOf(times[d.i]).name}</span>
+      <small>${d.i+1} / ${times.length}</small>
+    </div>
+    <div class="day-frame">${sceneHero(d.i + 1, d.desc)}${daySticker(d)}
+      ${interruption(d)}
+      ${last?.shares && !d.event && !d.impact ? `<b class="day-fill">${last.shares > 0 ? "买入" : "卖出"} ${money(Math.abs(last.shares))} 股</b>` : ""}
+    </div>
+    ${tapeChartHtml(d.tape)}
+    <div class="scene-headline">${timeBadgeHtml(times[d.i])}<h2 class="scene-title">${escapeHtml(d.title)}</h2></div>
+    ${last ? `<p class="day-result">↳ ${escapeHtml(last.result)}</p>` : ""}
+    <p>${escapeHtml(d.desc)}</p>
+    <div class="day-actions">${d.options.map((label, i) =>
+      button("pick" + i, `<b>${"ABC"[i]}</b>${escapeHtml(label)}${i === stickerChoice ? daySticker(d) : ""}`, "option")).join("")}</div>
+    <footer>
+      ${dayHudHtml(d, takeDayPrev(s, d, "story"))}
+      <small>持仓 ${money(d.old + d.fresh)} 股 · 可卖 ${money(d.old)} 股 · 现金 ${money(d.cash)}</small>
+    </footer>
+  </section>`);
+  if (d.i === 2 && d.impact && s.justReacted) {
+    $("mgContent").querySelector(".mg-tape")?.classList.add("day-switched");
+  }
+  const alert = $("mgContent").querySelector(".day-alert");
+  if (!alert) return;
+  const until = performance.now() + d.event.left;
+  const tick = () => {
+    const left = Math.ceil((until - performance.now()) / 1000);
+    if (left <= 0) {
+      alert.remove();
+      clearInterval(s.timer);
+    } else alert.querySelector("time").textContent = left + "s";
+  };
+  s.timer = setInterval(tick, 200);
+  tick();
 }
 function finish(s, g) {
   let html;
@@ -486,6 +541,8 @@ function finish(s, g) {
       [name, copy] = endings[g.ending];
     html =
       endingHero(g.ending) +
+      (d.notes.at(-1)?.badge ? `<div class="day-badge">${daySticker(d)}<strong>${escapeHtml(d.notes.at(-1).badge)}</strong>${escapeHtml(d.notes.at(-1).result)}</div>` : "") +
+
       `<h2>${name}</h2><p>${copy}</p>
   <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
       dayHudHtml(d, takeDayPrev(s, d, "done"), { ending: true }) +
@@ -495,7 +552,7 @@ function finish(s, g) {
       button("album", `结局图鉴 ${s.data.book.length}/${endings.length}`, "plain") +
       "<details><summary>今天的流水账</summary>" +
       d.notes
-        .map((o, i) => `<p><b>${times[i]}　${escapeHtml(o.label)}</b><br>${escapeHtml(o.result)}</p>`)
+        .map((o, i) => `<p><b>${times[i]}　${escapeHtml(o.label)}</b><br>${escapeHtml(o.result)}${o.reaction ? "<br>" + escapeHtml(o.reaction) : ""}</p>`)
         .join("") +
       "</details>";
   } else {

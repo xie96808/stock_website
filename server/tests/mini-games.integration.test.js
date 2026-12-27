@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareTestEnv, startTestServer } from "./helpers.js";
 import { buildBank } from "../src/lib/miniKing.js";
-import { beginDay, pathCount, act, ending, publicDay, dayEpilogue, dayTape } from "../src/lib/miniDay.js";
+import { beginDay, pathCount, act, reactDay, ending, publicDay, dayEpilogue, dayTape } from "../src/lib/miniDay.js";
 import { stocks, endings, profiles, drawBatches, styleOf } from "../../shared/miniGames.js";
 
 prepareTestEnv();
@@ -189,6 +189,34 @@ test("day: start rejects stock indices outside the currently offered batch", asy
   assert.equal(started.json.data.game.day.stock, pool.stocks[1]);
 });
 
+test("optional reactions: once, no trade, no charge, no reset on resume or expiry", async () => {
+  const auth = await register("day_event_test");
+  const stock = (await dayPool(auth)).stocks[0];
+  let g = (await post(auth,"day/start",{key:"day-event-test-001",price:30,stock})).json.data.game;
+  const balance = wallet(auth.user.id);
+  const send = async (body) => (await post(auth,g.id+"/step",{revision:g.revision,...body})).json.data.game;
+  for(const choice of [0,2]) g=await send({choice});
+  const before=g;
+  assert.equal(g.day.event.kind,"boss");
+  assert.equal((await send({reaction:"answer"})).revision,g.revision);
+  g=await send({reaction:"hideScreen"});
+  assert.equal(g.day.job,before.day.job+8);
+  assert.equal(g.day.i,2);
+  assert.deepEqual(g.day.tape,before.day.tape);
+  assert.equal((await send({reaction:"hideScreen",revision:before.revision})).revision,g.revision);
+  assert.equal((await send({reaction:"hideScreen"})).revision,g.revision);
+  assert.equal((await api("/api/v1/mini-games/day")).json.data.game.day.impact,g.day.impact);
+  for(const choice of [1,1]) g=await send({choice});
+  assert.equal(g.day.event.kind,"phone");
+  db.prepare("UPDATE mini_games SET state_json=json_set(state_json,'$.day.event.until',0) WHERE id=?").run(g.id);
+  const late=await send({reaction:"answer"});
+  assert.equal(late.revision,g.revision);
+  assert.equal(late.day.event,null);
+  assert.equal(late.day.mood,g.day.mood);
+  assert.equal((await send({choice:0})).day.i,5);
+  assert.equal(wallet(auth.user.id),balance);
+});
+
 test("all ten decision stages have three valid choices, every path ends", () => {
   const all = new Set();
   function walk(d) {
@@ -297,3 +325,33 @@ test("day tape is deterministic, hits every act anchor, and rebuilds old saves",
   assert.ok(dayTape(bare).points.length >= 1);
 });
 
+
+test("morning decisions unlock different illustrated lunch and closing events", () => {
+  for (const [i, badge] of ["直播翻车", "改稿之王", "咖啡救场"].entries()) {
+    const d = beginDay(3, 0);
+    for (const n of [0, i, 1, 1, 0, 0, 1, 1, 2, 0]) {
+      const expected = [5, 8, 9].includes(d.i) ? ["phone", "book", "coffee"][i] : null;
+      assert.equal(publicDay(d).sticker, expected);
+      act(d, n);
+    }
+    assert.equal(publicDay(d).notes.at(-1).badge, badge);
+    assert.ok(endings[ending(d)]);
+  }
+  const old = beginDay(0, 0);
+  delete old.sideStories;
+  for (const n of [0, 2, 1, 1, 0]) act(old, n);
+  assert.equal(publicDay(old).options[0], "和老王分一份饭");
+});
+
+test("phone reactions are exclusive and respect server deadlines", () => {
+  for (const [action, mood, job] of [["answer", 8, 0], ["mute", 0, 6]]) {
+    const d = beginDay(0, 0);
+    for (const n of [0, 1, 0, 1]) act(d, n);
+    const { mood: beforeMood, job: beforeJob, event } = d;
+    assert.equal(reactDay(d, action, event.until), false);
+    assert.equal(reactDay(d, action, event.until - 1), true);
+    assert.equal(reactDay(d, "mute", event.until - 1), false);
+    assert.equal(d.mood, beforeMood + mood);
+    assert.equal(d.job, beforeJob + job);
+  }
+});
