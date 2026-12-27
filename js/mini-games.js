@@ -6,6 +6,7 @@ import { refreshJiuCoinStatus } from "./jiu-coin.js";
 import { MINI_COST, MINI_DAY_REROLL_COST, stocks, styleOf, endings, times, periodOf } from "../shared/miniGames.js";
 import { endingArtSrc, resolveDayScene } from "./mini-day-art.js";
 import { dayHudHtml, stampHtml } from "./mini-day-hud.js";
+import { tapeChartHtml, tapeReviewHtml } from "./mini-day-tape.js";
 const pct = (n) => (n > 0 ? "+" : "") + n.toFixed(2) + "%";
 function chart(rows, extra = 0) {
   let bars = rows.slice(0, 20 + extra),
@@ -467,6 +468,7 @@ function story(s, d) {
     `<div class="mg-row"><b>${period.name}</b><span>${name}　${d.price} 元</span><b>${d.i + 1} / 10</b></div>
  <div class="mg-track"><i style="transform:scaleX(${(d.i + 1) / 10})"></i></div>` +
       sceneHero(d.i + 1, d.desc) +
+      tapeChartHtml(d.tape) +
       dayHudHtml(d, takeDayPrev(s, d, "story")) +
       `<small>持仓 ${money(d.old + d.fresh)} 股 · 可卖 ${money(d.old)} 股 · 现金 ${money(d.cash)}</small>
  ${d.i ? `<p class="mg-event">${escapeHtml(d.notes.at(-1).result)}</p>` : ""}
@@ -487,6 +489,7 @@ function finish(s, g) {
       `<h2>${name}</h2><p>${copy}</p>
   <small>${stocks[d.stock][0]} · 收盘 ${d.price} 元 · 持仓 ${money(d.old + d.fresh)} 股</small>` +
       dayHudHtml(d, takeDayPrev(s, d, "done"), { ending: true }) +
+      tapeReviewHtml(d.tape) +
       (d.investigation ? `<p class="mg-event">调查支线 · ${escapeHtml(d.investigation)}</p>` : "") +
       epilogueHtml(d) +
       button("album", `结局图鉴 ${s.data.book.length}/${endings.length}`, "plain") +

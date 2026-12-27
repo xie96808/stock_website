@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { prepareTestEnv, startTestServer } from "./helpers.js";
 import { buildBank } from "../src/lib/miniKing.js";
-import { beginDay, pathCount, act, ending, publicDay, dayEpilogue } from "../src/lib/miniDay.js";
+import { beginDay, pathCount, act, ending, publicDay, dayEpilogue, dayTape } from "../src/lib/miniDay.js";
 import { stocks, endings, profiles, drawBatches, styleOf } from "../../shared/miniGames.js";
 
 prepareTestEnv();
@@ -95,6 +95,9 @@ test("story purchase, persistent ending, insufficient balance and ledger rollbac
   assert.equal(r.status, 200);
   assert.equal(r.json.data.game.day.stock, pool.stocks[0]);
   assert.equal(r.json.data.game.day.path, undefined);
+  assert.equal(r.json.data.game.day.tape.prevClose, 1000);
+  assert.ok(r.json.data.game.day.tape.points.length >= 1);
+  assert.equal(r.json.data.game.day.tape.marks.length, 0);
   assert.equal((await post(auth, "day/start", { ...body, key: "story-game-test-02" })).json.data.charged, 0);
   let g = r.json.data.game;
   assert.equal(wallet(id), 0);
@@ -104,6 +107,8 @@ test("story purchase, persistent ending, insufficient balance and ledger rollbac
   assert.equal(g.day.notes.length, 10);
   assert.equal(g.day.epilogue.beats.length, 3);
   assert.ok(g.day.epilogue.monologue);
+  assert.ok(g.day.tape.points.length > 10);
+  assert.equal(g.day.tape.closeFen, Math.round(Number(g.day.price) * 100));
   const info = (await api("/api/v1/mini-games/day")).json.data;
   assert.deepEqual(info.book, [g.ending]);
   assert.equal(info.balance, 0);
@@ -263,5 +268,32 @@ test("day: six mixed batches without repeats and optional investigation for each
   oldDone.i = 10;
   oldDone.notes = Array.from({ length: 10 }, () => ({ label: "旧档", result: "旧档", price: 1000, shares: 0 }));
   assert.equal(publicDay(oldDone).epilogue.beats.length, 3);
+});
+
+test("day tape is deterministic, hits every act anchor, and rebuilds old saves", () => {
+  const d = beginDay(3, 2);
+  act(d, 0);
+  act(d, 2);
+  const first = publicDay(d);
+  const again = publicDay(d);
+  assert.deepEqual(first.tape, again.tape);
+  assert.equal(first.path, undefined);
+  assert.equal(first.tape.prevClose, 1000);
+  const anchors = first.tape.points.filter((p) => p.act != null);
+  assert.equal(anchors.length, d.i + 1);
+  for (const point of anchors) {
+    const view = { ...d, i: point.act };
+    assert.equal(point.fen, Math.round(Number(publicDay(view).price) * 100));
+  }
+  assert.equal(first.tape.marks.length, d.notes.filter((n) => n.shares).length);
+  assert.ok(first.tape.marks.every((m) => m.side === "buy" || m.side === "sell"));
+  const legacy = beginDay(1, 0);
+  delete legacy.edition;
+  act(legacy, 0);
+  const rebuilt = dayTape(legacy);
+  assert.ok(rebuilt.points.length > 2);
+  assert.equal(rebuilt.marks[0].side, "buy");
+  const bare = { stock: 1, i: 0, notes: [] };
+  assert.ok(dayTape(bare).points.length >= 1);
 });
 

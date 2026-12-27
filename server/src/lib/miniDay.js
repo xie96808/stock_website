@@ -26,7 +26,96 @@ export function beginDay(stock, path = Math.floor(Math.random() * tapes.length))
 }
 // The quote tape is chosen once at entry. Different sectors have different
 // volatility, not different initial wealth. All trades are in 100-share lots.
-const quote = (d) => 1000 + Math.round((tapes[d.path][d.i] - 1000) * profiles[d.stock][0]);
+const quoteAt = (d, i) => {
+  const path = Number.isInteger(d.path) ? d.path : 0;
+  const stock = Number.isInteger(d.stock) ? d.stock : 0;
+  return 1000 + Math.round((tapes[path][i] - 1000) * (profiles[stock]?.[0] || 1));
+};
+const quote = (d) => quoteAt(d, d.i);
+const PREV_CLOSE = 1000;
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function sessionMinutes(time) {
+  const [h, m] = String(time).split(":").map(Number);
+  return h * 60 + m;
+}
+function bridge(from, to, steps, rand, wobble) {
+  const pts = [];
+  for (let s = 1; s < steps; s++) {
+    const u = s / steps;
+    const base = from + (to - from) * u;
+    const wave = Math.sin(Math.PI * u) * (rand() - 0.5) * 2 * wobble;
+    pts.push(Math.max(1, Math.round(base + wave)));
+  }
+  pts.push(to);
+  return pts;
+}
+export function dayTape(d) {
+  const path = Number.isInteger(d.path) ? d.path : 0;
+  const stock = Number.isInteger(d.stock) ? d.stock : 0;
+  const view = { path, stock };
+  const done = d.i >= times.length;
+  const lastAct = done ? times.length - 1 : Math.max(0, Math.min(d.i, times.length - 1));
+  const anchors = [];
+  for (let i = 0; i <= lastAct; i++) {
+    anchors.push({ i, t: times[i], fen: quoteAt(view, i) });
+  }
+  if (done) anchors.push({ i: times.length, t: "15:00", fen: quoteAt(view, times.length) });
+  const scale = profiles[stock]?.[0] || 1;
+  const wobble = Math.max(2, Math.round(6 * scale));
+  const points = [{ t: anchors[0].t, fen: anchors[0].fen, act: 0 }];
+  for (let a = 1; a < anchors.length; a++) {
+    const prev = anchors[a - 1];
+    const next = anchors[a];
+    const gap = Math.max(1, sessionMinutes(next.t) - sessionMinutes(prev.t));
+    const steps = Math.max(3, Math.min(8, Math.round(gap / 6)));
+    const rand = mulberry32((stock + 1) * 10007 + (path + 1) * 9176 + a * 131);
+    const mids = bridge(prev.fen, next.fen, steps, rand, wobble);
+    const startMin = sessionMinutes(prev.t);
+    for (let s = 0; s < mids.length; s++) {
+      const u = (s + 1) / mids.length;
+      const minute = Math.round(startMin + gap * u);
+      const hh = String(Math.floor(minute / 60)).padStart(2, "0");
+      const mm = String(minute % 60).padStart(2, "0");
+      points.push({
+        t: s === mids.length - 1 ? next.t : `${hh}:${mm}`,
+        fen: mids[s],
+        act: s === mids.length - 1 ? next.i : null,
+      });
+    }
+  }
+  const marks = (d.notes || [])
+    .map((note, i) => {
+      if (!note || !note.shares) return null;
+      return {
+        i,
+        t: times[i] || "15:00",
+        fen: note.price,
+        side: note.shares > 0 ? "buy" : "sell",
+        shares: Math.abs(note.shares),
+      };
+    })
+    .filter(Boolean);
+  const fens = points.map((p) => p.fen);
+  const last = points.at(-1);
+  return {
+    prevClose: PREV_CLOSE,
+    points,
+    marks,
+    lastFen: last.fen,
+    highFen: Math.max(...fens),
+    lowFen: Math.min(...fens),
+    closeFen: done ? quoteAt(view, times.length) : last.fen,
+  };
+}
 const amount = (n) => n.toLocaleString("zh-CN");
 const yuan = (p) => (p / 100).toFixed(2);
 const worth = (d) => d.cash + ((d.old + d.fresh) * quote(d)) / 100;
@@ -347,5 +436,6 @@ export function publicDay(d) {
     desc,
     options: options.map((o) => o[0]),
     epilogue: done ? dayEpilogue(d) : null,
+    tape: dayTape(d),
   };
 }
