@@ -1,3 +1,4 @@
+import { recentCoins } from "../lib/adminCoinFlow.js";
 import { Router } from "express";
 import { randomInt } from "node:crypto";
 import { verifyPassword, hashPassword } from "../lib/crypto.js";
@@ -146,7 +147,8 @@ router.get("/admin/users/:id", (req, res) => {
   } catch {
     pvp = null;
   }
-  return ok(res, { ...data, pvp });
+  res.set("Cache-Control", "no-store");
+  return ok(res, { ...data, pvp, recentCoins: recentCoins(openDb(), id) });
 });
 
 // Unambiguous alphabet (no 0/O/1/l/I) for one-time temporary passwords.
