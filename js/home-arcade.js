@@ -1,6 +1,6 @@
 /** Homepage arcade (C2 r6): decorative hero, guest-only CTA bounce, CTA wiring. */
 import { MINI_COST } from "../shared/miniGames.js";
-import { coinAmountHtml } from "./unit-icons.js";
+import { coinAmountHtml, unitIconsHtml } from "./unit-icons.js";
 import { getAuthState, selectAuthChromeMode, showToast } from "./auth.js";
 import { guestPlayEnabled, guestPlayEnabledSync } from "./guest-play.js";
 import { homeGuestState, GUEST_GO } from "./guest-play-pure.js";
@@ -253,6 +253,8 @@ function tickCountdown() {
   el.textContent = [Math.floor(left / 3600), Math.floor((left % 3600) / 60), left % 60]
     .map((x) => String(x).padStart(2, "0"))
     .join(":");
+  const clock = document.querySelector("#homeLanes [data-spot=daily]");
+  if (clock) clock.title = "每日挑战 · 刷新 " + el.textContent;
 }
 
 async function refreshDailyPill() {
@@ -318,7 +320,8 @@ export function syncHomeGoLabel() {
       sub.innerHTML = sub.dataset.classicHtml;
     } else {
       sub.hidden = !copy.sub;
-      sub.textContent = copy.sub || "";
+      const shortStake = !resume && !guestMode && stakeEnabledSync() === true;
+      sub.innerHTML = unitIconsHtml(shortStake ? "日 K · 自选 10–500 韭币" : copy.sub || "", { size: 12 });
     }
   }
   b.setAttribute("aria-label", copy.sub ? `${copy.title}，${copy.sub}` : copy.title);
@@ -387,7 +390,10 @@ function wireClicks() {
       btn.onclick = async () => {
         try {
           const { openMiniGame } = await import("./mini-games.js");
-          if (mini.getClientRects().length) await openMiniGame(kind);
+          if (mini.getClientRects().length) {
+            mini.dispatchEvent(new Event("desk-launch"));
+            await openMiniGame(kind);
+          }
         } catch { showToast("小游戏暂时打不开，请刷新后重试"); }
       };
     }
@@ -434,6 +440,10 @@ export function initHomeArcade() {
   });
 
   wireClicks();
+  // Retain the normal homepage if the room asset or lazy chunk is unavailable.
+  import("./desk-home.js")
+    .then(({ initDesk }) => initDesk(lanes))
+    .catch((err) => console.warn("工位未加载，保留普通首页", err));
   applyAuthChrome();
   document.addEventListener("stockgame:auth-changed", applyAuthChrome);
   document.addEventListener("stockgame:auth-changed", syncHomeGoLabel);

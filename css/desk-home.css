@@ -1,0 +1,455 @@
+/* Progressive enhancement: leave the original arcade available until the illustration decodes. */
+#homeLanes.desk-active > :not(.desk-room) {
+  display: none !important;
+}
+#startScreen[data-hub-level="1"]:has(.desk-active) {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: none;
+}
+#homeLanes.desk-active {
+  margin: 0 auto;
+  max-width: min(
+    520px,
+    max(315px, calc((100dvh - 62px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) * 0.5628))
+  );
+}
+.desk-room {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 941/1672;
+  container-type: inline-size;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 15px 12px 18px 14px;
+  background: #f9e5c1;
+  box-shadow:
+    0 0 0 1px #58321640,
+    0 5px 14px #54301126;
+}
+.desk-bg,
+.desk-ink,
+.desk-ink svg,
+.desk-room:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.desk-bg {
+  display: block;
+  object-fit: cover;
+}
+.desk-room:after {
+  content: "";
+  z-index: 1;
+}
+.desk-ink {
+  z-index: 2;
+}
+.desk-room[data-sky="1"]:after {
+  background: linear-gradient(115deg, #8239354a, #ff8e3933, #ff9f2850);
+  mix-blend-mode: multiply;
+}
+.desk-room[data-sky="2"]:after {
+  background: radial-gradient(ellipse at 73% 41%, #ffe2910c, #25356977 42%, #0f1e48bd 100%);
+}
+.desk-room[data-sky="3"] .desk-bg {
+  filter: saturate(0.53) brightness(0.85);
+}
+[data-theme="dark"] .desk-room[data-sky="0"] .desk-bg {
+  filter: brightness(0.72);
+}
+.desk-room [data-spot] {
+  position: absolute;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  min-height: 38px;
+  min-width: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  font: bold clamp(12px, 3.85cqw, 18px)/1.2 var(--kaiti);
+  color: #462914;
+  cursor: pointer;
+  border-radius: 30%;
+  touch-action: manipulation;
+}
+.desk-room [data-spot][hidden],
+.desk-overlay[hidden],
+.desk-say[hidden] {
+  display: none !important;
+}
+.desk-room [data-spot] span {
+  border: 1.3px solid #895225;
+  border-radius: 5px 3px 6px 4px;
+  padding: 0.24em 0.44em;
+  background: linear-gradient(166deg, #fffbe6fa, #ffe1a5f5);
+  white-space: nowrap;
+  box-shadow:
+    0 2px #683c1ec2,
+    0 3px 5px #65340c42;
+  transform: rotate(-3deg);
+  position: relative;
+}
+.desk-room [data-spot]:nth-child(even) span {
+  transform: rotate(2deg);
+}
+.desk-room [data-spot]:active span {
+  translate: 0 2px;
+  box-shadow: none;
+}
+.desk-room [data-spot]:focus-visible {
+  outline: 3px dashed #b24518;
+}
+.desk-room [data-spot="daily"] span {
+  font-size: 0.91em;
+  white-space: normal;
+  max-width: 3.3em;
+}
+.desk-room [data-spot="dress"] span,
+.desk-room [data-spot="shop"] span {
+  font-size: 1.12em;
+  padding: 0.33em 0.9em;
+  border: 3px double #75461f;
+  transform: none;
+}
+.desk-room [data-spot="dress"] span {
+  background: #b74122;
+  border-color: #ffdc9d;
+  color: #fff5dc;
+}
+.desk-room [data-spot="pvp"] span {
+  background: #30547f;
+  color: white;
+  border-color: #213b5f;
+}
+.desk-room [data-spot="arcade"] span {
+  font-size: 1.07em;
+}
+.desk-room [data-spot].ready span:after,
+.desk-room [data-spot]:empty:after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  background: #d43e2b;
+  border: 1.5px solid ivory;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #9d4c1745;
+}
+.desk-room [data-spot]:empty:after {
+  top: 10%;
+  right: 8%;
+  background: #ed9e37;
+  width: 5px;
+  height: 5px;
+}
+/* Screen corners in office.webp; leave the trophy in the foreground. */
+.desk-monitor {
+  position:absolute;
+  z-index:3;
+  left:57.05%;
+  top:33%;
+  width:39.35%;
+  height:14.1%;
+  background:white;
+  pointer-events:none;
+  container-type:inline-size;
+  clip-path:polygon(2% 2%,100% 0,99% 82%,81% 82%,76% 90%,76% 99%,0 95%);
+}
+.desk-zoom {
+  position:relative;
+  width:100%;
+  container-type:inline-size;
+  aspect-ratio:786/336;
+}
+.desk-monitor .ha-bp,
+.desk-zoom .ha-bp {
+  --u:calc(100cqw / 786);
+  inset:0;
+  margin:auto;
+  transform:none;
+  box-shadow:none;
+}
+.desk-monitor .ha-bp {
+  --u:calc(95cqw / 786);
+  transform-origin:center;
+  transform:translateY(-3%) perspective(115cqw) rotateY(-6deg) skewX(-1.6deg) rotate(.5deg);
+}
+.desk-room .ha-go-row {
+  position:absolute;
+  left:50%;
+  top:64.2%;
+  transform:translate(-50%,-50%) rotate(-3deg);
+  width:51%;
+  margin:0;
+  padding:0;
+  z-index:5;
+}
+.desk-room .ha-go-split {
+  width:100%;
+  height:clamp(53px,14.7cqw,74px);
+}
+.desk-room .ha-go-visual {
+  background:#bc4326;
+  border:1.6px solid #78301b;
+  border-radius:31px 29px 32px 27px / 52% 46% 54% 48%;
+  box-shadow:0 2px 0 #743921,0 4px 5px #522c1a50,inset 0 0 0 2px #e88a56;
+}
+.desk-room .ha-go-visual::after {
+  inset:4px;
+  width:auto;
+  height:auto;
+  border:1px dashed #ffe7accc;
+  border-radius:inherit;
+  background:none;
+  animation:none;
+  transform:none;
+}
+.desk-room .ha-go-split:has(#homeArcadeGo:active) .ha-go-visual {
+  transform:translateY(2px);
+  box-shadow:inset 0 0 0 2px #dd7544;
+}
+.desk-room .ha-go b {font-family:var(--kaiti);color:#fff9db;text-shadow:0 1px #844021}
+.desk-room .ha-go small {color:#ffefd1}
+.desk-room .ha-go {
+  padding-left: 10px;
+}
+.desk-room .ha-go b {
+  font-size: clamp(18px, 5.7cqw, 28px);
+  letter-spacing: 0.07em;
+}
+.desk-room .ha-go[data-resume="1"] b,
+.desk-room .ha-go:not([data-guest=""]) b {
+  font-size: clamp(15px, 4.6cqw, 23px);
+}
+.desk-room .ha-go small,
+.desk-room .ha-go[data-resume="1"] small {
+  display: block;
+  font-size: clamp(10px, 2.75cqw, 13px);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
+  padding: 0 3px;
+  letter-spacing: 0;
+}
+.desk-room .ha-go small[hidden] {
+  display: none;
+}
+.desk-room .ha-go-seg {
+  flex-basis: 44px;
+}
+.desk-say {
+  position: absolute;
+  top: 23%;
+  left: 26%;
+  max-width: 57%;
+  font: bold clamp(13px, 3.7cqw, 18px) var(--kaiti);
+  z-index: 6;
+  color: #50331c;
+  background: #fff9ed;
+  border: 1px solid;
+  border-radius: 12px 14px 12px 3px;
+  box-shadow: 1px 2px #61381566;
+  padding: 8px;
+  pointer-events: none;
+}
+.desk-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 145;
+  display: grid;
+  place-items: center;
+  background: #2c1b0d80;
+  padding: 8px;
+  color: var(--ink);
+}
+.desk-sheet {
+  width: min(100%, 440px);
+  min-width: 0;
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 2px solid var(--line);
+  border-radius: 18px 13px 16px 11px;
+  background: var(--paper);
+  padding: 0 14px 14px;
+  font: 16px/1.45 var(--kaiti);
+  box-sizing: border-box;
+}
+.desk-sheet header,
+.desk-bill,
+.desk-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.desk-sheet header {
+  font-size: 20px;
+  min-height: 46px;
+}
+.desk-sheet button:not(.ctl, .ha-scard, .app-update-btn) {
+  background: none;
+  color: inherit;
+  padding: 0;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+  min-height: 40px;
+}
+.desk-sheet header button:not(.ctl) {
+  font-size: 25px;
+  min-width: 44px;
+}
+.desk-crop {
+  overflow: hidden;
+  aspect-ratio: 1.08;
+  border-radius: 9px;
+}
+.desk-preview {
+  transform: translateY(-15%);
+  box-shadow: none;
+}
+.desk-sheet .desk-tabs {
+  margin-block: 8px;
+}
+.desk-sheet .desk-tabs button:not(.ctl),
+.desk-sheet .desk-items button:not(.ctl) {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 7px 10px 6px 9px;
+  box-shadow: 0 2px var(--line);
+  font-size: 15px;
+}
+.desk-sheet button[aria-pressed="true"]:not(.ctl) {
+  background: var(--card);
+  border-color: var(--terra);
+  color: var(--terra);
+  box-shadow:
+    inset 0 0 0 1px var(--terra),
+    0 2px var(--terra);
+}
+.desk-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.desk-sheet .desk-items button:not(.ctl) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px;
+  text-align: left;
+  font-weight: bold;
+}
+.desk-items svg {
+  width: 30%;
+  max-height: 50px;
+  stroke: #603d23;
+  fill: none;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.desk-items small {
+  display: block;
+  font: 12px var(--sans);
+  color: var(--ink-soft);
+}
+.desk-bill {
+  padding: 6px 0;
+  font-size: 14px;
+  border-top: 1px dashed var(--line);
+  margin-top: 8px;
+}
+.desk-bill button {
+  color: var(--terra) !important;
+}
+.desk-sheet .ctl {
+  width: 100%;
+  font: bold 17px var(--kaiti);
+  min-height: 48px;
+  margin-top: 4px;
+}
+.desk-overlay[aria-busy="true"] button {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.desk-sheet .ha-secondaries:not([hidden]) {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 8px auto;
+  gap: 8px;
+}
+.desk-sheet .ha-foot {
+  margin: 12px 0 0;
+}
+@media (max-height: 735px) {
+  .desk-crop {
+    aspect-ratio: 1.34;
+  }
+  .desk-preview {
+    transform: translateY(-20%);
+  }
+}
+#homeLanes {
+  --desk-ready: 1;
+}
+#homeLanes.desk-active {
+  container-type: inline-size;
+}
+#homeLanes .desk-room {
+  height: clamp(
+    177.685cqw,
+    calc(100dvh - 86px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)),
+    198cqw
+  );
+}
+#homeLanes .desk-bg {
+  object-fit: fill;
+}
+.desk-room .ha-go small .coin-amt {
+  display: inline-flex;
+}
+.desk-ink svg {
+  pointer-events: none;
+}
+.desk-fx {
+  position: absolute;
+  pointer-events: none;
+  z-index: 7;
+  font: bold 24px Georgia;
+  color: #b54029;
+  text-shadow: 0 1px 4px white;
+  animation: desk-float 1.1s both;
+}
+@keyframes desk-float {
+  from {
+    transform: translate(-50%, -70%);
+  }
+  to {
+    transform: translate(-50%, -290%);
+    opacity: 0;
+  }
+}
+/* Only the visible office replaces these shortcuts. Keep the actual handlers and wallet. */
+body:has(#startScreen[data-hub-level="1"]:not([hidden], [style*="display: none"], [style*="display:none"]) #homeLanes.desk-active:not([hidden]))
+  :is(#shopBtn, #jiuCoinDailyBtn) {
+  display: none;
+}
+@media (max-width: 360px) {
+  .desk-room .ha-go small {
+    font-size: 10px;
+  }
+}

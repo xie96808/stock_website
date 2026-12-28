@@ -1,0 +1,379 @@
+import { api, getAuthState, openAuthModal } from "./auth.js";
+import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
+import { refreshJiuCoinStatus } from "./jiu-coin.js";
+import { openCtlOverlay, closeCtlOverlay } from "./controls.js";
+import { icon, paint } from "./desk-art.js";
+
+const $ = (id) => document.getElementById(id);
+const uid = () => getAuthState().user?.id;
+const route = "/me/desk";
+const art = "assets/desk/office.webp";
+const spots = [
+  // Centres and hit areas in the source drawing, never device pixels.
+  ["practice", "练习", 153, 306, 227, 135],
+  ["rank", "排行", 296, 149, 161, 158],
+  ["daily", "每日挑战", 445, 225, 180, 147],
+  ["check", "签到", 598, 290, 129, 166],
+  ["weather", "", 803, 315, 211, 302, "换天气"],
+  ["wheel", "转盘", 114, 548, 214, 232],
+  ["cat", "", 372, 659, 277, 285, "摸摸猫"],
+  ["screen", "", 714, 654, 370, 218, "放大模拟账户"],
+  ["ach", "成就", 865, 819, 145, 167],
+  ["plant", "", 83, 916, 148, 222, "浇水"],
+  ["cup", "", 247, 949, 133, 134, "喝咖啡"],
+  ["phone", "", 208, 1071, 140, 123, "好友约战"],
+  ["records", "", 723, 946, 146, 127, "我的战绩"],
+  ["arcade", "摸鱼时间", 136, 1244, 246, 243],
+  ["pvp", "双人对战", 723, 1258, 372, 236],
+  ["dress", "工位装扮", 237, 1582, 410, 141],
+  ["shop", "商店", 702, 1582, 405, 141],
+];
+function spot([key, text, x, y, w, h, title]) {
+  return `<button type="button" data-spot="${key}" title="${title || text}" aria-label="${title || text}" style="left:${(100 * x) / 941}%;top:${(100 * y) / 1672}%;width:${(100 * w) / 941}%;height:${(100 * h) / 1672}%">${text ? `<span>${text}</span>` : ""}</button>`;
+}
+function panelCopy() {
+  const panel = $("homeArcadePanel").cloneNode(true);
+  panel.removeAttribute("id");
+  return panel.outerHTML;
+}
+function artwork(preview=false) {
+  return `<img src="${art}" class="desk-bg" alt=""><div class="desk-ink"></div>
+ <div class="desk-monitor" aria-hidden="true">${preview ? panelCopy() : ""}</div>`;
+}
+function button(key, label, primary = false) {
+  return `<button type="button" data-do="${key}" class="ctl ctl-${primary ? "primary" : "secondary"}"><span class="ctl-label">${label}</span></button>`;
+}
+function outfit(state, choices) {
+  return state.catalog.map((g, i) =>
+    Math.max(
+      0,
+      g.items.findIndex((it) => it.id === choices[i]),
+    ),
+  );
+}
+function newBill(state, choices) {
+  return state.catalog
+    .map((g, i) => g.items.find((it) => it.id === choices[i]))
+    .filter((it) => it.price && !state.owned.includes(it.id));
+}
+
+export async function initDesk(lanes) {
+  const image = new Image();
+  image.src = art;
+  await image.decode();
+  if (!lanes.isConnected || lanes.querySelector(".desk-room")) return;
+  if (getComputedStyle(lanes).getPropertyValue("--desk-ready").trim() !== "1") return;
+  const room = document.createElement("div");
+  room.className = "desk-room";
+  room.innerHTML = artwork() + spots.map(spot).join("") + '<span class="desk-say" role="status" hidden></span>';
+  const overlay = document.createElement("div");
+  overlay.className = "desk-overlay ctl-overlay";
+  overlay.hidden = true;
+  overlay.innerHTML =
+    '<section class="desk-sheet ctl-panel" role="dialog" aria-modal="true" aria-labelledby="deskTitle"><header><strong id="deskTitle"></strong><button type="button" data-do="close" aria-label="关闭">×</button></header><div class="desk-body"></div></section>';
+  document.body.append(overlay);
+  const body = overlay.querySelector(".desk-body");
+  const pop = room.querySelector(".desk-say");
+  const hit = (key) => room.querySelector('[data-spot="' + key + '"]');
+  const mini = $("miniEntries");
+  const more = [...lanes.querySelectorAll(".ha-secondaries,.ha-foot")];
+  const go = lanes.querySelector(".ha-go-row");
+  // Reuse the split button itself so guest/restore/stake and bounce behaviour stay identical.
+  // Move the original panel, keeping its fit observer, asset values and font metrics.
+  room.querySelector(".desk-monitor").append($("homeArcadePanel"));
+  room.append(go);
+  lanes.prepend(room);
+  lanes.classList.add("desk-active");
+  const original = more.map((node) => [node, document.createComment("desk-return")]);
+  let mode = "",
+    account,
+    epoch = 0,
+    state = null,
+    choices = [],
+    tab = 1,
+    busy = false,
+    sayTimer,
+    temporarySky;
+  function say(message) {
+    clearTimeout(sayTimer);
+    pop.textContent = message;
+    pop.hidden = false;
+    sayTimer = setTimeout(() => (pop.hidden = true), 2350);
+  }
+  function apply() {
+    const ids = state ? outfit(state, state.choices) : [0, 0, 0, 0, 0];
+    if (temporarySky != null) ids[0] = temporarySky;
+    paint(room, ids);
+  }
+  function close() {
+    if (busy) return;
+    if (mode === "arcade") for (const [node, anchor] of original) anchor.replaceWith(node);
+    mode = "";
+    return closeCtlOverlay(overlay);
+  }
+  function open(next, title, content) {
+    if (mode === "arcade") close();
+    mode = next;
+    $("deskTitle").textContent = title;
+    body.innerHTML = content;
+    overlay.querySelector(".desk-sheet").scrollTop = 0;
+    openCtlOverlay(overlay);
+  }
+  async function load(edit = false) {
+    const id = uid(),
+      request = ++epoch;
+    if (!id) return;
+    try {
+      const { data } = await api(route);
+      if (request !== epoch || uid() !== id) return;
+      state = data;
+      apply();
+      if (edit && mode === "loading") {
+        choices = [...state.choices];
+        tab = 1;
+        wardrobe();
+      }
+    } catch {
+      if (edit && request === epoch && mode === "loading")
+        open("error", "工位装扮", "<p>暂时无法读取装扮，请稍后重试。</p>" + button("reload", "重新读取"));
+    }
+  }
+  function auth() {
+    update();
+    if (account === uid()) return;
+    account = uid();
+    epoch++;
+    overlay.removeAttribute("aria-busy");
+    temporarySky = null;
+    state = null;
+    busy = false;
+    if (mode) close();
+    apply();
+    if (account) load();
+  }
+  function wardrobe() {
+    const group = state.catalog[tab];
+    const bill = newBill(state, choices);
+    const total = bill.reduce((sum, it) => sum + it.price, 0);
+    const tabs = state.catalog
+      .map((g, i) => `<button data-do="tab${i}" aria-pressed="${tab === i}">${escapeHtml(g.name)}</button>`)
+      .join("");
+    const items = group.items
+      .map((it, i) => {
+        const label =
+          state.choices[tab] === it.id
+            ? "已装备"
+            : !it.price
+              ? "免费"
+              : state.owned.includes(it.id)
+                ? "已拥有"
+                : coinAmountHtml(it.price);
+        return `<button data-do="item${i}" aria-pressed="${choices[tab] === it.id}"><svg viewBox="-10 -10 125 125" aria-hidden="true">${icon(tab, i)}</svg><span>${escapeHtml(it.title)}<small>${label}</small></span></button>`;
+      })
+      .join("");
+    open(
+      "dress",
+      "工位装扮",
+      `<div class="desk-crop"><div class="desk-room desk-preview">${artwork(true)}</div></div>
+    <div class="desk-tabs">${tabs}</div><div class="desk-items">${items}</div>
+    <div class="desk-bill">余额 ${coinAmountHtml(state.balance)}<button data-do="reset">恢复原样</button><button data-do="random">换一套</button></div>
+    ${button("save", total ? "查看搭配 · " + coinAmountHtml(total) : "保存搭配", true)}`,
+    );
+    paint(body.querySelector(".desk-preview"), outfit(state, choices));
+  }
+  async function submit(confirm) {
+    const bill = newBill(state, choices);
+    const cost = bill.reduce((sum, it) => sum + it.price, 0);
+    if (cost && !confirm) {
+      const enough = state.balance >= cost;
+      open(
+        "confirm",
+        "确认购买并装备",
+        bill
+          .map((it) => `<div class="desk-bill">${escapeHtml(it.title)}${coinAmountHtml(it.price)}</div>`)
+          .join("") +
+          `<p>本次支付 ${coinAmountHtml(cost)}，${enough ? "支付后剩余 " + coinAmountHtml(state.balance - cost) : "余额不足，还差 " + coinAmountHtml(cost - state.balance)}。</p>
+       <p>已购装扮永久保留，再次装备免费。</p>` +
+          (enough ? button("buy", "确认支付 " + coinAmountHtml(cost), true) : "") +
+          button("back", "返回试装"),
+      );
+      return;
+    }
+    if ((confirm && mode !== "confirm") || (!confirm && mode !== "dress") || cost > state.balance) return;
+    const request = ++epoch;
+    busy = true;
+    overlay.setAttribute("aria-busy", "true");
+    try {
+      const { data } = await api(route, { method: "POST", body: { choices, cost, revision: state.revision } });
+      if (request !== epoch || uid() !== account) return;
+      state = data.state;
+      temporarySky = null;
+      apply();
+      busy = false;
+      close();
+      say(data.charged ? "装扮已购入并装备" : "搭配已保存");
+    } catch (e) {
+      if (request === epoch)
+        open(
+          "error",
+          "核对工位",
+          `<p>${escapeHtml(e.status ? e.message : "网络中断，请先核对已购装扮和余额。")}</p>` +
+            button("reload", "查看最新状态"),
+        );
+    } finally {
+      if (request === epoch) {
+        busy = false;
+        overlay.removeAttribute("aria-busy");
+        refreshJiuCoinStatus().catch(() => {});
+      }
+    }
+  }
+  function startDress() {
+    if (!uid()) return openAuthModal("login");
+    open("loading", "工位装扮", "<p>正在打开抽屉…</p>");
+    load(true);
+  }
+  overlay.addEventListener("click", (e) => {
+    if (busy) return;
+    const b = e.target.closest("button");
+    if (e.target === overlay || b?.dataset.do === "close") return close();
+    if (!b) return;
+    if (mode === "arcade") {
+      if (!b.dataset.mini) close();
+      return;
+    }
+    const key = b.dataset.do || "";
+    if (key === "reload") return startDress();
+    if (!state || account !== uid()) return;
+    if (key === "buy" || key === "save") return submit(key === "buy");
+    if (key === "back") return wardrobe();
+    if (mode !== "dress") return;
+    if (key.startsWith("tab")) tab = Number(key.slice(3));
+    if (key.startsWith("item")) choices[tab] = state.catalog[tab].items[Number(key.slice(4))].id;
+    if (key === "reset") choices = state.catalog.map((g) => g.items[0].id);
+    if (key === "random")
+      choices = state.catalog.map((g) => g.items[Math.floor(Math.random() * g.items.length)].id);
+    wardrobe();
+  });
+  overlay.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      close();
+    }
+    if (e.key === "Tab") {
+      const buttons = [...overlay.querySelectorAll("button,a[href]")].filter((b) => b.getClientRects().length);
+      const first = buttons[0],
+        last = buttons.at(-1);
+      if (e.shiftKey && e.target === first) {
+        e.preventDefault();
+        last?.focus();
+      } else if (!e.shiftKey && e.target === last) {
+        e.preventDefault();
+        first?.focus();
+      }
+    }
+  });
+  mini?.addEventListener("desk-launch", close);
+  function arcade() {
+    open("arcade", "摸鱼时间", "");
+    for (const [node, anchor] of original) {
+      node.replaceWith(anchor);
+      body.append(node);
+    }
+  }
+  function update() {
+    hit("pvp").hidden = $("homeArcadePvp").hidden;
+    hit("daily").hidden = $("homeArcadeDaily").hidden;
+    const wheel = $("jiuCoinDailyBtn");
+    const title =
+      !wheel || !uid() || wheel.classList.contains("is-wheel") ? "转盘" : wheel.disabled ? "已领取" : "领取";
+    hit("wheel").querySelector("span").textContent = title;
+    hit("wheel").setAttribute("aria-label", title);
+    hit("wheel").title = title;
+    for (const [key, id] of [
+      ["check", "homeStreak"],
+      ["ach", "homeAch"],
+      ["wheel", "jiuCoinDailyBtn"],
+    ]) {
+      const src = $(id);
+      hit(key).classList.toggle(
+        "ready",
+        src?.classList.contains("is-claimable") || src?.classList.contains("has-spins"),
+      );
+    }
+  }
+  const observer = new MutationObserver(update);
+  // The wallet is mounted separately after session discovery.
+  if ($("authChip")) observer.observe($("authChip"), { childList:true, attributes:true, subtree:true, attributeFilter:["class","disabled"] });
+  for (const id of ["homeArcadePvp", "homeArcadeDaily", "homeStreak", "homeAch", "jiuCoinDailyBtn"]) {
+    if ($(id)) observer.observe($(id), { attributes: true, attributeFilter: ["hidden", "class", "disabled"] });
+  }
+  function routeHome(key) {
+    if (["dress", "check", "wheel", "ach", "shop"].includes(key) && !uid()) return openAuthModal("login");
+    switch (key) {
+      case "dress":
+        return startDress();
+      case "shop":
+        return $("shopBtn").click();
+      case "rank":
+        return window.showLeaderboard();
+      case "practice":
+        return $("homeArcadeModes").click();
+      case "daily":
+        return $("homeArcadeDaily").querySelector("button").click();
+      case "wheel":
+        return $("jiuCoinDailyBtn")?.disabled ? say("今日已领取") : $("jiuCoinDailyBtn")?.click();
+      case "check":
+        return $("homeStreak").hidden ? say("签到暂未开放") : $("homeStreak").querySelector("button").click();
+      case "ach":
+        return $("homeAch").hidden ? say("成就暂未开放") : $("homeAch").click();
+      case "phone":
+      case "pvp":
+        return $("homeArcadePvp").hidden ? say("对战暂未开放") : $("homeArcadePvp").click();
+      case "records":
+        return window.showMyGames();
+      case "arcade":
+        return arcade();
+      case "screen":
+        return open(
+          "account",
+          "模拟持仓",
+          `<div class="desk-zoom">${panelCopy()}</div><p>示例账户 · 非实盘资产</p>`,
+        );
+      case "cat":
+        return say(
+          ["今天不追高，先摸鱼", "盯了一天，还是咖啡最提神", "今天的周报写了四个字：下周计划"][
+            Math.floor(Math.random() * 3)
+          ],
+        );
+      case "cup":
+        return say("咖啡续上了，继续盯盘");
+      case "plant":
+        return say("浇点水，明天接着长");
+      case "weather":
+        temporarySky = ((temporarySky ?? Number(room.dataset.sky)) + 1) % 4;
+        apply();
+        return say(["晴空", "橘子落日", "深夜盯盘", "江南细雨"][temporarySky]);
+    }
+  }
+  room.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-spot]");
+    if (!b) return;
+    const symbol = { cat: "♥", cup: "♨", plant: "+1" }[b.dataset.spot];
+    if (symbol && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const fx = document.createElement("i");
+      fx.className = "desk-fx";
+      fx.textContent = symbol;
+      fx.setAttribute("aria-hidden", "true");
+      fx.style.left = b.style.left;
+      fx.style.top = b.style.top;
+      room.append(fx);
+      setTimeout(() => fx.remove(), 1150);
+    }
+    routeHome(b.dataset.spot);
+  });
+  document.addEventListener("stockgame:auth-changed", auth);
+  update();
+  apply();
+  auth();
+}

@@ -1,6 +1,6 @@
 // Wallet changes are facts; prices and reward settings may have changed since purchase.
 const labels = new Map(Object.entries({
-  game_create: "单人开局", pvp_entry: "对战入场", game_rewind: "反悔",
+  desk_purchase: "工位装扮", game_create: "单人开局", pvp_entry: "对战入场", game_rewind: "反悔",
   mini_game_entry: "小游戏入场", mini_day_reroll: "股神的一天 · 换批",
   review_purchase: "日 K 复盘", intraday_review_purchase: "分时复盘",
   pvp_intraday_review_purchase: "分时对战复盘", cosmetic_purchase: "对战装扮",
@@ -15,7 +15,7 @@ const labels = new Map(Object.entries({
   admin_adjust: "后台调整",
 }));
 const spend = new Set([
-  "game_create", "pvp_entry", "game_rewind", "mini_game_entry", "mini_day_reroll",
+  "desk_purchase", "game_create", "pvp_entry", "game_rewind", "mini_game_entry", "mini_day_reroll",
   "review_purchase", "intraday_review_purchase", "pvp_intraday_review_purchase",
   "cosmetic_purchase", "title_purchase", "frame_purchase", "rename_card_purchase",
 ]);
