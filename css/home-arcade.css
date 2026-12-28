@@ -1527,3 +1527,83 @@ html[data-auth].is-doc-hidden .ha-go-visual.ha-bounce {
   14%, 70% { clip-path:inset(0); opacity:1; }
   100% { opacity:0; visibility:hidden; }
 }
+
+/* 谁是涨停王 · 五关看盘赛 */
+#miniGames.mg-king { --rule:color-mix(in srgb,var(--ink) 24%,transparent); }
+#miniGames.mg-king nav { border-color:var(--rule); margin-bottom:8px; }
+.mg-king .mg-hero img { height:clamp(126px,22dvh,216px); object-position:center 40%; }
+.mg-king .mg-hero { border-color:var(--rule); margin:9px 0; }
+.mg-king .mg-stats { border-color:var(--rule); margin:8px 0; }
+.king-record { border-bottom:1px dashed var(--rule); padding:5px 0 12px; font-size:15px; }
+.king-record strong,.king-title strong { color:var(--terra); }
+.king-title strong { font-size:24px; }
+#miniGames.mg-king .mg-modes button { padding:12px 3px; border-color:var(--rule); font-size:16px; }
+#miniGames.mg-king .mg-modes button[aria-pressed=true] { border-color:var(--terra); }
+.mg-king .mg-modes svg { display:block; margin:0 auto 5px; }
+#miniGames.mg-king .mg-main {
+  background:#9d412c; color:#fff6df; border:1px solid #733420;
+  box-shadow:inset 0 0 0 3px #9d412c,inset 0 0 0 4px #e9b892;
+  border-radius:10px 5px 11px 6px; font-size:18px;
+}
+#miniGames.mg-king .mg-plain { text-decoration:none; }
+.king-status { margin-bottom:6px; font:bold 15px var(--kaiti); min-height:29px; }
+.king-rounds { display:flex; gap:4px; margin-right:auto; }
+.king-rounds i { width:11px; height:7px; transform:skew(-12deg); background:var(--rule); border-radius:2px; }
+.king-rounds .on { background:#ba8130; }
+#mgClock { min-width:53px; text-align:center; border:1px dashed; border-radius:6px; padding:3px; }
+#mgClock.urgent { background:#a93624; color:white; }
+.mg-king .mg-track { margin:6px 0; background:var(--rule); }
+.king-question { min-height:42px; }
+#miniGames .king-question h2 { margin:0; font-size:19px; }
+#miniGames #mgCompare { font-size:14px; border:1px solid var(--rule); border-radius:10px 7px 9px 6px; padding:10px; color:var(--terra); }
+#miniGames.mg-king .mg-pick {
+  padding:7px 9px; border:1px solid var(--rule); margin:7px 0; box-shadow:0 2px var(--rule);
+  color:var(--ink); border-radius:6px 11px 8px 10px;
+}
+#miniGames.mg-king .mg-pick:active { border-color:var(--terra); }
+#miniGames.mg-king .mg-pick.winner { outline:2px solid #bb8430; outline-offset:-2px; }
+.mg-king .mg-pick.king-mine { background:color-mix(in srgb,var(--terra) 9%,var(--card)); }
+.mg-king .mg-pick .mg-row { justify-content:flex-start; gap:6px; }
+.mg-king .mg-pick .mg-row small { margin-left:auto; }
+.king-badge { flex:none; text-align:center; border:1.4px solid; border-radius:50% 47% 53% 46%; width:22px; font:italic bold 15px/22px Georgia; transform:rotate(-6deg); }
+.mg-king .mg-row .k0,.king-plot .k0 { color:#ab452a; }
+.mg-king .mg-row .k1,.king-plot .k1 { color:#217071; }
+.mg-king .mg-row .k2,.king-plot .k2 { color:#655395; }
+[data-theme="dark"] .mg-king :is(.mg-row,.king-plot) .k0 { color:#fea687; }
+[data-theme="dark"] .mg-king :is(.mg-row,.king-plot) .k1 { color:#7bd4ca; }
+[data-theme="dark"] .mg-king :is(.mg-row,.king-plot) .k2 { color:#c7b6ff; }
+.king-plot { background:var(--card); margin:8px 0 12px; border-radius:10px; padding:10px; border:1px solid var(--rule); }
+.king-plot svg { display:block; width:100%; }
+.king-line { width:32px; margin:0 9px; border-top:3px solid; }
+.king-line.k1 { border-top-style:dashed; }
+.king-line.k2 { border-top-style:dotted; }
+#miniGames .king-line + strong { font: bold 15px var(--mono); }
+.mg-king .mg-pick svg { height:clamp(65px,12dvh,122px); }
+#mgPicks .mg-pick svg { height:clamp(58px,11dvh,102px); }
+#mgPicks .mg-pick b:not(.king-badge) { font-size:15px; color:var(--ink); }
+#mgPicks .mg-pick strong { font:bold 14px var(--mono); }
+#mgVerdict.hit { color:var(--terra); }
+#mgDays { display:flex; gap:4px; flex:1; }
+#miniGames #mgDays button { flex:1; min-height:40px; border:1px solid var(--rule); border-radius:6px 9px; font:bold 16px Georgia; }
+#miniGames #mgDays button[aria-pressed=true] { background:#97642b; color:#fff8eb; transform:rotate(-3deg); }
+.mg-king .mg-log { border-color:var(--rule); padding:6px 0; }
+.mg-king .mg-log span { flex:1; }
+.mg-king .mg-log small { display:block; }
+.mg-king .mg-log strong { color:var(--terra); }
+@media (prefers-reduced-motion:no-preference) {
+  #mgVerdict.hit { animation:king-stamp .33s ease-out; }
+  #mgClock.urgent { animation:king-beat 1s ease-in-out 5; }
+  #mgPicks .winner .king-badge { animation:king-stamp .26s ease-out; }
+}
+@keyframes king-stamp { from { scale:1.25; opacity:.1; } 70% { scale:.96; } }
+@keyframes king-beat { 50% { transform:scale(1.08); } }
+@media(max-height:700px) {
+  #miniGames.mg-king .mg-pick { padding:4px 6px; margin:5px 0; }
+  #mgPicks .mg-pick svg { height:9.5dvh; }
+}
+@media(max-width:365px) {
+  #miniGames .king-question h2 { font-size:16px; }
+  #mgPicks .mg-pick b:not(.king-badge) { font-size:13px; }
+  #mgPicks .mg-pick strong { font-size:12px; }
+  #mgPicks .mg-row { gap:3px; }
+}
