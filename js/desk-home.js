@@ -12,17 +12,18 @@ const spots = [
   // Centres and hit areas in the source drawing, never device pixels.
   ["practice", "练习", 153, 306, 227, 135],
   ["rank", "排行", 296, 149, 161, 158],
-  ["daily", "每日挑战", 445, 225, 180, 147],
+  ["daily", "每日挑战", 448, 225, 145, 150],
   ["check", "签到", 598, 290, 129, 166],
   ["weather", "", 803, 315, 211, 302, "换天气"],
   ["wheel", "转盘", 114, 548, 214, 232],
   ["cat", "", 372, 659, 277, 285, "摸摸猫"],
   ["screen", "", 714, 654, 370, 218, "放大模拟账户"],
-  ["ach", "成就", 865, 819, 145, 167],
+  ["ach", "成就", 879, 782, 124, 139],
   ["plant", "", 83, 916, 148, 222, "浇水"],
   ["cup", "", 247, 949, 133, 134, "喝咖啡"],
   ["phone", "", 208, 1071, 140, 123, "好友约战"],
-  ["records", "", 723, 946, 146, 127, "我的战绩"],
+  ["wood", "", 694, 938, 190, 133, "敲木鱼"],
+  ["records", "战绩", 419, 949, 174, 103],
   ["arcade", "摸鱼时间", 136, 1244, 246, 243],
   ["pvp", "双人对战", 723, 1258, 372, 236],
   ["dress", "工位装扮", 237, 1582, 410, 141],
@@ -31,14 +32,79 @@ const spots = [
 function spot([key, text, x, y, w, h, title]) {
   return `<button type="button" data-spot="${key}" title="${title || text}" aria-label="${title || text}" style="left:${(100 * x) / 941}%;top:${(100 * y) / 1672}%;width:${(100 * w) / 941}%;height:${(100 * h) / 1672}%">${text ? `<span>${text}</span>` : ""}</button>`;
 }
-function panelCopy() {
-  const panel = $("homeArcadePanel").cloneNode(true);
-  panel.removeAttribute("id");
-  return panel.outerHTML;
+// The background excludes the broker prefix, customer number and all original monetary values.
+// The same fixed viewBox is used in the room, the wardrobe and the zoomed view.
+const accountCard = (panel) => `<svg class="desk-quote" viewBox="0 0 1264 1174" role="img" aria-label="猫猫证券模拟持仓">
+  <image href="assets/desk/holdings.png" width="1264" height="1174"/>
+  <text x="194" y="253" font-size="55" fill="#303030">猫猫</text>
+  <rect x="620" y="207" width="81" height="50" fill="#f5f6fc"/>
+  <text x="620" y="246" font-size="40" font-weight="600" fill="#4964bd">猫猫</text>
+  <text x="331" y="321" font-size="43" fill="#999" textLength="269" lengthAdjust="spacingAndGlyphs">0000****8888</text>
+  <g font-family="APNum, sans-serif" font-weight="550" font-size="65" fill="#303030">
+    <text x="70" y="578">${panel.total}</text>
+    <text x="700" y="578" fill="#d6403a">${panel.float}</text>
+    <text x="70" y="819">${panel.mv}</text>
+    <text x="700" y="819" fill="#d6403a">${panel.day}<tspan dx="15" font-size="45">${panel.dayPct}</tspan></text>
+  </g>
+</svg>`;
+
+// Replace this single local clip when the final wooden-fish recording is ready.
+const taps = [];
+let nextTap = 0;
+function knock(room, button) {
+  try {
+    const audio = (taps[nextTap] ??= new Audio("assets/sfx/wood-knock.mp3"));
+    nextTap = (nextTap + 1) % 5;
+    audio.currentTime = 0;
+    audio.volume = 0.48;
+    audio.playbackRate = 0.94 + Math.random() * 0.12;
+    audio.play().catch(() => {});
+  } catch {
+    /* Sound is optional, including in muted WebViews. */
+  }
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mallet = room.querySelector(".desk-mallet");
+  if (!reduced) {
+    mallet.getAnimations?.().forEach((anim) => anim.cancel());
+    mallet.animate?.([{ rotate: "0deg" }, { rotate: "-32deg", offset: 0.34 }, { rotate: "0deg" }], {
+      duration: 220,
+    });
+  }
+  const plus = document.createElement("i");
+  plus.textContent = "+1";
+  plus.className = "desk-fx desk-merit";
+  plus.setAttribute("aria-hidden", "true");
+  plus.style.left =
+    parseFloat(button.style.left) + ((room.querySelectorAll(".desk-merit").length % 3) - 1) * 6 + "%";
+  plus.style.top = button.style.top;
+  room.append(plus);
+  setTimeout(() => plus.remove(), 900);
 }
-function artwork(preview=false) {
+
+function flash(event) {
+  const target = event.target.closest("button");
+  if (!target || target.disabled) return;
+  if (event.type === "keydown" && !["Enter", " "].includes(event.key)) return;
+  if (target.dataset.spot === "wood") {
+    target
+      .closest(".desk-room")
+      .querySelector(".desk-wood")
+      ?.animate?.([{ filter: "brightness(1.8) drop-shadow(0 0 6px white)" }, { filter: "brightness(1)" }], {
+        duration: 145,
+      });
+    return;
+  }
+  target.animate?.(
+    [
+      { filter: "brightness(1.85) drop-shadow(0 0 5px white)", backgroundColor: "rgba(255,255,255,.38)" },
+      { filter: "none" },
+    ],
+    { duration: 185, easing: "ease-out" },
+  );
+}
+function artwork(holdings) {
   return `<img src="${art}" class="desk-bg" alt=""><div class="desk-ink"></div>
- <div class="desk-monitor" aria-hidden="true">${preview ? panelCopy() : ""}</div>`;
+    <div class="desk-monitor" aria-hidden="true">${holdings}</div>`;
 }
 function button(key, label, primary = false) {
   return `<button type="button" data-do="${key}" class="ctl ctl-${primary ? "primary" : "secondary"}"><span class="ctl-label">${label}</span></button>`;
@@ -57,7 +123,8 @@ function newBill(state, choices) {
     .filter((it) => it.price && !state.owned.includes(it.id));
 }
 
-export async function initDesk(lanes) {
+export async function initDesk(lanes, panel) {
+  const holdings = accountCard(panel);
   const image = new Image();
   image.src = art;
   await image.decode();
@@ -65,13 +132,17 @@ export async function initDesk(lanes) {
   if (getComputedStyle(lanes).getPropertyValue("--desk-ready").trim() !== "1") return;
   const room = document.createElement("div");
   room.className = "desk-room";
-  room.innerHTML = artwork() + spots.map(spot).join("") + '<span class="desk-say" role="status" hidden></span>';
+  room.innerHTML = artwork(holdings) + spots.map(spot).join("") + '<span class="desk-say" role="status" hidden></span>';
   const overlay = document.createElement("div");
   overlay.className = "desk-overlay ctl-overlay";
   overlay.hidden = true;
   overlay.innerHTML =
     '<section class="desk-sheet ctl-panel" role="dialog" aria-modal="true" aria-labelledby="deskTitle"><header><strong id="deskTitle"></strong><button type="button" data-do="close" aria-label="关闭">×</button></header><div class="desk-body"></div></section>';
   document.body.append(overlay);
+  for (const root of [room, overlay]) {
+    root.addEventListener("pointerdown", flash, true);
+    root.addEventListener("keydown", flash, true);
+  }
   const body = overlay.querySelector(".desk-body");
   const pop = room.querySelector(".desk-say");
   const hit = (key) => room.querySelector('[data-spot="' + key + '"]');
@@ -79,8 +150,6 @@ export async function initDesk(lanes) {
   const more = [...lanes.querySelectorAll(".ha-secondaries,.ha-foot")];
   const go = lanes.querySelector(".ha-go-row");
   // Reuse the split button itself so guest/restore/stake and bounce behaviour stay identical.
-  // Move the original panel, keeping its fit observer, asset values and font metrics.
-  room.querySelector(".desk-monitor").append($("homeArcadePanel"));
   room.append(go);
   lanes.prepend(room);
   lanes.classList.add("desk-active");
@@ -168,14 +237,14 @@ export async function initDesk(lanes) {
               : state.owned.includes(it.id)
                 ? "已拥有"
                 : coinAmountHtml(it.price);
-        return `<button data-do="item${i}" aria-pressed="${choices[tab] === it.id}"><svg viewBox="-10 -10 125 125" aria-hidden="true">${icon(tab, i)}</svg><span>${escapeHtml(it.title)}<small>${label}</small></span></button>`;
+        return `<button data-do="item${i}" aria-pressed="${choices[tab] === it.id}"><span class="desk-swatch">${icon(tab, i)}</span><span>${escapeHtml(it.title)}<small>${label}</small></span></button>`;
       })
       .join("");
     open(
       "dress",
       "工位装扮",
-      `<div class="desk-crop"><div class="desk-room desk-preview">${artwork(true)}</div></div>
-    <div class="desk-tabs">${tabs}</div><div class="desk-items">${items}</div>
+      `<div class="desk-crop"><div class="desk-room desk-preview">${artwork(holdings)}</div></div>
+    <div class="desk-tabs">${tabs}</div><div class="desk-items${tab === 0 ? " desk-weather" : ""}">${items}</div>
     <div class="desk-bill">余额 ${coinAmountHtml(state.balance)}<button data-do="reset">恢复原样</button><button data-do="random">换一套</button></div>
     ${button("save", total ? "查看搭配 · " + coinAmountHtml(total) : "保存搭配", true)}`,
     );
@@ -304,7 +373,13 @@ export async function initDesk(lanes) {
   }
   const observer = new MutationObserver(update);
   // The wallet is mounted separately after session discovery.
-  if ($("authChip")) observer.observe($("authChip"), { childList:true, attributes:true, subtree:true, attributeFilter:["class","disabled"] });
+  if ($("authChip"))
+    observer.observe($("authChip"), {
+      childList: true,
+      attributes: true,
+      subtree: true,
+      attributeFilter: ["class", "disabled"],
+    });
   for (const id of ["homeArcadePvp", "homeArcadeDaily", "homeStreak", "homeAch", "jiuCoinDailyBtn"]) {
     if ($(id)) observer.observe($(id), { attributes: true, attributeFilter: ["hidden", "class", "disabled"] });
   }
@@ -335,11 +410,7 @@ export async function initDesk(lanes) {
       case "arcade":
         return arcade();
       case "screen":
-        return open(
-          "account",
-          "模拟持仓",
-          `<div class="desk-zoom">${panelCopy()}</div><p>示例账户 · 非实盘资产</p>`,
-        );
+        return open("account", "模拟持仓", `<div class="desk-zoom">${holdings}</div><p>示例账户 · 非实盘资产</p>`);
       case "cat":
         return say(
           ["今天不追高，先摸鱼", "盯了一天，还是咖啡最提神", "今天的周报写了四个字：下周计划"][
@@ -350,10 +421,16 @@ export async function initDesk(lanes) {
         return say("咖啡续上了，继续盯盘");
       case "plant":
         return say("浇点水，明天接着长");
-      case "weather":
-        temporarySky = ((temporarySky ?? Number(room.dataset.sky)) + 1) % 4;
+      case "weather": {
+        const skies =
+          state?.catalog[0].items || ["晴空", "橘子落日", "深夜盯盘", "江南细雨"].map((title) => ({ title }));
+        const available = skies
+          .map((item, i) => (!item.price || state?.owned.includes(item.id) ? i : -1))
+          .filter((i) => i >= 0);
+        temporarySky = available[(available.indexOf(Number(room.dataset.sky)) + 1) % available.length];
         apply();
-        return say(["晴空", "橘子落日", "深夜盯盘", "江南细雨"][temporarySky]);
+        return say(skies[temporarySky].title);
+      }
     }
   }
   room.addEventListener("click", (e) => {
@@ -370,6 +447,7 @@ export async function initDesk(lanes) {
       room.append(fx);
       setTimeout(() => fx.remove(), 1150);
     }
+    if (b.dataset.spot === "wood") return knock(room, b);
     routeHome(b.dataset.spot);
   });
   document.addEventListener("stockgame:auth-changed", auth);

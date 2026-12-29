@@ -4,7 +4,15 @@ import { invalidateCoinBoardCache } from "./coinBoard.js";
 
 // Stable ids are stored in the wallet ledger and loadout. Only this catalog sets prices.
 const catalog = [
-  ["天气", ["sun", "晴空", 0], ["sunset", "橘子落日", 0], ["night", "深夜盯盘", 0], ["rain", "江南细雨", 0]],
+  [
+    "天气",
+    ["sun", "晴空", 0],
+    ["sunset", "橘子落日", 0],
+    ["night", "深夜盯盘", 0],
+    ["rain", "江南细雨", 0],
+    ["sakura", "晴日樱吹雪", 180],
+    ["aurora", "极光雪夜", 320],
+  ],
   ["头饰", ["bare", "原样", 0], ["crown", "涨停皇冠", 280], ["phones", "打工耳机", 180], ["bud", "牛市发芽", 80]],
   [
     "眼镜",

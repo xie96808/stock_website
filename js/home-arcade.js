@@ -442,7 +442,7 @@ export function initHomeArcade() {
   wireClicks();
   // Retain the normal homepage if the room asset or lazy chunk is unavailable.
   import("./desk-home.js")
-    .then(({ initDesk }) => initDesk(lanes))
+    .then(({ initDesk }) => initDesk(lanes, PANEL))
     .catch((err) => console.warn("工位未加载，保留普通首页", err));
   applyAuthChrome();
   document.addEventListener("stockgame:auth-changed", applyAuthChrome);
