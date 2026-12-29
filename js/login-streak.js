@@ -1,13 +1,13 @@
+import { sceneBar, walletHtml, crop } from "./office-scenes.js";
 /**
- * 连续登录奖励 client: a small pill on the home screen + a sheet with the 7-day cycle.
+ * 连续登录奖励 client: home entry and seven-day flip calendar.
  * Server flag: loginStreakEnabled (GET /me/streak → { enabled:false } hides everything).
- * The sheet reuses the announcements dialog shell (paper/ink frame, enter/leave anim, close-X art).
  */
 import { api, getAuthState, selectIsAuthenticated } from "./auth.js";
 import { openCtlOverlay, closeCtlOverlay, showStampToast } from "./controls.js";
 import { coinIconHtml, announceCoinGain } from "./jiu-coin.js";
 import { streakGain } from "./coin-gain-pure.js";
-import { chipModels, claimLabel, subText, noteText, pillModel, shouldAutoOpen } from "./login-streak-pure.js";
+import { chipModels, noteText, pillModel, shouldAutoOpen } from "./login-streak-pure.js";
 
 const SEEN_KEY = "stockgame.streak.autoshown";
 let state = null;
@@ -15,10 +15,18 @@ let busy = false;
 let wired = false;
 
 function readSeen() {
-  try { return localStorage.getItem(SEEN_KEY) || ""; } catch { return ""; }
+  try {
+    return localStorage.getItem(SEEN_KEY) || "";
+  } catch {
+    return "";
+  }
 }
 function writeSeen(ymd) {
-  try { localStorage.setItem(SEEN_KEY, ymd); } catch { /* private mode */ }
+  try {
+    localStorage.setItem(SEEN_KEY, ymd);
+  } catch {
+    /* private mode */
+  }
 }
 const authed = () => selectIsAuthenticated(getAuthState());
 const $ = (id) => document.getElementById(id);
@@ -26,39 +34,41 @@ const $ = (id) => document.getElementById(id);
 function ensureModal() {
   if ($("streakModal")) return;
   const t = document.createElement("template");
-  t.innerHTML = `<div class="announcements-modal streak-modal" id="streakModal" hidden aria-hidden="true">
-    <div class="announcements-dialog streak-dialog" role="dialog" aria-modal="true" aria-labelledby="streakTitle">
-      <button type="button" class="announcements-close-x" id="streakCloseX" aria-label="关闭">×</button>
-      <h2 id="streakTitle">连续登录奖励</h2>
-      <p class="streak-sub" id="streakSub"></p>
-      <div class="streak-days" id="streakDays"></div>
-      <p class="streak-note" id="streakNote"></p>
-      <div class="announcements-actions streak-actions">
-        <button type="button" class="announcements-primary ctl ctl-primary" id="streakClaim" data-ctl-kind="primary" data-state="default"><span class="ctl-label">领取</span></button>
-      </div>
-    </div>
-  </div>`.trim();
+  t.innerHTML = `<div class="announcements-modal os-overlay" id="streakModal" hidden aria-hidden="true">
+    <section class="os-scene os-calendar" role="dialog" aria-modal="true" aria-labelledby="streakTitle">
+      ${sceneBar("每日签到", "streakTitle", "streakCloseX")}
+      <div class="os-page"><h3 id="streakSub"></h3><div id="streakDays"></div></div>
+      <button class="os-red" id="streakClaim"></button>
+      <div id="streakNote"></div>
+    </section></div>`;
   document.body.appendChild(t.content.firstElementChild);
 }
 
 function paintModal() {
   if (!state?.enabled) return;
-  $("streakSub").textContent = subText(state);
-  $("streakNote").textContent = noteText(state);
+  $("streakModal").querySelector(".os-wallet").innerHTML = walletHtml(state.balance);
+  $("streakSub").title = `最长连续 ${state.bestRun || 0} 天`;
+  $("streakSub").innerHTML = state.runDays ? `连续签到 <b>${state.runDays}</b> 天` : "今天，打个卡";
+  $("streakNote").textContent = noteText(state) || "7 天一轮，签满再来";
   $("streakDays").innerHTML = chipModels(state)
     .map((c) => {
-      const extra = c.spins > 0 ? `<span class="sd-extra">转盘 +${c.spins}</span>` : "";
-      const mark = c.status === "done" ? `<i class="sd-check" aria-hidden="true">✓</i>` : "";
-      return `<div class="streak-day is-${c.status}${c.day === 7 ? " is-last" : ""}" data-day="${c.day}">
-        <span class="sd-n">第${c.day}天</span>
-        <span class="sd-v">+${c.coins}${coinIconHtml({ size: 14 })}</span>
-        ${extra}${mark}
-      </div>`;
+      const last = c.day === 7;
+      const gift = last ? crop("streak", 87, 1186, 205, 198, "os-gift") : "";
+      const wheel = last && c.spins ? crop("streak", 600, 1173, 173, 205, "os-spin") : "";
+      const stamp = c.status === "done" ? crop("streak", 137, 749, 119, 114, "os-stamp") : "";
+      return `<div class="os-date ${c.status}" data-day="${c.day}" aria-label="第${c.day}天，${c.status === "done" ? "已领取" : c.status === "today" ? "今日" : "待解锁"}，${c.coins}韭币">
+    ${gift}<div>第${c.day}天</div>${stamp}
+    <strong>${coinIconHtml({ size: 18 })} +${c.coins}</strong>
+    ${c.spins ? `<small>转盘次数 +${c.spins}</small>` : ""}${wheel}</div>`;
     })
     .join("");
   const btn = $("streakClaim");
-  btn.disabled = !!state.claimedToday || busy;
-  btn.querySelector(".ctl-label").textContent = busy ? "领取中…" : claimLabel(state);
+  btn.disabled = busy || state.claimedToday;
+  btn.innerHTML = busy
+    ? "领取中…"
+    : state.claimedToday
+      ? "今天已领取"
+      : `签到领取 ${state.next?.coins ?? ""} ${coinIconHtml({ size: 22 })}`;
 }
 
 function paintPill() {
@@ -96,7 +106,9 @@ export async function refreshStreak({ force = false } = {}) {
     paintPill();
     if ($("streakModal") && !$("streakModal").hidden) paintModal();
     return state;
-  })().finally(() => { inflight = null; });
+  })().finally(() => {
+    inflight = null;
+  });
   return inflight;
 }
 
@@ -106,7 +118,7 @@ export function closeStreakModal() {
 }
 
 export async function openStreakModal() {
-  if (!state) await refreshStreak();
+  await refreshStreak();
   if (!state) return;
   ensureModal();
   wire();
@@ -122,6 +134,20 @@ async function claim() {
     const { data } = await api("/me/streak/claim", { method: "POST", body: {} });
     state = data.state;
     fetchedAt = Date.now();
+    paintModal();
+    const stamp = $("streakDays").querySelector(`[data-day="${state.day}"] .os-stamp`);
+    if (stamp?.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      await stamp
+        .animate(
+          [
+            { opacity: 0, transform: "scale(2.1) rotate(-16deg)" },
+            { opacity: 1, transform: "scale(.92)" },
+            { transform: "scale(1)" },
+          ],
+          { duration: 320 },
+        )
+        .finished.catch(() => {});
+    }
     announceCoinGain(streakGain(data.claimed)).catch(() => {}); // 「获得韭币」卡片（带当前余额）；转盘次数写在卡片说明里
   } catch (e) {
     if (e && e.status === 409) {
@@ -145,8 +171,12 @@ function wire() {
   modal.dataset.wired = "1";
   $("streakCloseX").addEventListener("click", closeStreakModal);
   $("streakClaim").addEventListener("click", claim);
-  modal.addEventListener("click", (e) => { if (e.target === modal) closeStreakModal(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeStreakModal(); });
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeStreakModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !modal.hidden) closeStreakModal();
+  });
 }
 
 /** Wait until the announcement popup (if open) is gone, then run fn. */
@@ -154,7 +184,10 @@ function afterAnnouncements(fn) {
   const a = $("announcementsModal");
   if (!a || a.hidden) return fn();
   const obs = new MutationObserver(() => {
-    if (a.hidden) { obs.disconnect(); window.setTimeout(fn, 250); }
+    if (a.hidden) {
+      obs.disconnect();
+      window.setTimeout(fn, 250);
+    }
   });
   obs.observe(a, { attributes: true, attributeFilter: ["hidden"] });
 }
@@ -178,13 +211,24 @@ export function initLoginStreak() {
   const pill = $("homeStreak");
   if (pill && !pill.dataset.wired) {
     pill.dataset.wired = "1";
-    pill.querySelector("button").addEventListener("click", () => { openStreakModal().catch(() => {}); });
+    pill.querySelector("button").addEventListener("click", () => {
+      openStreakModal().catch(() => {});
+    });
   }
   if (!wired) {
     wired = true;
     document.addEventListener("stockgame:auth-changed", (e) => {
-      if (e.detail && e.detail.ready && selectIsAuthenticated({ status: e.detail.status, user: e.detail.user, ready: e.detail.ready })) maybeAutoOpen();
-      else { state = null; fetchedAt = 0; paintPill(); }
+      if (
+        e.detail &&
+        e.detail.ready &&
+        selectIsAuthenticated({ status: e.detail.status, user: e.detail.user, ready: e.detail.ready })
+      )
+        maybeAutoOpen();
+      else {
+        state = null;
+        fetchedAt = 0;
+        paintPill();
+      }
     });
   }
   if (authed()) maybeAutoOpen();

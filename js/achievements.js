@@ -1,14 +1,21 @@
+import { awardPage, sceneBar, trophy, walletHtml } from "./office-scenes.js";
+import { unitIconsHtml } from "./unit-icons.js";
 /**
- * 成就 client: a small pill on the home screen + a sheet listing every achievement with progress and 领取.
+ * 成就 client: collectible trophies with progress and server-backed claims.
  * Server flag: achievementsEnabled (GET /me/achievements → { enabled:false } hides everything).
- * The sheet reuses the announcements dialog shell (paper/ink frame, enter/leave anim, close-X art).
  */
 import { api, getAuthState, selectIsAuthenticated } from "./auth.js";
 import { openCtlOverlay, closeCtlOverlay, showStampToast } from "./controls.js";
 import { refreshJiuCoinStatus, announceCoinGain } from "./jiu-coin.js";
 import { achievementGain, achievementUnlocks } from "./coin-gain-pure.js";
 import {
-  sections, progressPct, progressLabel, rewardLabel, pillModel, claimAllLabel, subText, unlockName,
+  sections,
+  progressPct,
+  progressLabel,
+  rewardLabel,
+  pillModel,
+  claimAllLabel,
+  unlockName,
 } from "./achievements-pure.js";
 
 let state = null;
@@ -16,11 +23,16 @@ let inflight = null;
 let fetchedAt = 0;
 let busy = false;
 let wired = false;
-/** Group ids the player has opened. Everything starts folded (the list is long on a phone); survives repaints. */
-const openGroups = new Set();
+let filter = "all",
+  page = 0,
+  selected = null;
 const $ = (id) => document.getElementById(id);
 const authed = () => selectIsAuthenticated(getAuthState());
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s) =>
+  String(s ?? "").replace(
+    /[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+  );
 
 export function achievementsState() {
   return state;
@@ -29,61 +41,66 @@ export function achievementsState() {
 function ensureModal() {
   if ($("achModal")) return;
   const t = document.createElement("template");
-  t.innerHTML = `<div class="announcements-modal ach-modal" id="achModal" hidden aria-hidden="true">
-    <div class="announcements-dialog ach-dialog" role="dialog" aria-modal="true" aria-labelledby="achTitle">
-      <button type="button" class="announcements-close-x" id="achCloseX" aria-label="关闭">×</button>
-      <h2 id="achTitle">成就</h2>
-      <p class="ach-sub" id="achSub"></p>
-      <div class="ach-list" id="achList"></div>
-      <div class="announcements-actions ach-actions">
-        <button type="button" class="announcements-primary ctl ctl-primary" id="achClaimAll" data-ctl-kind="primary" data-state="default"><span class="ctl-label">全部领取</span></button>
-      </div>
-    </div>
-  </div>`.trim();
+  t.innerHTML = `<div class="announcements-modal os-overlay" id="achModal" hidden aria-hidden="true">
+    <section class="os-scene os-cabinet" role="dialog" aria-modal="true" aria-labelledby="achTitle">
+      ${sceneBar("我的成就", "achTitle", "achCloseX")}
+      <div id="achSub"></div><div id="achList"></div>
+      <button class="os-red" id="achClaimAll"></button>
+    </section></div>`;
   document.body.appendChild(t.content.firstElementChild);
 }
 
-function itemHtml(it) {
-  const pct = progressPct(it);
-  const action = it.claimable
-    ? `<button type="button" class="ach-claim" data-ach-claim="${esc(it.key)}">领取</button>`
-    : it.claimed
-      ? `<span class="ach-done" aria-label="已领取">✓</span>`
-      : `<span class="ach-prog">${esc(progressLabel(it))}</span>`;
-  return `<div class="ach-item${it.claimable ? " is-claimable" : ""}${it.claimed ? " is-claimed" : ""}" data-key="${esc(it.key)}">
-    <div class="ach-main">
-      <div class="ach-name">${esc(it.name)}<span class="ach-reward">${esc(rewardLabel(it))}</span></div>
-      <div class="ach-desc">${esc(it.desc)}</div>
-      ${it.claimed ? "" : `<div class="ach-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>`}
-    </div>
-    <div class="ach-side">${action}</div>
-  </div>`;
-}
-
-function groupHtml(s) {
-  const open = openGroups.has(s.id);
-  const badge = s.claimable > 0 ? `<em class="ach-group-badge">${s.claimable} 可领取</em>` : "";
-  return `<section class="ach-group${open ? " is-expanded" : ""}" data-group="${esc(s.id)}">
-    <button type="button" class="ach-group-head" data-ach-group="${esc(s.id)}" aria-expanded="${open}" aria-controls="achg-${esc(s.id)}">
-      <span class="ach-group-name">${esc(s.name)}</span>
-      <small>${s.claimed}/${s.total}</small>
-      ${badge}
-      <i class="ach-chev" aria-hidden="true"></i>
-    </button>
-    <div class="ach-group-body" id="achg-${esc(s.id)}"${open ? "" : " hidden"}>${s.items.map(itemHtml).join("")}</div>
-  </section>`;
+function detail(it) {
+  return `<section class="os-detail" aria-label="成就详情">
+    <button data-dismiss aria-label="返回展柜">×</button>
+    ${trophy(it)}<h3>${esc(it.name)}</h3><p>${esc(it.desc)}</p>
+    <progress max="100" value="${progressPct(it)}"></progress>
+    <div>${esc(progressLabel(it))}</div><p>${unitIconsHtml(rewardLabel(it))}</p>
+    ${
+      it.claimable
+        ? `<button class="os-red" data-ach-claim="${esc(it.key)}" ${busy ? "disabled" : ""}>领取奖励</button>`
+        : `<b>${it.claimed ? "已领取" : "未解锁"}</b>`
+    }</section>`;
 }
 
 function paintModal() {
   if (!state?.enabled) return;
-  $("achSub").textContent = subText(state);
-  $("achList").innerHTML = sections(state).map(groupHtml).join("");
+  const { claimed, total, claimable, earnedCoins } = state.summary;
+  $("achModal").querySelector(".os-wallet").innerHTML = walletHtml(state.balance);
+  $("achSub").innerHTML = `<strong>已收集 <b>${claimed}</b> / ${total}</strong>
+    <progress value="${claimed}" max="${total || 1}"></progress>`;
+  const groups = [{ id: "all", name: "全部" }, ...sections(state)];
+  const data = awardPage(state, filter, page);
+  page = data.index;
+  const tabs = groups
+    .map(
+      (g) =>
+        `<button data-ach-group="${esc(g.id)}" aria-pressed="${g.id === filter}">${esc(g.name)}${g.claimable ? "<i></i>" : ""}</button>`,
+    )
+    .join("");
+  const shelf = data.items
+    .map(
+      (
+        it,
+      ) => `<button data-key="${esc(it.key)}" class="os-prize ${it.claimable ? "ready" : it.claimed ? "owned" : "locked"}" aria-label="${esc(it.name)}，${it.claimable ? "可领取" : it.claimed ? "已领取" : "未解锁"}">
+    ${trophy(it)}<span>${esc(it.name)}</span></button>`,
+    )
+    .join("");
+  const chosen = state.items.find((it) => it.key === selected);
+  $("achList").innerHTML = `<div class="os-groups">${tabs}</div>
+    <div class="os-shelves">${shelf}</div>
+    <div class="os-pager"><button data-page="-1" aria-label="上一页" ${page ? "" : "disabled"}>‹</button>
+      <span>${page + 1} / ${data.count}</span><button data-page="1" aria-label="下一页" ${page + 1 < data.count ? "" : "disabled"}>›</button>
+    </div>${chosen ? detail(chosen) : ""}`;
   const btn = $("achClaimAll");
-  const can = state.summary.claimable > 0;
-  btn.disabled = !can || busy;
-  btn.querySelector(".ctl-label").textContent = busy ? "领取中…" : claimAllLabel(state);
+  btn.disabled = !claimable || busy;
+  btn.innerHTML = busy
+    ? "领取中…"
+    : claimable
+      ? unitIconsHtml(claimAllLabel(state).replace("全部领取", "一键领取"))
+      : "暂无可领取";
+  btn.title = "累计领取 " + earnedCoins + " 韭币";
 }
-
 function paintPill() {
   const pill = $("homeAch");
   if (!pill) return;
@@ -115,7 +132,9 @@ export async function refreshAchievements({ force = false } = {}) {
     paintPill();
     if ($("achModal") && !$("achModal").hidden) paintModal();
     return state;
-  })().finally(() => { inflight = null; });
+  })().finally(() => {
+    inflight = null;
+  });
   return inflight;
 }
 
@@ -127,6 +146,9 @@ export function closeAchievementsModal() {
 export async function openAchievementsModal() {
   await refreshAchievements({ force: true });
   if (!state) return;
+  selected = null;
+  filter = "all";
+  page = 0;
   ensureModal();
   wire();
   paintModal();
@@ -150,8 +172,10 @@ async function doClaim(key) {
     refreshJiuCoinStatus().catch(() => {});
   } catch (e) {
     if (e && e.status === 409) await refreshAchievements({ force: true });
-    else if (e && e.status === 404) { state = null; closeAchievementsModal(); }
-    else showStampToast("领取失败，请稍后再试", "error");
+    else if (e && e.status === 404) {
+      state = null;
+      closeAchievementsModal();
+    } else showStampToast("领取失败，请稍后再试", "error");
   } finally {
     busy = false;
     paintPill();
@@ -166,37 +190,52 @@ function wire() {
   $("achCloseX").addEventListener("click", closeAchievementsModal);
   $("achClaimAll").addEventListener("click", () => doClaim(null));
   $("achList").addEventListener("click", (e) => {
-    const t = e.target.closest ? e.target : null;
-    const head = t && t.closest("[data-ach-group]");
-    if (head) {
-      const id = head.getAttribute("data-ach-group");
-      const open = !openGroups.has(id);
-      if (open) openGroups.add(id);
-      else openGroups.delete(id);
-      const sec = head.closest(".ach-group");
-      sec.classList.toggle("is-expanded", open);
-      head.setAttribute("aria-expanded", String(open));
-      sec.querySelector(".ach-group-body").hidden = !open;
-      return;
+    const b = e.target.closest("button");
+    if (!b || busy || b.disabled) return;
+    if (b.dataset.achClaim) return doClaim(b.dataset.achClaim);
+    if (b.dataset.achGroup) {
+      filter = b.dataset.achGroup;
+      page = 0;
     }
-    const b = t && t.closest("[data-ach-claim]");
-    if (b) doClaim(b.getAttribute("data-ach-claim"));
+    if (b.dataset.page) page += Number(b.dataset.page);
+    selected = b.dataset.key || null;
+    paintModal();
+    const focus = selected
+      ? "[data-dismiss]"
+      : b.dataset.achGroup
+        ? '[aria-pressed="true"]'
+        : ".os-pager button:not(:disabled)";
+    $("achList").querySelector(focus)?.focus({ preventScroll: true });
   });
-  modal.addEventListener("click", (e) => { if (e.target === modal) closeAchievementsModal(); });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeAchievementsModal(); });
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) closeAchievementsModal();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || modal.hidden) return;
+    if (selected) {
+      selected = null;
+      paintModal();
+    } else closeAchievementsModal();
+  });
 }
 
 export function initAchievements() {
   const pill = $("homeAch");
   if (pill && !pill.dataset.wired) {
     pill.dataset.wired = "1";
-    pill.addEventListener("click", () => { openAchievementsModal().catch(() => {}); });
+    pill.addEventListener("click", () => {
+      openAchievementsModal().catch(() => {});
+    });
   }
   if (!wired) {
     wired = true;
     document.addEventListener("stockgame:auth-changed", () => {
       if (authed()) refreshAchievements().catch(() => {});
-      else { state = null; fetchedAt = 0; paintPill(); }
+      else {
+        state = null;
+        fetchedAt = 0;
+        paintPill();
+      }
     });
   }
   if (authed()) refreshAchievements().catch(() => {});
