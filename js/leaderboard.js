@@ -42,11 +42,12 @@ let gameRewindEnabled = false;
 let activeMetric = "best";
 /** @type {"next_open"|"same_close"} */
 let activeFillMode = "next_open";
-/** @type {"classic"|"oneshot"|"survival"|"intraday"} */
+/** @type {"classic"|"oneshot"|"survival"|"intraday"|"pvp"} */
 let activeGameKind = "classic";
 let oneshotModeEnabled = false;
 let survivalModeEnabled = false;
 let intradayEnabled = false;
+let duelEnabled = false;
 
 function panelKey(metric, fillMode, assistClass = activeAssist, gameKind = activeGameKind) {
   if (gameKind === "intraday") return "intraday|net";
@@ -125,7 +126,10 @@ function syncMetricNote(metric) {
   syncAssistNote();
   const note = document.getElementById("leaderboardMetricNote");
   if (!note) return;
-  if (activeGameKind === "intraday") {
+  if (activeGameKind === "pvp") {
+    note.hidden = false;
+    note.textContent = "日 K 与分时共用段位，按对战积分排序，同分优先胜场多者。段内分为当前段位进度，定级中也会显示。";
+  } else if (activeGameKind === "intraday") {
     note.hidden = false;
     note.textContent = "净盈亏 = 到账韭币 − 投入韭币。弃局计入损失，进行中的对局不计。盈利率为净赚韭币的局数占比。";
   } else if (activeGameKind === "survival" && metric === "best") {
@@ -162,7 +166,28 @@ function renderRecent(data) {
   return `<div class="lb-recent"><div class="lb-recent-title">我的最近对局（每局都有记录，榜单按个人最佳单局排名）</div><ul class="lb-recent-list">${rows}</ul></div>`;
 }
 
+function renderDuel(data) {
+  syncMetricNote(activeMetric);
+  document.getElementById("leaderboardMeta").textContent = "双人对战 · 日 K + 分时";
+  const mine = document.getElementById("leaderboardMine");
+  mine.textContent = data.myRank ? "我的排名  #" + data.myRank : "完成对战并在个人资料中开启上榜，即可参与排名";
+  const rows = [...data.top10];
+  if (data.myEntry) rows.push(data.myEntry);
+  document.getElementById("leaderboardList").innerHTML = rows.map(r => {
+    const me = data.myRank === r.rank;
+    return `${r.rank > 10 ? '<li class="leaderboard-gap">⋯</li>' : ""}
+      <li class="leaderboard-row${me ? " is-me" : ""}">
+      <span class="lb-rank">#${r.rank}</span>
+      ${wrapAvatarHtml(`<img class="lb-avatar" src="${escapeHtml(avatarUrl(r))}" alt="">`,r.avatarFrame)}
+      <span class="lb-nick"><span class="lb-nick-name">${escapeHtml(r.nickname)}${me ? '<small class="lb-me-tag">我</small>' : ""}</span>
+      <small class="lb-stats">${r.wins}胜 ${r.losses}负 ${r.draws}平 · ${r.winRate}%</small></span>
+      <span class="duel-rank"><img src="${escapeHtml(r.icon)}" alt=""><span>${escapeHtml(r.title)}
+      <small>${r.placement ? "定级中" : "段内 "+r.points+" 分"}</small></span></span></li>`;
+  }).join("") || '<li class="leaderboard-empty">还没有上榜的对战玩家</li>';
+}
+
 function renderPanel(data) {
+  if (data.gameKind === "pvp") return renderDuel(data);
   const listEl = document.getElementById("leaderboardList");
   const metaEl = document.getElementById("leaderboardMeta");
   const mineEl = document.getElementById("leaderboardMine");
@@ -250,6 +275,7 @@ function renderPanel(data) {
 }
 
 async function fetchLeaderboard(metric, fillMode, assistClass = activeAssist, gameKind = activeGameKind) {
+  if (gameKind === "pvp") return (await api("/pvp/leaderboard")).data;
   const key = panelKey(metric, fillMode, assistClass, gameKind);
   if (inflight.has(key)) return inflight.get(key);
   const p = (async () => {
@@ -317,7 +343,7 @@ function bindTabHandlers(screen) {
         b.setAttribute("aria-selected", on ? "true" : "false");
       });
       const k = btn.dataset.kind;
-      activeGameKind = k === "oneshot" || k === "survival" || k === "intraday" ? k : "classic";
+      activeGameKind = k === "oneshot" || k === "survival" || k === "intraday" || k === "pvp" ? k : "classic";
       syncKindTabsVisibility(screen);
       syncAssistTabsVisibility(screen);
       loadLeaderboardPanel(activeMetric, activeFillMode);
@@ -340,7 +366,7 @@ function syncAssistTabsVisibility(screen) {
 function syncKindTabsVisibility(screen) {
   const wrap = screen?.querySelector("#leaderboardKindTabs");
   if (!wrap) return;
-  const showExtra = oneshotModeEnabled || survivalModeEnabled || intradayEnabled;
+  const showExtra = oneshotModeEnabled || survivalModeEnabled || intradayEnabled || duelEnabled;
   wrap.hidden = !showExtra;
   wrap.querySelectorAll('[data-kind="oneshot"]').forEach((b) => {
     b.hidden = !oneshotModeEnabled;
@@ -350,6 +376,9 @@ function syncKindTabsVisibility(screen) {
   });
   wrap.querySelector('[data-kind="intraday"]').hidden = !intradayEnabled;
   if (activeGameKind === "intraday" && !intradayEnabled) activeGameKind = "classic";
+  wrap.querySelector('[data-kind="pvp"]').hidden = !duelEnabled;
+  if (activeGameKind === "pvp" && !duelEnabled) activeGameKind = "classic";
+  screen.classList.toggle("lb-kind-pvp", activeGameKind === "pvp");
   screen.classList.toggle("lb-kind-intraday", activeGameKind === "intraday");
   if (activeGameKind === "oneshot" && !oneshotModeEnabled) activeGameKind = "classic";
   if (activeGameKind === "survival" && !survivalModeEnabled) activeGameKind = "classic";
@@ -396,6 +425,7 @@ export async function showLeaderboard(preferred) {
         <div class="leaderboard-kind-tabs" id="leaderboardKindTabs" role="tablist" aria-label="玩法榜" hidden>
           <button type="button" class="leaderboard-kind-tab active" data-kind="classic" role="tab" aria-selected="true">经典练习</button>
           <button type="button" class="leaderboard-kind-tab" data-kind="intraday" role="tab" aria-selected="false" hidden>分时盈亏</button>
+          <button type="button" class="leaderboard-kind-tab" data-kind="pvp" role="tab" aria-selected="false" hidden>对战段位</button>
           <button type="button" class="leaderboard-kind-tab lb-kind-tab-oneshot" data-kind="oneshot" role="tab" aria-selected="false" hidden>一把梭</button>
           <button type="button" class="leaderboard-kind-tab lb-kind-tab-survival" data-kind="survival" role="tab" aria-selected="false" hidden>活过三十日</button>
         </div>
@@ -430,15 +460,17 @@ export async function showLeaderboard(preferred) {
     gameRewindEnabled = !!(json?.data?.features?.gameRewind);
     oneshotModeEnabled = !!(json?.data?.features?.oneshotMode);
     survivalModeEnabled = !!(json?.data?.features?.survivalMode);
+    duelEnabled = !!json?.data?.features?.pvpBattle;
     intradayEnabled = !!json?.data?.features?.intradayMode;
   } catch {
     gameRewindEnabled = false;
     oneshotModeEnabled = false;
     survivalModeEnabled = false;
     intradayEnabled = false;
+    duelEnabled = false;
   }
   if (preferredFillMode && !preferredGameKind) preferredGameKind = "classic";
-  if (preferredGameKind === "intraday" || preferredGameKind === "oneshot" || preferredGameKind === "survival" || preferredGameKind === "classic") {
+  if (preferredGameKind === "pvp" || preferredGameKind === "intraday" || preferredGameKind === "oneshot" || preferredGameKind === "survival" || preferredGameKind === "classic") {
     activeGameKind = preferredGameKind;
   }
   syncKindTabsVisibility(screen);
@@ -513,7 +545,7 @@ async function loadLeaderboardPanel(metric, fillMode) {
     const data = await fetchLeaderboard(metric, fillMode);
     if (token !== activeLoadToken) return;
     renderPanel(data);
-    if (activeGameKind !== "intraday") prefetchOtherPanels(metric, fillMode);
+    if (activeGameKind !== "pvp" && activeGameKind !== "intraday") prefetchOtherPanels(metric, fillMode);
   } catch (e) {
     if (token !== activeLoadToken) return;
     if (!cached?.data) {

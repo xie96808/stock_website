@@ -348,3 +348,12 @@
   .leaderboard-kind-tabs { gap: 4px; }
   .leaderboard-kind-tab { flex: 1 0 auto; padding: 0.5rem 0.25rem; font-size: 0.85rem; }
 }
+
+.lb-kind-pvp :is(.leaderboard-tabs, .leaderboard-assist-tabs, .leaderboard-metric-tabs),
+.lb-kind-pvp .leaderboard-note:not(.leaderboard-metric-note) { display:none }
+.lb-kind-pvp .leaderboard-row {grid-template-columns:2.1rem 2rem minmax(0,1fr) auto;grid-template-rows:auto;gap:.35rem}
+.lb-kind-pvp .duel-rank {display:flex;align-items:center;gap:.25rem;font-size:.85rem}
+.duel-rank img {width:31px;height:31px;object-fit:contain}
+.duel-rank small {display:block;opacity:.72;font-size:.72rem}
+.lb-kind-pvp .lb-nick > small.lb-stats {white-space:normal}
+@media(max-width:370px){.lb-kind-pvp .duel-rank img{display:none}}

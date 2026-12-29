@@ -1,3 +1,4 @@
+import { duelBoard } from "../lib/pvp/board.js";
 import { Router } from "express";
 import { ok, fail } from "../lib/http.js";
 import { openDb } from "../db/connection.js";
@@ -36,6 +37,12 @@ function objectBody(req, res) {
   }
   return req.body;
 }
+
+router.get("/pvp/leaderboard", (req,res) => {
+  res.set("Cache-Control", "no-store");
+  if (!config.pvpBattleEnabled) return fail(res, 403, "FEATURE_DISABLED", "对战未开放");
+  return ok(res, duelBoard(openDb(), req.user?.id ?? null));
+});
 
 router.get("/pvp/lobby/summary", (req, res) => {
   return ok(res, lobbySummary(openDb(), Date.now(), req.user?.id ?? null));

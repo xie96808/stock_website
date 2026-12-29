@@ -72,3 +72,18 @@ test("two submitted orders charge once; re-equipping is free; stale writes canno
   await register("desk_other");
   assert.deepEqual((await read()).owned, []);
 });
+
+test("free skies remain free; paid skies cannot be equipped without payment and stay owned", async () => {
+  const u = await register("sky_desk"),
+    s = await read();
+  assert.deepEqual(
+    s.catalog[0].items.map((x) => x.price),
+    [0, 0, 0, 0, 180, 320],
+  );
+  const sky = (id, cost, revision) => post(u, { choices: [id, ...s.choices.slice(1)], cost, revision });
+  assert.equal((await sky("aurora", 0, 0)).status, 409);
+  assert.equal((await sky("sakura", 180, 0)).json.data.charged, 180);
+  assert.equal((await sky("rain", 0, 1)).json.data.charged, 0);
+  assert.equal((await sky("sakura", 0, 2)).json.data.charged, 0);
+  assert.equal((await read()).balance, s.balance - 180);
+});
