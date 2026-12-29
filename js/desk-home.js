@@ -1,3 +1,4 @@
+import { mountMachine } from "./office-scenes.js";
 import { api, getAuthState, openAuthModal } from "./auth.js";
 import { coinAmountHtml, escapeHtml } from "./unit-icons.js";
 import { refreshJiuCoinStatus } from "./jiu-coin.js";
@@ -147,13 +148,14 @@ export async function initDesk(lanes, panel) {
   const pop = room.querySelector(".desk-say");
   const hit = (key) => room.querySelector('[data-spot="' + key + '"]');
   const mini = $("miniEntries");
-  const more = [...lanes.querySelectorAll(".ha-secondaries,.ha-foot")];
+  const foot = lanes.querySelector(".ha-foot");
+  const anchor = document.createComment("desk-foot");
   const go = lanes.querySelector(".ha-go-row");
   // Reuse the split button itself so guest/restore/stake and bounce behaviour stay identical.
   room.append(go);
   lanes.prepend(room);
   lanes.classList.add("desk-active");
-  const original = more.map((node) => [node, document.createComment("desk-return")]);
+
   let mode = "",
     account,
     epoch = 0,
@@ -176,13 +178,15 @@ export async function initDesk(lanes, panel) {
   }
   function close() {
     if (busy) return;
-    if (mode === "arcade") for (const [node, anchor] of original) anchor.replaceWith(node);
+    if (mode === "arcade" && foot) anchor.replaceWith(foot);
     mode = "";
     return closeCtlOverlay(overlay);
   }
   function open(next, title, content) {
     if (mode === "arcade") close();
     mode = next;
+    overlay.classList.toggle("os-arcade", next === "arcade");
+    overlay.querySelector(".desk-sheet").setAttribute("aria-labelledby",next==="arcade"?"machineTitle":"deskTitle");
     $("deskTitle").textContent = title;
     body.innerHTML = content;
     overlay.querySelector(".desk-sheet").scrollTop = 0;
@@ -307,10 +311,7 @@ export async function initDesk(lanes, panel) {
     const b = e.target.closest("button");
     if (e.target === overlay || b?.dataset.do === "close") return close();
     if (!b) return;
-    if (mode === "arcade") {
-      if (!b.dataset.mini) close();
-      return;
-    }
+    if (mode === "arcade") { if (b.id === "appUpdateBtn") close(); return; }
     const key = b.dataset.do || "";
     if (key === "reload") return startDress();
     if (!state || account !== uid()) return;
@@ -330,7 +331,7 @@ export async function initDesk(lanes, panel) {
       close();
     }
     if (e.key === "Tab") {
-      const buttons = [...overlay.querySelectorAll("button,a[href]")].filter((b) => b.getClientRects().length);
+      const buttons = [...overlay.querySelectorAll("button,a[href],summary")].filter((b) => b.getClientRects().length);
       const first = buttons[0],
         last = buttons.at(-1);
       if (e.shiftKey && e.target === first) {
@@ -342,12 +343,34 @@ export async function initDesk(lanes, panel) {
       }
     }
   });
-  mini?.addEventListener("desk-launch", close);
   function arcade() {
-    open("arcade", "摸鱼时间", "");
-    for (const [node, anchor] of original) {
-      node.replaceWith(anchor);
-      body.append(node);
+    open("arcade","摸鱼时间","");
+    let launching = false;
+    mountMachine(body, {
+      enabled:!!mini && !mini.hidden, balance:getAuthState().user?.jiuCoinBalance,
+      async launch(game) {
+        if (launching || mode!=="arcade")return;
+        if(game.target){
+          close();
+          $(game.target)?.click();
+          return;
+        }
+        if(!mini || mini.hidden)return;
+        launching=true;
+        const currentMachine=body.firstElementChild;
+        try {
+          const { openMiniGame }=await import("./mini-games.js");
+          if(mode!=="arcade"||body.firstElementChild!==currentMachine)return;
+          await close();
+          if(!mode)await openMiniGame(game.id);
+        } catch {
+          say("小游戏暂时打不开，请重试");
+        } finally { launching=false; }
+      }
+    });
+    if(foot) {
+      foot.replaceWith(anchor);
+      body.querySelector(".os-cabinet-foot > div").append(foot);
     }
   }
   function update() {
