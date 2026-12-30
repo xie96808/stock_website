@@ -239,6 +239,7 @@ export async function openMiniGame(kind) {
     nextCost: 0,
     key: crypto.randomUUID(),
   });
+  host.classList.toggle("mg-king", kind === "king");
   host.classList.toggle("mg-day", kind === "day");
   $("mgTitle").textContent = titles[kind];
   host.removeAttribute("aria-busy");
@@ -317,25 +318,11 @@ async function reroll(s) {
   }
 }
 function intro(s) {
-  const k = s.kind === "king";
-  const mode = k
-    ? `<div class="mg-modes">${["15 秒挑战", "不限时慢玩"].map((name, i) => `<button data-act="mode${i}" aria-pressed="${s.timed === (i === 0)}">${name}</button>`).join("")}</div>`
-    : stockPicker(s);
-  render(
-    s,
-    hero(k ? 3 : 1, k ? "看盘识股" : "打工实录") +
-      (k
-        ? stats([
-            ["闯关", "5 关"],
-            ["题库", "96 组"],
-            ["最高分", s.data.best],
-          ])
-        : dayLedgerHtml(s.data.book.length)) +
-      `<p>${k ? "看三只股票同一时期的 20 根日 K，选出随后 5 个交易日累计涨幅最高的那只。都跌时，跌得最少的胜出。" : "50 万现金，50 万底仓。今天新买的股票，明天才能卖。"}</p>` +
-      mode +
-      button("confirm", "开一局 · " + coinAmountHtml(MINI_COST[s.kind])) +
-      (k ? button("rules", "计分规则", "plain") : button("album", "结局图鉴 ›", "plain")),
-  );
+  if (s.kind === "king") return kingStart(s);
+  render(s, hero(1, "打工实录") + dayLedgerHtml(s.data.book.length) +
+    "<p>50 万现金，50 万底仓。今天新买的股票，明天才能卖。</p>" +
+    stockPicker(s) + button("confirm", "开一局 · " + coinAmountHtml(MINI_COST.day)) +
+    button("album", "结局图鉴 ›", "plain"));
 }
 function confirmPlay(s) {
   const k = s.kind === "king",
@@ -411,8 +398,95 @@ function handle(action) {
       albumHtml(s.data.book) + button(s.data.game?.phase === "done" ? "result" : "intro", "返回"),
     );
   if (action === "result") return draw(s);
-  if (action === "next") return step(s, "next");
+  const game = s.data?.game;
+  if (action === "compare" && game?.phase === "pick") {
+    s.compare = !s.compare;
+    return pickCards(s, game);
+  }
+  if (game?.phase === "reveal") {
+    if (action === "replay") return playKing(s, game);
+    if (/^day[1-5]$/.test(action)) {
+      stop();
+      return showKingDay(game, Number(action.at(-1)));
+    }
+    if (action === "next") return step(s, "next");
+  }
   if (action.startsWith("pick")) return step(s, Number(action.slice(4)));
+}
+const letters = "ABC";
+const kingBadge = (i) => `<b class="king-badge k${i}">${letters[i]}</b>`;
+function kingStart(s) {
+  const icons = [
+    '<path d="M17 3L5 17h8l-2 10 13-15h-9z" fill="#e5b452"/>',
+    '<path d="M4 8h17v9Q12 29 4 17z" fill="#edae80"/><path d="M21 10q12 0 0 7M3 24h21M8 5l1-3m5 3 1-3"/>',
+  ];
+  const modes = ["15 秒挑战", "不限时慢玩"]
+    .map(
+      (title, i) =>
+        `<button data-act="mode${i}" aria-pressed="${s.timed === (i === 0)}">
+      <svg width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icons[i]}</svg>
+      ${title}<small>${i ? "慢慢看量价" : "每关倒计时"}</small></button>`,
+    )
+    .join("");
+  render(
+    s,
+    hero(3, "看盘识股") +
+      `<div class="mg-row king-record"><span>5 关 · 96 组历史行情</span><strong>最高 ${s.data.best} 分</strong></div>
+    <h2>看 20 天，猜后 5 天</h2>
+    <p>选累计涨幅最高的一只。都下跌时，跌得最少也算赢。</p>
+    <div class="mg-modes">${modes}</div>` +
+      button("confirm", "开一局 · " + coinAmountHtml(MINI_COST.king)) +
+      `<div class="mg-row"><small>答对 +100 · 连中每关再加 20</small>${button("rules", "计分规则 ›", "plain")}</div>`,
+  );
+}
+
+// A shared percentage axis, always restricted to the twenty visible closes.
+export function kingComparison(bars) {
+  const lines = bars.map((rows) => rows.slice(0, 20).map((b) => 100 * (b[1] / rows[0][1] - 1)));
+  const values = lines.flat();
+  const lo = Math.min(-1, ...values),
+    hi = Math.max(1, ...values);
+  const y = (v) => (12 + ((hi - v) * 130) / (hi - lo)).toFixed(2);
+  const paths = lines
+    .map(
+      (line, i) =>
+        `<polyline class="k${i}" points="${line.map((v, j) => 8 + 15 * j + "," + y(v)).join(" ")}"
+      stroke="currentColor" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-dasharray="${["none", "7 3", "2 2"][i]}"/>`,
+    )
+    .join("");
+  return (
+    `<div class="king-plot"><small>首日收盘 = 0% · 同尺度比较</small>
+    <svg viewBox="0 0 338 165" role="img" aria-label="三只股票近二十日累计涨跌幅">
+      <path d="M8 12H295 M8 142H295 M8 ${y(0)}H295" stroke="currentColor" opacity=".28" stroke-dasharray="4 3"/>
+      <g fill="currentColor" font-size="10"><text x="337" text-anchor="end" y="15">${hi.toFixed(1)}%</text>
+      <text x="337" text-anchor="end" y="145">${lo.toFixed(1)}%</text><text x="8" y="161">第 1 天</text><text x="262" y="161">第 20 天</text></g>
+      ${paths}</svg></div>` +
+    lines
+      .map((line, i) =>
+        button(
+          "pick" + i,
+          `<span class="mg-row">${kingBadge(i)}<span class="king-line k${i}"></span><strong>${pct(line.at(-1))}</strong><small>选这只 ›</small></span>`,
+          "pick",
+        ),
+      )
+      .join("")
+  );
+}
+function pickCards(s, g) {
+  const toggle = $("mgCompare");
+  toggle.setAttribute("aria-pressed", String(s.compare));
+  toggle.textContent = s.compare ? "看日 K" : "同轴对比";
+  $("mgCards").innerHTML = s.compare
+    ? kingComparison(g.bars)
+    : g.bars
+        .map((b, i) =>
+          button(
+            "pick" + i,
+            `<span class="mg-row">${kingBadge(i)}<small>选这只 ›</small></span>${chart(b)}`,
+            "pick",
+          ),
+        )
+        .join("");
 }
 function draw(s) {
   const g = s.data.game;
@@ -420,46 +494,123 @@ function draw(s) {
   if (g.phase === "done") return finish(s, g);
   if (g.phase === "reveal") return reveal(s, g);
   const deadline = performance.now() + g.left;
+  const rounds = Array.from({ length: 5 }, (_, i) => `<i class="${i <= g.round ? "on" : ""}"></i>`).join("");
   render(
     s,
-    `<div class="mg-row"><b>第 ${g.round + 1} / 5 关</b><span>${g.score} 分</span><strong id="mgClock">${g.timed ? "15 秒" : "慢玩"}</strong></div>
- <div class="mg-track"><i id="mgBar"></i></div><h2>未来五天，谁涨得最多？</h2>
- ${g.bars.map((b, i) => button("pick" + i, `<span class="mg-row"><b>${"ABC"[i]}</b><small>选这只 ›</small></span>${chart(b)}`, "pick")).join("")}
- <div class="mg-row"><small>近 20 个交易日 · 含成交量</small>${button("pick-1", "跳过", "plain")}</div>`,
+    `<div class="mg-row king-status">第 ${g.round + 1} 关<span class="king-rounds">${rounds}</span><b>${g.score} 分</b>
+    <strong id="mgClock">${g.timed ? Math.ceil(g.left / 1000) + " 秒" : "慢玩"}</strong></div>
+    ${g.timed ? '<div class="mg-track"><i id="mgBar"></i></div>' : ""}
+    <div class="mg-row king-question"><h2>后 5 天，谁涨得最多？</h2><button id="mgCompare" data-act="compare"></button></div>
+    <div id="mgCards"></div><div class="mg-row"><small>近 20 个交易日 · 独立 K 线 / 同轴涨跌幅</small>${button("pick-1", "跳过", "plain")}</div>`,
   );
-  if (g.timed)
-    s.timer = setInterval(() => {
+  s.compare = false;
+  pickCards(s, g);
+  if (g.timed) {
+    const tick = () => {
       if (!current(s)) return clearInterval(s.timer);
       const ms = Math.max(0, deadline - performance.now());
       $("mgClock").textContent = Math.ceil(ms / 1000) + " 秒";
       $("mgBar").style.transform = "scaleX(" + ms / 15000 + ")";
-      if (!ms) step(s, -1);
-    }, 100);
+      $("mgClock").classList.toggle("urgent", ms <= 5000);
+      if (!ms && !s.busy) step(s, -1);
+    };
+    s.timer = setInterval(tick, 100);
+    tick();
+  }
+}
+
+export function kingFrame(q, day) {
+  return q.p.map(({ n, b }, i) => ({
+    name: n,
+    bars: b,
+    i,
+    change: 100 * (b[19 + day][1] / b[19][1] - 1),
+  }));
+}
+function showKingDay(g, day) {
+  const { pick, win, gain } = g.answer;
+  const final = day === 5;
+  const frame = kingFrame(g.question, day);
+  const leader = Math.max(...frame.map((row) => row.change));
+  $("mgPicks").innerHTML = frame
+    .map(({ name, bars, i, change }) => {
+      const first = final ? i === win : change === leader;
+      return `<div class="mg-pick ${first ? "winner" : ""} ${pick === i ? "king-mine" : ""}">
+      <div class="mg-row">${kingBadge(i)}<b>${escapeHtml(name)}</b>
+      <small>${i === pick ? "我选 " : ""}${first ? (final ? "★ 第一" : "领先") : ""}</small>
+      <strong class="${change >= 0 ? "rise" : "fall"}">${pct(change)}</strong></div>${chart(bars, day)}</div>`;
+    })
+    .join("");
+  const combo = gain > 100 ? (gain - 100) / 20 + 1 + " 连中" : "猜中了";
+  $("mgVerdict").textContent = final
+    ? gain
+      ? combo + "　+" + gain + " 分"
+      : pick < 0
+        ? "本关未选"
+        : "未命中"
+    : "第 " + day + " 天";
+  $("mgVerdict").classList.toggle("hit", final && gain > 0);
+  $("mgDays")
+    .querySelectorAll("button")
+    .forEach((b, i) => b.setAttribute("aria-pressed", String(i === day - 1)));
+  $("mgGap").textContent =
+    pick < 0
+      ? "本关 +0 分"
+      : leader === frame[pick].change
+        ? final
+          ? "我的选择夺冠"
+          : "我的选择领先"
+        : "落后 " + (leader - frame[pick].change).toFixed(2) + " 个百分点";
+}
+function playKing(s, g) {
+  stop();
+  let n = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 5 : 1;
+  showKingDay(g, n);
+  if (n < 5)
+    s.timer = setInterval(() => {
+      if (!current(s)) return clearInterval(s.timer);
+      showKingDay(g, ++n);
+      if (n === 5) stop();
+    }, 390);
 }
 function reveal(s, g) {
-  const { pick, win, gain } = g.answer;
   const q = g.question;
   render(
     s,
-    `<div class="mg-row"><b>第 ${g.round + 1} 关</b><small>${q.date} → ${q.end}</small></div><h2 id="mgVerdict">行情揭晓中…</h2><div id="mgPicks"></div><div id="mgNext"></div>`,
+    `<div class="mg-row"><b>第 ${g.round + 1} 关</b><small>${escapeHtml(q.date)} → ${escapeHtml(q.end)}</small></div>
+    <div class="mg-row king-question"><h2 id="mgVerdict" aria-live="polite"></h2><small id="mgGap"></small></div>
+    <div id="mgPicks"></div>
+    <div class="mg-row king-controls"><div id="mgDays" role="group" aria-label="揭晓日">
+    ${[1, 2, 3, 4, 5].map((i) => `<button data-act="day${i}" aria-label="第 ${i} 天">${i}</button>`).join("")}</div>
+    ${button("replay", "↻ 重播", "plain")}</div>
+    <div id="mgNext">${button("next", g.round === 4 ? "看成绩单" : "下一关 ›")}</div>`,
   );
-  let n = 0;
-  s.timer = setInterval(() => {
-    if (!current(s)) return clearInterval(s.timer);
-    n++;
-    $("mgPicks").innerHTML = q.p
-      .map(({ n: name, b }, i) => {
-        const v = 100 * (b[19 + n][1] / b[19][1] - 1);
-        return `<div class="mg-pick ${n === 5 && win === i ? "winner" : ""}"><div class="mg-row"><b>${"ABC"[i]} · ${escapeHtml(name)}</b><small>${i === pick ? "我选的" : ""}${n === 5 && win === i ? " ★ 第一" : ""}</small><strong class="${v >= 0 ? "rise" : "fall"}">${pct(v)}</strong></div>${chart(b, n)}</div>`;
-      })
-      .join("");
-    if (n === 5) {
-      stop();
-      $("mgVerdict").textContent =
-        (pick < 0 ? "本关跳过" : gain ? "眼光不错！" : "这把看走眼了") + "　+" + gain + " 分";
-      $("mgNext").innerHTML = button("next", g.round === 4 ? "看成绩单" : "下一关 ›");
-    }
-  }, 220);
+  playKing(s, g);
+}
+export function kingSummary(g, best) {
+  let run = 0,
+    longest = 0;
+  const right = g.history.filter((h) => h.gain).length;
+  const log = g.history
+    .map((h, i) => {
+      run = h.gain ? run + 1 : 0;
+      longest = Math.max(longest, run);
+      return `<div class="mg-row mg-log"><b>${i + 1}</b>
+      <span>${h.pick < 0 ? "跳过" : escapeHtml(h.names[h.pick])}
+      <small>${h.gain ? "选中第一" : "第一 · " + escapeHtml(h.names[h.win])}　${pct(h.change)}</small></span>
+      <strong>${h.gain ? "+" + h.gain : "—"}</strong></div>`;
+    })
+    .join("");
+  return (
+    hero(right >= 3 ? 1 : 2, "收盘") +
+    `<div class="mg-row king-title"><h2>${["反向明灯", "再看两眼", "盘感初醒", "眼光有点毒", "民间高手", "涨停王"][right]}</h2><strong>${g.score} 分</strong></div>` +
+    stats([
+      ["答对", right + "/5"],
+      ["最长连中", longest + " 关"],
+      ["最高分", best],
+    ]) +
+    log
+  );
 }
 function timeBadgeHtml(time) {
   const period = periodOf(time);
@@ -556,21 +707,7 @@ function finish(s, g) {
         .join("") +
       "</details>";
   } else {
-    const right = g.history.filter((r) => r.gain).length;
-    html =
-      hero(right >= 3 ? 1 : 2, "收盘") +
-      `<h2>${["反向明灯", "再看两眼", "盘感初醒", "眼光有点毒", "民间高手", "涨停王"][right]}</h2>` +
-      stats([
-        ["答对", right + "/5"],
-        ["总分", g.score],
-        ["最高分", s.data.best],
-      ]) +
-      g.history
-        .map(
-          (h, i) =>
-            `<div class="mg-row mg-log"><b>${i + 1}</b><span>${h.pick < 0 ? "跳过" : "选了" + escapeHtml(h.names[h.pick])}</span><small>第一 · ${escapeHtml(h.names[h.win])} ${pct(h.change)}</small></div>`,
-        )
-        .join("");
+    html = kingSummary(g, s.data.best);
   }
   render(s, html + button("again", "再来一局") + button("leave", "返回首页", "plain"));
 }
