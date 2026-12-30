@@ -27,7 +27,7 @@ const MARKETING_LINE = '用完全相同的个股进行游戏！考验你的操�
 export const DAILY_CARD_PENDING = '全员同题 · 每天 1 次';
 
 const CONFIRM_BODY =
-  '你将正式进入今日的挑战。所有玩家将会针对同一个股、同一时间段进行操作。每日排行前三的玩家将会获得丰厚的奖励！特别提醒：每日挑战每天只能进行一次。请珍惜你的机会！';
+  '同一只股票，同一段行情。每天只有一次机会，日榜前三有奖励。';
 
 let dailyChallengeEnabled = false;
 let statusCache = null;
@@ -261,8 +261,9 @@ function ensureConfirmModal() {
   wrap.hidden = true;
   wrap.innerHTML = `
     <div class="jiu-coin-dialog" role="dialog" aria-modal="true" aria-labelledby="dailyChallengeConfirmTitle">
-      <button type="button" class="jiu-coin-close-x" id="dailyChallengeConfirmCloseX" aria-label="关闭">×</button>
-      <h2 id="dailyChallengeConfirmTitle">开始今日挑战</h2>
+      <button type="button" class="office-cross" id="dailyChallengeConfirmCloseX" aria-label="关闭"></button>
+      <h2 id="dailyChallengeConfirmTitle">今日挑战 · 操盘任务书</h2>
+      <div class="office-banner" aria-hidden="true"></div>
       <p class="jiu-coin-modal-body" id="dailyChallengeConfirmBody"></p>
       <p class="daily-challenge-confirm-cost" id="dailyChallengeConfirmCost"></p>
       <div class="jiu-coin-modal-actions">

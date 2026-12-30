@@ -211,6 +211,20 @@ function mk(tag, cls, text, attrs = {}) {
     return el;
 }
 
+// These destinations are still routes: retain their original navigation/cleanup handlers.
+// Bind only the backdrop, not its children (the lobby can contain a second modal).
+const officeDestinations = new Set(['leaderboard', 'my-games', 'pvp-lobby']);
+function bindOfficeBackdrop(bar) {
+    const screen = bar.closest('.leaderboard-screen,.my-games-screen,#pvpLobbyScreen');
+    if (!screen || screen.classList.contains('office-route')) return;
+    screen.classList.add('office-route');
+    screen.addEventListener('click', event => {
+        if (event.target !== screen || !screen.classList.contains('active')) return;
+        const close = screen.querySelector('.office-cross');
+        if (close && !close.closest('[inert]')) close.click();
+    });
+}
+
 function renderBar(bar) {
     const key = bar.dataset.sgBack;
     if (!key) return;
@@ -222,6 +236,13 @@ function renderBar(bar) {
     }
     const spec = backSpecFor(key, ctxFor(key));
     const parent = mk('button', 'sg-back sg-back--parent', `← 返回${spec.parent.label}`, { type: 'button' });
+    if (officeDestinations.has(key)) {
+        parent.className = 'office-cross';
+        parent.textContent = '';
+        parent.setAttribute('aria-label', '关闭');
+        parent.title = '返回' + spec.parent.label;
+        bindOfficeBackdrop(bar);
+    }
     if (PARENT_ID[key]) parent.id = PARENT_ID[key];
     parent.dataset.sgTarget = spec.parent.id;
     if (!OWN_HANDLER.has(key)) parent.addEventListener('click', () => { goTo(key, spec.parent.id); });

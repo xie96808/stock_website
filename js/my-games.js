@@ -196,6 +196,7 @@ function mount() {
   screen.innerHTML = `<div class="my-games-wrap">
     <div class="sg-backbar" data-sg-back="my-games"></div>
     <div class="my-games-head"><h2>我的战绩</h2></div>
+    <div class="office-banner" aria-hidden="true"></div>
     <div class="archive-tabs" role="tablist" aria-label="玩法">
       ${Object.entries(tabs).map(([id,label])=>`<button type="button" role="tab" data-tab="${id}">${label}</button>`).join("")}
     </div>
@@ -273,7 +274,9 @@ export async function showMyGames({ resume = false, tab: nextTab, origin } = {})
   }
   activateScreen(Route.MY_GAMES);
   await loadPanel();
-  if (el("myGamesScreen").classList.contains("active")) window.scrollTo(0,resume ? returnY : 0);
+  if (el("myGamesScreen").classList.contains("active")) {
+    el("myGamesScreen").querySelector(".my-games-wrap").scrollTop = resume ? returnY : 0;
+  }
 }
 
 export function hideMyGames() {
@@ -303,7 +306,7 @@ async function onAction(ev) {
       if (filter === "starred") await loadPanel();
       return;
     }
-    returnY = window.scrollY;
+    returnY = el("myGamesScreen").querySelector(".my-games-wrap").scrollTop;
     if (source === "day") {
       const m = await import("./route-replay.js");
       if (current()) await m.openReviewReplay(id);
@@ -454,7 +457,7 @@ async function loadPanel() {
     el("archivePage").textContent = `第 ${cursors.length} 页`;
     el("archivePrev").disabled = cursors.length === 1;
     el("archiveNext").disabled = !data.nextCursor;
-    const turn = () => { window.scrollTo(0,0); loadPanel(); };
+    const turn = () => { el("myGamesScreen").querySelector(".my-games-wrap").scrollTop = 0; loadPanel(); };
     el("archivePrev").onclick = () => { cursors.pop(); turn(); };
     el("archiveNext").onclick = () => { cursors.push(data.nextCursor); turn(); };
     await extras;

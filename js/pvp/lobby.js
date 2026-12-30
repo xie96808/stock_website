@@ -835,12 +835,6 @@ function wireLobby() {
     paintModeSwitch();
     paintLobbyRules(latestState?.economy);
   });
-  const back = document.getElementById("pvpLobbyBack");
-  if (back) {
-    back.setAttribute("aria-label", "返回首页");
-    const label = back.querySelector(".ctl-label") || back;
-    label.textContent = "返回";
-  }
   wireLobbySheets();
   mountRankHelp(document.getElementById("duelRules"));
   document.addEventListener("stockgame:auth-changed", () => {
@@ -872,6 +866,7 @@ export async function showPvpLobby({ instant = false, mode = null } = {}) {
   else lobby?.classList.remove("pvp-instant");
   prepareScreen(Route.PVP_LOBBY);
   activateScreen(Route.PVP_LOBBY);
+  if (lobby) lobby.querySelector(".pvp-wrap").scrollTop = 0;
   setRouteHash(Route.PVP_LOBBY);
   mountBattleCover(lobby?.querySelector(".pvp-sketch"));
   window.setTimeout(() => {

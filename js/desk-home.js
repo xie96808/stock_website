@@ -35,7 +35,7 @@ function spot([key, text, x, y, w, h, title]) {
 }
 // The background excludes the broker prefix, customer number and all original monetary values.
 // The same fixed viewBox is used in the room, the wardrobe and the zoomed view.
-const accountCard = (panel) => `<svg class="desk-quote" viewBox="0 0 1264 1174" role="img" aria-label="猫猫证券模拟持仓">
+const accountCard = (panel, fit = "xMidYMid meet") => `<svg class="desk-quote" preserveAspectRatio="${fit}" viewBox="0 0 1264 1174" role="img" aria-label="猫猫证券模拟持仓">
   <image href="assets/desk/holdings.png" width="1264" height="1174"/>
   <text x="194" y="253" font-size="55" fill="#303030">猫猫</text>
   <rect x="620" y="207" width="81" height="50" fill="#f5f6fc"/>
@@ -125,7 +125,7 @@ function newBill(state, choices) {
 }
 
 export async function initDesk(lanes, panel) {
-  const holdings = accountCard(panel);
+  const holdings = accountCard(panel, "none");
   const image = new Image();
   image.src = art;
   await image.decode();
@@ -138,7 +138,7 @@ export async function initDesk(lanes, panel) {
   overlay.className = "desk-overlay ctl-overlay";
   overlay.hidden = true;
   overlay.innerHTML =
-    '<section class="desk-sheet ctl-panel" role="dialog" aria-modal="true" aria-labelledby="deskTitle"><header><strong id="deskTitle"></strong><button type="button" data-do="close" aria-label="关闭">×</button></header><div class="desk-body"></div></section>';
+    '<section class="desk-sheet ctl-panel" role="dialog" aria-modal="true" aria-labelledby="deskTitle"><header><strong id="deskTitle"></strong><button type="button" class="office-cross" data-do="close" aria-label="关闭"></button></header><div class="desk-body"></div></section>';
   document.body.append(overlay);
   for (const root of [room, overlay]) {
     root.addEventListener("pointerdown", flash, true);
@@ -186,6 +186,7 @@ export async function initDesk(lanes, panel) {
     if (mode === "arcade") close();
     mode = next;
     overlay.classList.toggle("os-arcade", next === "arcade");
+    overlay.classList.toggle("desk-picture", next === "account");
     overlay.querySelector(".desk-sheet").setAttribute("aria-labelledby",next==="arcade"?"machineTitle":"deskTitle");
     $("deskTitle").textContent = title;
     body.innerHTML = content;
@@ -309,7 +310,7 @@ export async function initDesk(lanes, panel) {
   overlay.addEventListener("click", (e) => {
     if (busy) return;
     const b = e.target.closest("button");
-    if (e.target === overlay || b?.dataset.do === "close") return close();
+    if (e.target === overlay || (mode === "arcade" && e.target === body) || b?.dataset.do === "close") return close();
     if (!b) return;
     if (mode === "arcade") { if (b.id === "appUpdateBtn") close(); return; }
     const key = b.dataset.do || "";
@@ -433,7 +434,7 @@ export async function initDesk(lanes, panel) {
       case "arcade":
         return arcade();
       case "screen":
-        return open("account", "模拟持仓", `<div class="desk-zoom">${holdings}</div><p>示例账户 · 非实盘资产</p>`);
+        return open("account", "账户截图", `<div class="desk-zoom">${accountCard(panel)}</div>`);
       case "cat":
         return say(
           ["今天不追高，先摸鱼", "盯了一天，还是咖啡最提神", "今天的周报写了四个字：下周计划"][

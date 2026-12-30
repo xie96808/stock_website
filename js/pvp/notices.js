@@ -112,7 +112,7 @@ async function enterInvitedRoom(id) {
     }
     for (const el of document.querySelectorAll('.is-open:not([hidden])')) {
       if (el === dialog() || !el.matches('[aria-modal="true"], .ctl-overlay, .auth-modal, .announcements-modal, .feedback-modal, .jiu-coin-modal, .pvp-dialog, .pvp-rank-help-modal')) continue;
-      const close = el.querySelector('.auth-close, .announcements-close-x, .feedback-close-x, .lw-close, .pvp-rank-help-close, .jiu-coin-close-x');
+      const close = el.querySelector('.auth-close, .announcements-close-x, .feedback-close-x, .lw-close, .pvp-rank-help-close, .jiu-coin-close-x, #leekShopCloseX, #dailyChallengeConfirmCloseX');
       if (close) close.click();
       else await closeCtlOverlay(el, { ms: 0, restoreFocus: false });
     }

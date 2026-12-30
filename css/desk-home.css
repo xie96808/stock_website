@@ -204,15 +204,13 @@
   font-family: "PingFang SC", "Microsoft Yahei", sans-serif;
   pointer-events: none;
 }
-.desk-monitor {
-  background: #312d2c;
-}
 .desk-monitor .desk-quote {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  transform: perspective(115cqw) rotateY(-5deg) skewX(-1.6deg) rotate(0.6deg);
+  /* Fit the complete image inside the illustrated bezel, not a cropped cover. */
+  transform: skewX(-1.3deg) rotate(.45deg);
 }
 .desk-room [data-spot="wood"]:empty:after {
   display: none;
