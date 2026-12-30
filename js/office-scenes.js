@@ -3,7 +3,7 @@ import { MINI_COST } from "../shared/miniGames.js";
 
 export function sceneBar(title, id, back) {
   return `<div class="os-nav">
-    <button type="button" id="${back}" data-do="close" aria-label="返回工位"><i>←</i> 工位</button>
+    <button type="button" class="office-cross" id="${back}" data-do="close" aria-label="关闭"></button>
     <h2 id="${id}">${title}</h2><span class="os-wallet"></span>
   </div>`;
 }

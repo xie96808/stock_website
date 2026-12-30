@@ -422,6 +422,7 @@ export async function showLeaderboard(preferred) {
         <div class="leaderboard-head">
           <h2>龙虎榜</h2>
         </div>
+        <div class="office-banner" aria-hidden="true"></div>
         <div class="leaderboard-kind-tabs" id="leaderboardKindTabs" role="tablist" aria-label="玩法榜" hidden>
           <button type="button" class="leaderboard-kind-tab active" data-kind="classic" role="tab" aria-selected="true">经典练习</button>
           <button type="button" class="leaderboard-kind-tab" data-kind="intraday" role="tab" aria-selected="false" hidden>分时盈亏</button>
@@ -454,6 +455,7 @@ export async function showLeaderboard(preferred) {
     bindTabHandlers(screen);
   }
   activateScreen(Route.LEADERBOARD);
+  screen.querySelector(".leaderboard-wrap").scrollTop = 0;
   try {
     const res = await fetch("/api/v1/config", { credentials: "same-origin", headers: { Accept: "application/json" } });
     const json = await res.json().catch(() => ({}));

@@ -27,11 +27,12 @@ function ensureModal() {
   const t = document.createElement("template");
   t.innerHTML = `<div class="announcements-modal leek-shop-modal" id="leekShopModal" hidden aria-hidden="true">
     <div class="announcements-dialog leek-shop-dialog" role="dialog" aria-modal="true" aria-labelledby="leekShopTitle">
-      <button type="button" class="announcements-close-x" id="leekShopCloseX" aria-label="关闭">×</button>
+      <button type="button" class="office-cross" id="leekShopCloseX" aria-label="关闭"></button>
       <div class="leek-shop-head">
         <h2 id="leekShopTitle">韭菜商店</h2>
         <span class="leek-shop-balance" id="leekShopBalance" aria-live="polite"></span>
       </div>
+      <div class="office-banner" aria-hidden="true"></div>
       <div class="leek-shop-tabs" id="leekShopTabs" role="tablist" aria-label="商品分类"></div>
       <div class="leek-shop-body" id="leekShopBody"></div>
     </div>

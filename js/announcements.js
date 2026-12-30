@@ -62,7 +62,7 @@ function ensureDom() {
     document.body.appendChild(
       el(`<div class="announcements-modal" id="announcementsModal" hidden>
         <div class="announcements-dialog" role="dialog" aria-modal="true" aria-labelledby="announcementsTitle">
-          <button type="button" class="announcements-close-x" id="announcementsCloseX" aria-label="关闭">×</button>
+          <button type="button" class="announcements-close-x office-cross" id="announcementsCloseX" aria-label="关闭"></button>
           <div class="announcements-head">
             <button type="button" class="announcements-back" id="announcementsBack" aria-label="返回最新公告" hidden>‹ 返回</button>
             <h2 id="announcementsTitle">系统公告</h2>

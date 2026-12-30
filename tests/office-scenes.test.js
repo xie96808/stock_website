@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { awardPage, cartridgeList, trophy } from "../js/office-scenes.js";
+import { awardPage, cartridgeList, trophy, sceneBar } from "../js/office-scenes.js";
 import { MINI_COST } from "../shared/miniGames.js";
 
 test("all awards reachable once, including the final short shelf", () => {
@@ -43,5 +43,18 @@ test("hand-drawn sheets ship with valid sprite bounds and no unknown-key injecti
   }
   for (const file of ["streak", "cabinet", "arcade", "trophies"]) {
     assert.ok(existsSync(new URL("../assets/office/" + file + ".webp", import.meta.url)));
+  }
+});
+
+test("office scenes keep stable close ids and use the wheel close control", () => {
+  for (const id of ["streakCloseX", "achCloseX", "machineBack"]) {
+    const html = sceneBar("标题", "heading", id);
+    assert.ok(html.includes('id="' + id + '"'));
+    assert.match(html, /class="office-cross"/);
+    assert.match(html, /aria-label="关闭"/);
+    assert.doesNotMatch(html, /返回工位|←/);
+  }
+  for (const file of ["office/headers.webp", "lucky-wheel/lw-close-default@2x.webp", "lucky-wheel/lw-close-press@2x.webp"]) {
+    assert.ok(existsSync(new URL("../assets/" + file, import.meta.url)));
   }
 });
