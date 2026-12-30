@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { awardPage, cartridgeList, trophy, sceneBar } from "../js/office-scenes.js";
 import { MINI_COST } from "../shared/miniGames.js";
 
@@ -57,4 +57,21 @@ test("office scenes keep stable close ids and use the wheel close control", () =
   for (const file of ["office/headers.webp", "lucky-wheel/lw-close-default@2x.webp", "lucky-wheel/lw-close-press@2x.webp"]) {
     assert.ok(existsSync(new URL("../assets/" + file, import.meta.url)));
   }
+});
+
+test("invited PvP rooms dismiss the shop and daily challenge through their own close controls", () => {
+  const notices = readFileSync(new URL("../js/pvp/notices.js", import.meta.url), "utf8");
+  const selector = notices.match(/const close = el\.querySelector\('([^']+)'\);/)?.[1];
+  assert.ok(selector);
+  const parts = selector.split(",").map((part) => part.trim());
+  for (const [file, id] of [["leek-shop.js", "leekShopCloseX"], ["daily-challenge.js", "dailyChallengeConfirmCloseX"]]) {
+    const source = readFileSync(new URL("../js/" + file, import.meta.url), "utf8");
+    assert.ok(source.includes('id="' + id + '"'));
+    assert.ok(parts.includes("#" + id));
+  }
+});
+
+test("office header sprite stays within the mobile download budget", () => {
+  const file = new URL("../assets/office/headers.webp", import.meta.url);
+  assert.ok(statSync(file).size <= 220 * 1024);
 });
