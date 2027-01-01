@@ -1,3 +1,4 @@
+import { duelHud, quote } from "../trade-focus.js";
 /**
  * Live 分时对战 room. The chart only draws minutes the server has revealed.
  * Opponent trades stay hidden; the top bar shows their return only.
@@ -247,6 +248,9 @@ function paintChrome(view, fetchedAt) {
   const sell = document.getElementById("pvpIdSell");
   const hint = document.getElementById("pvpIdHint");
   const elapsed = Number.isFinite(start) ? now - start : -1;
+  const screen = document.getElementById("pvpRoomScreen");
+  screen?.classList.toggle("tf-pre", elapsed < 0);
+
   const shares = Number(view?.me?.shares);
   const position = document.getElementById("pvpIdPosition");
   const held = document.getElementById("pvpIdHeld");
@@ -310,6 +314,10 @@ function paintChrome(view, fetchedAt) {
   const duration = INTRADAY_BAR_COUNT * (Number(view.barMs) || PVP_INTRADAY_BAR_MS);
   const remain = Math.max(0, Math.ceil((duration - elapsed) / 1000));
   if (clock) clock.textContent = `${time} · 剩余 ${remain} 秒`;
+  duelHud(view, Number.isFinite(view.me?.returnRatio) ? view.me.returnRatio * 100 : null,
+    Number.isFinite(view.opponent?.returnRatio) ? view.opponent.returnRatio * 100 : null, time, remain, remain * 1000 / duration);
+  const cents = knownBars(view)[index]?.[0], prev = view.market?.prevCloseCents;
+  quote(document.querySelector("#pvpIntradayPanel .tf-price"), cents ? cents / 100 : null, cents && prev ? (cents / prev - 1) * 100 : null);
   const flags = intradayTradeButtons({
     status: view?.status,
     phase: view?.phase === "play" ? "play" : "closed",

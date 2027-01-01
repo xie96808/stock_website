@@ -1,3 +1,4 @@
+import { duelHud, quote } from "../trade-focus.js";
 import { setPvpAvatar } from "./bot-art.js";
 import { displayAvatarUrl, getAuthState } from "../auth.js";
 import { ensureEcharts } from "../echarts-loader.js";
@@ -448,6 +449,10 @@ function paintClock() {
   const left = remainingMs(view.deadlineAt, view.serverNow, fetchedAt);
   const waiting = opensIn != null && opensIn > 0;
   const seconds = secondsLeft(waiting ? opensIn : left);
+  duelHud(view,
+    view.me?.mtmPpm == null ? null : view.me.mtmPpm / 10000,
+    view.opponent?.mtmPpm == null ? null : view.opponent.mtmPpm / 10000,
+    waiting ? "下一手" : "回合 " + view.round + "/29", seconds, waiting ? 1 : roundFraction(left));
   paintClockFace(
     "pvpClock",
     seconds,
@@ -530,6 +535,9 @@ function paintActions() {
   const submitting = isSubmitting();
   const locked = postedLock || pendingNetwork || submitting || !!view?.me?.lockedToday;
   const oppLocked = !!view?.opponent?.lockedToday;
+  document.getElementById("tfHolding")?.toggleAttribute("data-empty", !holding);
+  setText("tfHolding", holding ? "已满仓" : "空仓");
+  setText("tfLock", locked ? "已锁定" : oppLocked ? "对手已锁定" : "对手未锁定");
   paintReadyMark("pvpReadyMarkMe", locked, locked, "已行动");
   paintReadyMark("pvpReadyMarkOpp", oppLocked, oppLocked, "已行动");
 }
@@ -542,6 +550,10 @@ const CHART_MIN_H = 240;
 const CHART_MAX_H = 560;
 function fitChartHeight(node) {
   if (!node) return;
+  if (node.closest(".tf-duel") && window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches) {
+    node.style.removeProperty("height");
+    return;
+  }
   const vv = window.visualViewport;
   const vh = Math.round((vv && vv.height) || window.innerHeight || 0);
   if (!vh) return;
@@ -728,6 +740,7 @@ function paintTopClocks(status) {
 let entrySyncedFor = "";
 
 function clearIntradayChrome() {
+  document.getElementById("pvpRoomScreen")?.classList.remove("tf-pre");
   document.getElementById("pvpRoomScreen")?.classList.remove("pvp-room-intraday");
   const panel = document.getElementById("pvpIntradayPanel");
   if (panel) panel.hidden = true;
@@ -738,6 +751,7 @@ function clearIntradayChrome() {
 function render() {
   const ready = document.getElementById("pvpReadyPanel");
   const play = document.getElementById("pvpPlayPanel");
+  document.getElementById("pvpRoomScreen")?.classList.toggle("tf-duel", view?.status === "playing");
   clearIntradayChrome();
   paintSeats();
   paintSeatStates();
@@ -791,6 +805,10 @@ function render() {
     paintTopClocks("playing");
     maybePlayEntrance();
     setText("pvpRoomHeadline", roundCaption(view));
+    const shown = view.market?.bars || [];
+    const close = shown.at(-1)?.close;
+    const previous = shown.at(-2)?.close ?? view.market?.history?.at(-1)?.close;
+    quote(document.querySelector("#pvpPlayPanel .tf-price"), close, previous && close ? (close / previous - 1) * 100 : null);
     paintReturn("pvpMeNav", view.me?.mtmPpm);
     paintReturn("pvpOppNav", view.opponent?.mtmPpm);
     paintChart().catch(() => {});
@@ -977,6 +995,7 @@ function closeMsgPicker() {
   if (picker) picker.hidden = true;
   if (open) open.setAttribute("aria-expanded", "false");
   document.getElementById("pvpIdMsg")?.setAttribute("aria-expanded", "false");
+  document.getElementById("tfChat")?.setAttribute("aria-expanded", "false");
 }
 
 function showTauntBubble(side, text, isCustom = false) {
@@ -1087,13 +1106,16 @@ function wireRoom() {
     const next = picker.hidden;
     if (next) renderStickerTray();
     picker.hidden = !next;
+    if (next) picker.focus({ preventScroll: true });
     open.setAttribute("aria-expanded", String(next));
   }
+  document.getElementById("tfChat")?.addEventListener("click", toggleMessages);
   document.getElementById("pvpMsgOpen")?.addEventListener("click", toggleMessages);
   document.getElementById("pvpIdMsg")?.addEventListener("click", toggleMessages);
   document.addEventListener("pointerdown", (event) => {
     const picker = document.getElementById("pvpMsgPicker");
     if (!picker || picker.hidden || picker.contains(event.target)
+      || document.getElementById("tfChat")?.contains(event.target)
       || document.getElementById("pvpMsgOpen")?.contains(event.target)
       || document.getElementById("pvpIdMsg")?.contains(event.target)) return;
     closeMsgPicker();
@@ -1102,7 +1124,8 @@ function wireRoom() {
     if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     closeMsgPicker();
-    document.getElementById(view?.mode === "intraday" ? "pvpIdMsg" : "pvpMsgOpen")?.focus({ preventScroll: true });
+    const chat = document.getElementById("tfChat");
+    (chat?.offsetWidth ? chat : document.getElementById(view?.mode === "intraday" ? "pvpIdMsg" : "pvpMsgOpen"))?.focus({ preventScroll: true });
   });
   document.getElementById("pvpMsgPicker")?.addEventListener("click", (event) => {
     const btn = event.target?.closest?.(".pvp-msg-line");

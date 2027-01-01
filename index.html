@@ -74,6 +74,7 @@
     <link rel="stylesheet" href="css/emoji-art.css">
     <link rel="stylesheet" href="css/stamp-actions.css">
     <link rel="stylesheet" href="css/office-dialogs.css">
+    <link rel="stylesheet" href="css/trade-focus.css">
     <!-- 签到转盘 cold open: fetch the lazy wheel module + its helper early (low priority, not executed until imported). -->
     <link rel="modulepreload" href="js/lucky-wheel.js">
     <link rel="modulepreload" href="js/lucky-wheel-pure.js">
@@ -733,6 +734,8 @@
                 <div class="pvp-head">
                     <button type="button" class="pvp-back" id="pvpRoomLeave">离开</button>
                     <h2 id="pvpRoomHeadline">对战</h2>
+                    <h2 class="tf tf-duel-title">日 K 对战</h2>
+                    <button type="button" class="tf" id="tfChat" aria-controls="pvpMsgPicker" aria-expanded="false" aria-haspopup="dialog">消息</button>
                 </div>
                 <div class="pvp-battle-top" id="pvpBattleTop">
                     <div class="pvp-seat pvp-seat-me ctl-seat-panel" id="pvpSeatMe" data-seat-state="default">
@@ -744,9 +747,14 @@
                         <div class="pvp-seat-meta">
                             <span class="pvp-seat-role">我</span>
                             <strong id="pvpSeatMeName">我</strong>
+                            <span id="tfMe" class="tf tf-number"></span>
                         </div>
                     </div>
                     <div class="pvp-battle-clock">
+                        <div class="tf tf-clock">
+                            <span id="tfRound"></span>
+                            <div id="tfTimer"><b id="tfSeconds"></b>秒</div>
+                        </div>
                         <div class="pvp-id-live" id="pvpIdLive" hidden>
                             <span class="pvp-id-live-kicker">对手收益</span>
                             <strong id="pvpIdOppReturn">—</strong>
@@ -774,9 +782,11 @@
                         <div class="pvp-seat-meta">
                             <span class="pvp-seat-role">对手</span>
                             <strong id="pvpSeatOppName">对手</strong>
+                            <span id="tfOpp" class="tf tf-number"></span>
                         </div>
                     </div>
                 </div>
+                <div id="tfBalance" class="tf tf-balance" role="img" aria-label="同步双方收益中"><i></i></div>
                 <div id="pvpReadyPanel" hidden>
                     <p id="pvpReadyCopy">双方各付 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="16"></span></span>。胜者到账 <span class="jiu-coin-amt"><span class="jiu-price-num">35</span><span data-jiu-coin-icon data-size="16"></span></span>（净赚 <span class="jiu-coin-amt"><span class="jiu-price-num">15</span><span data-jiu-coin-icon data-size="16"></span></span>），负者净减 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="16"></span></span>，平局退回 <span class="jiu-coin-amt"><span class="jiu-price-num">20</span><span data-jiu-coin-icon data-size="16"></span></span>。一局最长约 15 分钟。切到后台后，计时仍按服务器继续。</p>
                     <div class="pvp-actions">
@@ -785,6 +795,8 @@
                     </div>
                 </div>
                 <div id="pvpPlayPanel" hidden>
+                    <div class="tf-price tf"><b>—</b><span>—</span></div>
+                    <div class="tf tf-decision"><strong id="tfHolding"></strong><span id="tfLock"></span></div>
                     <div class="pvp-score-row">
                         <div class="pvp-score">
                             <span class="pvp-score-label">我的收益</span>
@@ -811,7 +823,7 @@
                         <button type="button" id="pvpSell" data-action="sell" hidden>卖出</button>
                         <button type="button" id="pvpTauntOpen" hidden aria-hidden="true">消息</button>
                     </div>
-                    <div class="pvp-msg-picker" id="pvpMsgPicker" hidden role="dialog" aria-label="对局消息">
+                    <div class="pvp-msg-picker" id="pvpMsgPicker" tabindex="-1" hidden role="dialog" aria-label="对局消息">
                         <div class="pvp-msg-shortcuts" role="group" aria-label="快捷话语">
                             <button type="button" class="pvp-msg-line ctl ctl-secondary" data-ctl-kind="secondary" data-state="default"><span class="ctl-label">买买买</span></button>
                             <button type="button" class="pvp-msg-line ctl ctl-secondary" data-ctl-kind="secondary" data-state="default"><span class="ctl-label">割了割了</span></button>
@@ -838,6 +850,7 @@
                         <strong id="pvpStartDigit">3</strong>
                     </div>
                     <div class="pvp-id-tools">
+                        <div class="tf-price tf"><b>—</b><span>—</span></div>
                         <span id="pvpIdMine" class="pvp-id-mine neutral">我 +0.00%</span>
                         <button type="button" id="pvpYesterday" class="pvp-id-msg" aria-controls="pvpResearch" aria-pressed="false" hidden>昨日</button>
                         <label class="pvp-id-ind">指标
@@ -1011,6 +1024,11 @@
         <!-- Game Screen -->
         <section class="game-screen" id="gameScreen">
             <div class="sg-backbar" data-sg-back="game"></div>
+            <div class="tf tf-heading"><strong class="tf-name"></strong><button id="tfDetails" type="button">明细 ↓</button></div>
+            <div class="tf tf-hud">
+                <div><small>我的收益率</small><strong class="tf-number">—</strong><small class="tf-stake"></small></div>
+                <div><small>交易进度</small><strong class="tf-stage"></strong><small class="tf-detail"></small></div>
+            </div>
 
             <!-- 顶部进度条 -->
             <div class="game-progress-shell" id="gameProgressShell">
@@ -1129,6 +1147,7 @@
 
                     <!-- 操作区 -->
                     <div class="action-zone">
+                        <strong class="tf tf-position"></strong>
                         <button type="button" class="action-btn buy ctl ctl-buy" id="buyBtn" data-ctl="buy" data-ctl-kind="buy" data-state="default" onclick="handleAction('buy')"><span class="ctl-label">买入</span></button>
                         <button type="button" class="action-btn sell ctl ctl-sell" id="sellBtn" data-ctl="sell" data-ctl-kind="sell" data-state="default" onclick="handleAction('sell')"><span class="ctl-label">卖出</span></button>
                         <button type="button" class="action-btn hold ctl ctl-hold" id="holdBtn" data-ctl="hold" data-ctl-kind="hold" data-state="default"><span class="ctl-label">观望</span></button>
@@ -1150,6 +1169,7 @@
                     <div class="market-stage">
                         <div class="market-stage-header">
                             <div>
+                                <div class="tf-price tf"><b>—</b><span>—</span></div>
                                 <div class="stage-kicker" id="stageKicker">MARKET · K-LINE</div>
                                 <h3 class="stage-title" id="stageTitle">实时走势</h3>
                             </div>
@@ -1238,6 +1258,11 @@
             <div class="sg-backbar" data-sg-back="intraday-result" id="intradaySettleBack" hidden></div>
 
             <div id="intradayPlay">
+                <div class="tf tf-heading"><strong class="tf-name"></strong></div>
+                <div class="tf tf-hud">
+                <div><small>我的收益率</small><strong class="tf-number">—</strong><small class="tf-stake"></small></div>
+                <div><small>交易时间</small><strong class="tf-stage"></strong><small class="tf-detail"></small></div>
+            </div>
                 <div class="game-progress-shell">
                     <div class="game-progress-head">
                         <span class="game-mode-badge" data-kind="intraday">韭币局（分时）</span>
@@ -1259,7 +1284,7 @@
                 <div class="market-stage">
                     <div class="market-stage-header">
                         <div>
-                            <h3 class="stage-title">分时走势</h3>
+                            <div class="tf-price tf"><b>—</b><span>—</span></div><h3 class="stage-title">分时走势</h3>
                         </div>
                         <label class="intraday-ind">指标
                             <select id="intradayIndicator" aria-label="分时指标">
@@ -1278,6 +1303,7 @@
                 </div>
 
                 <div class="action-zone rl-zone">
+                    <strong class="tf tf-position"></strong><span class="tf tf-hint"></span>
                     <button type="button" class="action-btn buy ctl ctl-buy" id="intradayBuyBtn" data-ctl="buy" data-ctl-kind="buy" data-state="default"><span class="ctl-label">买入</span></button>
                     <button type="button" class="action-btn sell ctl ctl-sell" id="intradaySellBtn" data-ctl="sell" data-ctl-kind="sell" data-state="default"><span class="ctl-label">卖出</span></button>
                     <span class="rl-hint-row">

@@ -1,3 +1,4 @@
+import { soloHud } from './trade-focus.js';
 // ========== GAME FUNCTIONS ==========
 import { chartRefs } from './state.js';
 import { hideResumeBanner } from './resume-banner.js';
@@ -128,7 +129,9 @@ export async function startGame(options = {}) {
     syncMobileIntelDefaults();
     initActionZoneSync();
     initReturnsLayout();
-    initStakeChartFit(); // 开一局: K 线 + 成交量首屏看全 (css/stake-play.css --sp-chart-h)
+    initStakeChartFit();
+    const details = document.getElementById('tfDetails');
+    if (details) details.onclick = () => document.querySelector('#gameScreen .metric-stack')?.scrollIntoView({block:'start'});
     initStakeReel(); // 开一局: 收益率像老虎机转轮一样转动 (css/stake-play.css .sp-cell)
 
     // Clear leftover 波段分析 from a previous run
@@ -1081,6 +1084,18 @@ export function updateUI() {
             dailyEl.className = 'meta-value ' + (dailyPct > 0 ? 'positive' : dailyPct < 0 ? 'negative' : 'neutral');
         }
     }
+
+    const focus = ['stake', 'classic'].includes(session.gameKind);
+    gameScreenEl?.classList.toggle('tf-solo', focus);
+    if (focus) soloHud(gameScreenEl, {
+        name: hud.isStake ? '日 K · 韭币局' : '日 K · 经典练习',
+        value: displayReturn, stage: '第 ' + session.currentDay + ' / ' + gameDays + ' 天',
+        stake: session.stake?.amount, progress: session.currentDay / gameDays,
+        detail: session.fillMode === 'same_close' ? '当日收盘成交' : '次日开盘成交',
+        price: todayData?.close, change: dailyPct,
+        empty: session.position === 'empty',
+        position: session.position === 'empty' ? '空仓' : session.position === 'locked' ? 'T+1 锁定' : '已满仓',
+    });
 
     const returnEl = document.getElementById('totalReturn');
     if (returnEl) {
