@@ -1,3 +1,4 @@
+import { soloHud, soloTradeState } from "./trade-focus.js";
 import { unitIconsHtml, coinAmountHtml } from "./unit-icons.js";
 import { setArchiveParent } from "./nav-back.js";
 /**
@@ -8,7 +9,7 @@ import { setArchiveParent } from "./nav-back.js";
  */
 
 import {
-  INTRADAY_BAR_COUNT,
+  INTRADAY_BAR_COUNT, INTRADAY_BAR_MS,
   INTRADAY_TIMES,
   TRADE_REJECT,
   applyTrade,
@@ -47,7 +48,7 @@ import { ensureEcharts } from "./echarts-loader.js";
 import { parseApiResponse } from "./auth-http.js";
 import { stakeResultView } from "./coin-stake-pure.js";
 import { showCoinGain } from "./coin-gain.js";
-import { closeCtlSheet, openCtlSheet } from "./controls.js";
+import { closeCtlSheet, openCtlSheet, syncTradeCtl } from "./controls.js";
 import {
   getAuthState,
   openAuthModal,
@@ -221,8 +222,21 @@ function paintPlay() {
     const p = Math.max(0, Math.min(INTRADAY_BAR_COUNT, state.progress || 0));
     bar.style.width = `${(p / INTRADAY_BAR_COUNT) * 100}%`;
   }
+  const flags = soloTradeState(state.pos.shares, state.pos.cashCents, price);
+  for (const [id, enabled] of [["intradayBuyBtn",flags.buy],["intradaySellBtn",flags.sell]]) {
+    const btn = $(id);
+    if (btn && btn.disabled !== !enabled) syncTradeCtl(btn, { disabled: !enabled });
+  }
+  soloHud($("intradayPlay"), {
+    name:"分时 · 韭币局", value:liveReturn(state)*100, stake:state.stake,
+    stage:INTRADAY_TIMES[state.index], progress:state.progress/INTRADAY_BAR_COUNT,
+    detail:"剩余 "+Math.ceil((INTRADAY_BAR_COUNT-state.progress)*INTRADAY_BAR_MS/1000)+" 秒",
+    price:price/100, change:(price/state.pos.prevCloseCents-1)*100,
+    empty:state.pos.shares===0, position:"持仓 "+state.pos.shares+" / 2 份",hint:flags.hint,
+  });
   const hint = $("intradayHint");
-  if (hint) hint.textContent = positionHint(state.pos, price);
+  if (hint) hint.textContent = window.matchMedia("(max-width: 760px) and (orientation: portrait)").matches
+    ? "每次交易 1 份 · 最多持有 2 份" : positionHint(state.pos, price);
   if (chart) {
     chart.setOption(buildIntradayOption(chartInput(state, true)), { notMerge: true, lazyUpdate: false });
   }

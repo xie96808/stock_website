@@ -121,9 +121,14 @@
     }
 }
 
+@media (min-width: 761px), (orientation: landscape) {
+    #gameScreen.game-screen--stake .action-zone .action-btn.ctl:is(.buy, .sell, .hold, .ff) {
+        background-image: none !important;
+    }
+}
+
 /* ---------- 3. 买入 / 卖出 / 观望 / 快进：CSS 画的街机按钮（盖掉手绘贴图），按下会陷下去 ---------- */
 #gameScreen.game-screen--stake .action-zone .action-btn.ctl:is(.buy, .sell, .hold, .ff) {
-    background-image: none !important;
     border: 2.5px solid var(--line) !important;
     border-radius: 999px !important;
     padding: 0 0.6rem !important;
@@ -160,7 +165,6 @@
 /* 不可用（已持仓不能买、T+1 当天不能卖、结算中）：变灰、虚线框、阴影压平 */
 #gameScreen.game-screen--stake .action-zone .action-btn.ctl:is(.buy, .sell, .hold, .ff):is(:disabled, [data-state="disabled"], [data-state="locked"]) {
     background-color: #e7dcc0 !important;
-    background-image: none !important;
     border-style: dashed !important;
     border-color: #8a7a5a !important;
     color: #5f5030 !important;

@@ -3,7 +3,7 @@
  *
  * 算法很简单：图表框高度 = 视口高度 − 图表框顶边（文档坐标）− 固定按钮栏高度 − 一点留白。
  * 结果写进 #gameScreen 的 --sp-chart-h，css/stake-play.css 只在手机宽度下用它；改完高度后让 ECharts 重新量一次尺寸。
- * 只对开一局（game-screen--stake）生效，经典 / 一把梭 / 生存等完全不碰。
+ * 适用于开一局及手机聚焦布局，其他模式维持原有高度。
  */
 import { chartRefs } from './state.js';
 
@@ -22,13 +22,17 @@ let lastApplied = '';
 
 export function syncStakeChartHeight() {
   const screen = document.getElementById('gameScreen');
-  if (!screen || !screen.classList.contains('game-screen--stake')) return;
+  if (!screen) return;
+  const focus = screen.classList.contains('tf-solo') && window.matchMedia('(max-width: 760px) and (orientation: portrait)').matches;
+  if (!focus && !screen.classList.contains('game-screen--stake')) return;
   const stage = screen.querySelector('.market-stage .chart-stage');
   if (!stage) return;
   const zone = document.querySelector('.action-zone');
   const actionH = zone && getComputedStyle(zone).position === 'fixed' ? Math.ceil(zone.getBoundingClientRect().height) : 0;
   const top = stage.getBoundingClientRect().top + (window.scrollY || window.pageYOffset || 0);
-  const h = stakeChartHeight({ viewportH: window.innerHeight, top, actionH });
+  const zoom = stage.nextElementSibling;
+  const gap = focus ? 12 + (zoom?.classList.contains('kline-zoom-bar') ? zoom.offsetHeight : 36) : STAKE_CHART_GAP_PX;
+  const h = stakeChartHeight({ viewportH: window.innerHeight, top, actionH, gap });
   const next = h + 'px';
   if (lastApplied === next && screen.style.getPropertyValue('--sp-chart-h') === next) return;
   lastApplied = next;

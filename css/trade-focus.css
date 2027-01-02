@@ -1,0 +1,674 @@
+/* Compact live trading. Ready rooms, research, other game types and settlement keep their own chrome. */
+.tf {
+  display: none;
+}
+.tf [data-tone="up"],
+.tf[data-tone="up"] {
+  color: var(--gain-color);
+}
+.tf [data-tone="down"],
+.tf[data-tone="down"] {
+  color: var(--loss-color);
+}
+.tf-number {
+  font: 700 22px/1.18 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tf-number span {
+  display: inline-block;
+  vertical-align: top;
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tf-number span[data-was] {
+    animation: tf-roll 0.18s ease-out backwards;
+  }
+  .tf-number span[data-was]::before {
+    content: attr(data-was);
+    position: absolute;
+    inset-inline: 0;
+    top: calc(-100% * var(--dir));
+  }
+  @keyframes tf-roll {
+    from {
+      transform: translateY(calc(100% * var(--dir)));
+    }
+  }
+}
+#pvpRoomScreen.tf-duel:not(.tf-pre) .tf-balance {
+  display: block;
+  position: relative;
+  flex: none;
+  height: 16px;
+  margin: 0 8px 4px;
+  --split: 50%;
+}
+.tf-balance::before,
+.tf-balance i {
+  position: absolute;
+  content: "";
+  height: 6px;
+  left: 0;
+  top: 5px;
+  right: 0;
+  border-radius: 6px;
+  background: #507796;
+}
+.tf-balance i {
+  background: #ca6a39;
+  width: var(--split);
+  border-radius: 6px 0 0 6px;
+}
+.tf-balance::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: var(--split);
+  width: 10px;
+  height: 10px;
+  border: 1.6px solid #513727;
+  background: #fff0cc;
+  border-radius: 3px;
+  transform: translateX(-50%) rotate(45deg);
+}
+.tf-balance {
+  background: linear-gradient(var(--mute), var(--mute)) center/1px 13px no-repeat;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tf-balance i {
+    transition: width 0.32s ease-out;
+  }
+  .tf-balance::after {
+    transition: left 0.32s ease-out;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body:has(:is(#gameScreen.active.tf-solo, #intradayScreen.active.is-playing, #pvpRoomScreen.active.tf-duel))
+    :is(#authChip, #topLeftChrome, .header) {
+    display: none !important;
+  }
+  body:has(:is(#gameScreen.active.tf-solo, #intradayScreen.active.is-playing, #pvpRoomScreen.active.tf-duel))
+    .container {
+    padding: 0 !important;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing, #pvpRoomScreen.tf-duel) {
+    --tf-edge: color-mix(in srgb, var(--ink) 21%, transparent);
+    --tf-head: 52px;
+    --tf-foot: 126px;
+    --tf-stat: 112px;
+    padding: env(safe-area-inset-top, 0px) 12px calc(var(--tf-foot) + env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+    color: var(--ink);
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) > .sg-backbar:not([hidden]) {
+    height: var(--tf-head);
+    display: flex;
+    align-items: center;
+    margin: 0;
+    position: relative;
+    border-bottom: 1px solid var(--tf-edge);
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .tf-heading {
+    height: var(--tf-head);
+    margin-top: calc(-1 * var(--tf-head));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    position: relative;
+    font: 700 20px var(--kaiti);
+  }
+  #tfDetails,
+  #pvpRoomScreen.tf-duel #tfChat {
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink);
+    font: bold 15px var(--kaiti);
+    position: absolute;
+    right: 0;
+    min-height: 42px;
+    padding: 0 3px;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .tf-name {
+    background: linear-gradient(transparent 72%, #da9d363f 72%);
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing, #pvpRoomScreen.tf-duel)
+    :is(.sg-backbar .sg-back, :where(#pvpRoomLeave)) {
+    min-width: 0 !important;
+    width: 86px !important;
+    max-width: 27%;
+    min-height: 36px !important;
+    font-size: 13px !important;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .game-progress-shell {
+    display: none !important;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .tf-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    height: var(--tf-stat);
+    padding: 4px 4px 12px;
+    box-sizing: border-box;
+    flex: none;
+  }
+  #gameScreen.active.tf-solo,
+  #intradayScreen.active.is-playing {
+    gap: 0 !important;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .sg-backbar .sg-back {
+    width: clamp(90px, 26vw, 104px) !important;
+    max-width: none !important;
+    padding: 0 4px 0 17px !important;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #gameScreen.tf-solo .market-stage .market-stage-header {
+    position: static;
+    width: auto;
+    clip: auto;
+    clip-path: none;
+    overflow: visible;
+  }
+  .tf-hud::after {
+    content: "";
+    position: absolute;
+    inset: auto 2px 8px;
+    height: 3px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #b37d39 var(--elapsed), var(--tf-edge) var(--elapsed));
+  }
+  .tf-hud > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .tf-hud > div + div {
+    text-align: right;
+  }
+  .tf-hud small {
+    font: 12px/18px var(--sans);
+    color: var(--ink-soft);
+    min-height: 18px;
+  }
+  .tf-hud .tf-number {
+    font-size: clamp(25px, 8vw, 34px);
+    letter-spacing: -0.025em;
+  }
+  .tf-hud .tf-stage {
+    font: bold clamp(19px, 5.9vw, 26px)/1.55 var(--sans);
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .market-stage {
+    border: 1px solid var(--tf-edge) !important;
+    border-image: none !important;
+    border-radius: 12px 10px 13px 9px;
+    background: var(--card);
+    box-shadow: none;
+    padding: 0 !important;
+    margin: 0;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .market-stage-header {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 38px;
+    height: auto;
+    margin: 0;
+    padding: 0 9px;
+    border: 0;
+    background: none;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) :is(.stage-kicker, .stage-title) {
+    display: none !important;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .chart-stage {
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    background: none;
+    min-height: 0 !important;
+  }
+  #gameScreen.tf-solo .dashboard-layout {
+    margin-top: 0;
+    padding-top: 0;
+  }
+  #gameScreen.tf-solo .market-stage .chart-stage {
+    height: var(--sp-chart-h, 44dvh) !important;
+  }
+  #gameScreen.tf-solo #kline-chart {
+    height: 100% !important;
+    min-height: 0 !important;
+  }
+  #gameScreen.tf-solo .metric-stack {
+    scroll-margin-top: 24px;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing, #pvpRoomScreen.tf-duel) .tf-price {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    white-space: nowrap;
+    font: 600 13px var(--sans);
+  }
+  .tf-price b {
+    font-size: 19px;
+  }
+  #intradayScreen.is-playing .intraday-chart {
+    height: calc(
+      100dvh - var(--tf-stat) - var(--tf-head) - var(--tf-foot) - 46px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    ) !important;
+    min-height: 190px;
+    max-height: none;
+  }
+  #intradayScreen.is-playing .market-stage:has(.intraday-ind-note:not([hidden])) .intraday-chart {
+    height: calc(
+      100dvh - var(--tf-stat) - var(--tf-head) - var(--tf-foot) - 95px - env(safe-area-inset-top, 0px) -
+        env(safe-area-inset-bottom, 0px)
+    ) !important;
+  }
+  :is(#intradayScreen.is-playing, #pvpRoomScreen.tf-duel) :is(#intradayIndicator, #pvpIdIndicator) {
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--tf-edge);
+    padding: 4px 6px;
+    min-height: 32px;
+    border-radius: 7px 5px 8px 6px;
+    font: bold 13px var(--kaiti);
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .action-zone {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 32px 56px auto;
+    position: fixed !important;
+    inset: auto 0 0;
+    gap: 3px 6px !important;
+    padding: 3px 12px calc(7px + env(safe-area-inset-bottom, 0px)) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    background: var(--paper) !important;
+    margin: 0 !important;
+    z-index: 35;
+    align-items: center;
+  }
+  #gameScreen.tf-solo .action-zone :is(#buyBtn, #holdBtn, #sellBtn, #finishBtn),
+  #intradayScreen.is-playing .action-zone .action-btn {
+    grid-row: 2;
+    grid-column: auto;
+    width: 100%;
+    height: 56px;
+    min-height: 48px;
+    box-shadow: none !important;
+    border: 0 !important;
+    background-color: transparent !important;
+    border-radius: 16px;
+    font: bold 18px var(--kaiti) !important;
+  }
+  #gameScreen.tf-solo .action-zone #finishBtn {
+    grid-column: 1/-1;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .action-zone .tf-position {
+    display: flex;
+    grid-area: 1/1;
+    align-items: center;
+    gap: 6px;
+    font: 600 13px var(--sans);
+    white-space: nowrap;
+  }
+  .tf-position::before,
+  #tfHolding::before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 9px;
+    margin-right: 2px;
+    border: 1px solid;
+    border-radius: 3px;
+    transform: rotate(-6deg);
+  }
+  .tf-position:not([data-empty])::before,
+  #tfHolding:not([data-empty])::before {
+    background: var(--ink);
+  }
+  #gameScreen.tf-solo .action-zone #fastForwardBtn:not([hidden]) {
+    grid-area: 1/3;
+    justify-self: end !important;
+    min-height: 32px !important;
+    max-height: 32px;
+    width: auto !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: var(--ink-soft) !important;
+    border: 0 !important;
+    padding: 1px 5px !important;
+    font: bold 15px var(--kaiti) !important;
+  }
+  #gameScreen.tf-solo .action-zone #fastForwardBtn::before {
+    content: "▷▷ ";
+    letter-spacing: -4px;
+    margin-right: 7px;
+  }
+  #gameScreen.tf-solo .action-zone #rewindBtn:not([hidden]) {
+    grid-area: 1/2;
+    min-height: 32px;
+    max-height: 32px;
+    font-size: 13px;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .action-zone .rl-hint-row {
+    grid-row: 3;
+    grid-column: 1/-1;
+    min-height: 25px;
+  }
+  #intradayScreen.is-playing .action-zone {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #intradayScreen.is-playing .tf-hint {
+    display: block;
+    grid-area: 1/2;
+    text-align: right;
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  #intradayScreen.is-playing #intradayHint {
+    font-size: 12px;
+  }
+  :is(#gameScreen.tf-solo, #intradayScreen.is-playing) .action-zone button:disabled {
+    filter: grayscale(1);
+    opacity: 0.52;
+  }
+  /* Both duel modes use the same column: seats, flexible market, decisions. */
+  #pvpRoomScreen.tf-duel.active {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    min-height: 0;
+    padding: env(safe-area-inset-top, 0px) 12px max(32px, env(safe-area-inset-bottom, 0px));
+    display: flex !important;
+    box-sizing: border-box;
+    overflow-y: auto;
+    z-index: 10;
+  }
+  #pvpRoomScreen.tf-duel .pvp-wrap {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 0;
+    max-width: none;
+  }
+  #pvpRoomScreen.tf-duel .pvp-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+    inset: auto;
+    margin: 0 0 6px;
+    min-height: var(--tf-head);
+    flex: none;
+    border-bottom: 1px solid var(--tf-edge);
+  }
+  #pvpRoomScreen.tf-duel:not(.pvp-room-intraday) #pvpRoomHeadline {
+    display: none;
+  }
+  #pvpRoomScreen.tf-duel:not(.pvp-room-intraday) .tf-duel-title,
+  #pvpRoomScreen.tf-duel #pvpRoomHeadline {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font: bold 19px var(--kaiti);
+    white-space: nowrap;
+    background: linear-gradient(transparent 72%, #da9d363f 72%);
+    margin: 0;
+  }
+  #tfChat::before {
+    content: "···";
+    display: inline-flex;
+    align-items: center;
+    height: 13px;
+    letter-spacing: 1px;
+    border: 1.5px solid;
+    border-radius: 7px 7px 7px 2px;
+    padding: 0 3px;
+    margin-right: 4px;
+  }
+  #pvpRoomScreen.tf-duel
+    :is(#pvpMsgOpen, #pvpIdMsg, .pvp-score-row, #pvpIdMine, #pvpIdOppReturn, .pvp-id-live-kicker) {
+    display: none !important;
+  }
+  #pvpRoomScreen.tf-duel:not(.tf-pre) :is(#pvpClock, #pvpIdLive) {
+    display: none !important;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop {
+    margin: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px;
+    flex: none;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop .pvp-seat.ctl-seat-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: auto !important;
+    min-height: 0;
+    min-width: 0;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none;
+    overflow: visible;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop .ctl-seat-panel .pvp-seat-face {
+    position: relative;
+    inset: auto;
+    margin: 0;
+    transform: none;
+    width: 40px;
+    height: 40px;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop .ctl-seat-panel .pvp-seat-avatar {
+    width: 40px;
+    height: 40px;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop .ctl-seat-panel .pvp-seat-meta {
+    order: 0;
+    align-items: center;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    min-height: 0;
+    max-width: 100%;
+    gap: 2px;
+    margin: 0;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop .pvp-seat-role {
+    display: none;
+  }
+  #pvpRoomScreen.tf-duel #pvpBattleTop .pvp-seat-meta strong {
+    font: bold 14px/1.15 var(--kaiti);
+    color: var(--ink);
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #pvpRoomScreen.tf-duel:not(.tf-pre) .tf-number {
+    display: inline-flex;
+    font-size: clamp(16px, 5.3vw, 23px);
+  }
+  #pvpRoomScreen.tf-duel:not(.tf-pre) .tf-clock {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  #tfTimer {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    width: 54px;
+    height: 54px;
+    line-height: 54px;
+    border-radius: 50%;
+    font-size: 11px;
+    background:
+      radial-gradient(circle closest-side, var(--card) 86%, transparent 89%),
+      conic-gradient(#b5552c var(--time), var(--tf-edge) 0);
+  }
+  #tfTimer b {
+    font-size: 20px;
+    line-height: 54px;
+  }
+  #tfTimer.urgent {
+    color: var(--gain-color);
+  }
+  #pvpRoomScreen.tf-duel #pvpPlayPanel:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    flex: 1;
+    margin: 0;
+    padding: 0;
+    animation: none;
+  }
+  #pvpRoomScreen.tf-duel.pvp-room-intraday #pvpPlayPanel:not([hidden]) {
+    flex: 0 0 0;
+  }
+  #pvpRoomScreen.tf-duel #pvpPlayPanel #pvpChart {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 160px !important;
+    height: auto !important;
+    max-height: none !important;
+    box-shadow: none !important;
+    border: 1px solid var(--tf-edge) !important;
+    border-top: none !important;
+    border-radius: 0 0 10px 10px;
+    background: var(--card);
+    margin: 0;
+    padding: 0;
+  }
+  #pvpRoomScreen.tf-duel #pvpPlayPanel > .tf-price,
+  #pvpRoomScreen.tf-duel .pvp-id-tools {
+    flex: none;
+    height: 40px;
+    margin: 0;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--tf-edge);
+    border-bottom: none;
+    background: var(--card);
+    border-radius: 10px 10px 0 0;
+  }
+  #pvpRoomScreen.tf-duel #pvpPlayPanel > .tf-price::after {
+    content: "日 K";
+    margin-left: auto;
+    font: 14px var(--kaiti);
+    color: var(--ink-soft);
+  }
+  #pvpRoomScreen.tf-duel #pvpPlayPanel .pvp-mark-legend {
+    margin: 2px 0;
+    text-align: center;
+    justify-content: center;
+    font-size: 11px;
+  }
+  #pvpRoomScreen.tf-duel #pvpTradeSegment {
+    order: 10;
+    flex: none;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    position: static;
+    height: 56px;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0 !important;
+    background: none;
+    box-shadow: none;
+  }
+  #pvpRoomScreen.tf-duel #pvpTradeSegment :is(#pvpTradePrimary, #pvpHold) {
+    grid-column: auto;
+    width: 100%;
+    height: 56px;
+    max-width: none;
+  }
+  #pvpRoomScreen.tf-duel .tf-decision {
+    order: 9;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 34px;
+    font-size: 13px;
+  }
+  #pvpRoomScreen.tf-duel #pvpActionError {
+    order: 8;
+    font-size: 13px;
+    margin: 0;
+  }
+  #pvpRoomScreen.tf-duel #pvpActionError:empty {
+    display: none;
+  }
+  #pvpRoomScreen.tf-duel #pvpMsgPicker:not([hidden]) {
+    display: grid;
+    position: fixed;
+    inset: calc(var(--tf-head) + env(safe-area-inset-top, 0px)) 10px auto;
+    z-index: 52;
+    max-height: 55dvh;
+    overflow: auto;
+    margin: auto;
+  }
+  #pvpRoomScreen.tf-duel .pvp-market-stage {
+    background: var(--card);
+    border: 1px solid var(--tf-edge);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+  }
+  #pvpRoomScreen.tf-duel .pvp-id-decision {
+    border: 0;
+    min-height: 34px;
+    padding: 6px 0;
+  }
+  #pvpRoomScreen.tf-duel .pvp-id-trade button {
+    height: 56px;
+  }
+  #pvpRoomScreen.tf-duel.tf-pre .pvp-id-tools .tf-price {
+    display: none;
+  }
+  #pvpRoomScreen.tf-duel.tf-pre #pvpIdClock {
+    font-size: 13px;
+  }
+  @media (max-height: 740px) {
+    :is(#gameScreen.tf-solo, #intradayScreen.is-playing, #pvpRoomScreen.tf-duel) {
+      --tf-head: 44px;
+      --tf-stat: 95px;
+    }
+    #pvpRoomScreen.tf-duel #pvpBattleTop .ctl-seat-panel :is(.pvp-seat-avatar, .pvp-seat-face) {
+      width: 34px;
+      height: 34px;
+    }
+    #pvpRoomScreen.tf-duel #pvpBattleTop .pvp-seat-meta strong {
+      font-size: 12px;
+    }
+  }
+}
