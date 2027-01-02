@@ -1,0 +1,440 @@
+/* Keep the actual chart, controls, and review mounted. Compact layout is portrait-only. */
+.ss-head,
+.ss-note,
+.ss-foot,
+.ss-persona,
+.ss-legend,
+#ssCoins {
+  display: none;
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  body:has(
+      #resultScreen.active.ss-sheet,
+      #pvpResultScreen.active .ss-sheet,
+      #intradayScreen.active.is-settled .ss-sheet
+    )
+    :is(#authChip, #topLeftChrome, .header) {
+    display: none !important;
+  }
+  body:has(
+      #resultScreen.active.ss-sheet,
+      #pvpResultScreen.active .ss-sheet,
+      #intradayScreen.active.is-settled .ss-sheet
+    )
+    .container {
+    padding: 0 !important;
+  }
+  #intradayScreen.active.is-settled,
+  #pvpResultScreen.active:has(.ss-sheet) {
+    padding: 0;
+    margin: 0;
+  }
+  #resultScreen.active.ss-sheet,
+  #intradayScreen.active.is-settled #intradaySettle.ss-sheet,
+  #pvpResultScreen.active .pvp-wrap.ss-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    position: relative;
+    padding: env(safe-area-inset-top, 0px) 14px calc(92px + env(safe-area-inset-bottom, 0px));
+    margin: auto;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 580px;
+    color: var(--ink);
+    font-family: var(--kaiti);
+    --rule: 1px dashed color-mix(in srgb, var(--ink) 42%, transparent);
+  }
+  .ss-sheet > * {
+    min-width: 0;
+    scroll-margin-top: 12px;
+  }
+  .ss-sheet .ss-head {
+    order: -10;
+    display: grid;
+    grid-template-columns: 44px 1fr 44px;
+    align-items: center;
+    text-align: center;
+    margin-top: 8px;
+  }
+  .ss-head strong,
+  .ss-note strong,
+  .ss-persona {
+    font: bold 22px/1.25 var(--kaiti);
+    background: linear-gradient(transparent 70%, #ffcd4870 70%);
+    padding: 0 4px;
+  }
+  .ss-head small {
+    display: block;
+    margin-top: 4px;
+    font: 15px/1.3 var(--kaiti);
+  }
+  .ss-head button {
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--ink);
+    border-radius: 8px 6px 9px 6px;
+    background: none;
+    font-size: 22px;
+    color: inherit;
+    height: 38px;
+    padding: 0;
+    box-shadow: 1px 1px var(--ink);
+  }
+  .ss-head button:active,
+  .ss-foot button:active {
+    transform: translateY(2px);
+  }
+  .ss-sheet .ss-foot {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    position: fixed;
+    bottom: 0;
+    inset-inline: 0;
+    z-index: 32;
+    max-width: 580px;
+    margin: auto;
+    padding: 8px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--paper);
+    border-top: var(--rule);
+    box-sizing: border-box;
+  }
+  .ss-sheet .ss-foot button {
+    font: bold 19px var(--kaiti);
+    min-height: 50px;
+    width: 100%;
+    color: var(--ink);
+    padding: 0;
+    border: 2px solid var(--ink);
+    border-radius: 10px 6px 9px 7px;
+    background: var(--card);
+    box-shadow: 1px 2px var(--ink);
+  }
+  .ss-sheet .ss-foot .ctl-primary {
+    background: #b64c30;
+    color: #fff8e5 !important;
+  }
+  .ss-sheet .ss-foot:has(button[hidden]) {
+    grid-template-columns: 1fr;
+  }
+  .ss-sheet .ss-foot button[hidden] {
+    display: none;
+  }
+  .ss-sheet .ss-note:not(:empty) {
+    display: block;
+    order: -7;
+    text-align: center;
+    border-block: var(--rule);
+    padding: 10px 2px;
+    font: 600 16px/1.3 var(--kaiti);
+  }
+  .ss-note small {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .ss-note strong {
+    font-size: 28px;
+    letter-spacing: 0.06em;
+  }
+  .ss-note p {
+    margin: 6px 0 0;
+    font: 16px/1.3 var(--kaiti);
+  }
+  .ss-note .rg-bar {
+    margin: 7px 2px 12px;
+    box-sizing: border-box;
+    height: 22px;
+  }
+  .ss-note .ss-dual {
+    background: repeating-linear-gradient(135deg, #ffffff35 0 6px, transparent 6px 12px), #628cbe;
+    margin: 0 2px 6px;
+  }
+  .ss-dual::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: var(--rg-w);
+    width: 11px;
+    height: 11px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1.5px solid #573522;
+    background: #fff2cf;
+  }
+  /* Flatten the solo hero so the same live return, badge and metrics frame the chart. */
+  :is(#resultScreen, #intradaySettle).ss-sheet :is(.result-hero, .result-hero__left, .result-hero__right) {
+    display: contents !important;
+  }
+  :is(#resultScreen, #intradaySettle).ss-sheet .result-hero::before,
+  :is(#resultScreen, #intradaySettle).ss-sheet .result-hero::after,
+  .ss-sheet .final-return-label,
+  .ss-sheet .result-stock-name,
+  .ss-sheet .rg-persona__name,
+  .ss-sheet .rg-persona__line,
+  .ss-sheet .rg-persona .rg-kicker {
+    display: none !important;
+  }
+  :is(#resultScreen, #intradaySettle).ss-sheet .grade-medal {
+    position: absolute;
+    top: calc(72px + env(safe-area-inset-top, 0px));
+    left: 6%;
+    transform: scale(0.8);
+    transform-origin: left top;
+  }
+  :is(#resultScreen, #intradaySettle).ss-sheet .final-return-block {
+    order: -9;
+    text-align: center;
+    padding: 0 0 0 12%;
+    margin: 0;
+    min-height: 55px;
+  }
+  :is(#resultScreen, #intradaySettle).ss-sheet .final-return-block .final-return {
+    display: inline-flex;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    letter-spacing: 0;
+    font-size: clamp(30px, 10vw, 48px);
+    padding: 0;
+    line-height: 1.2;
+  }
+  #resultScreen.ss-sheet #ssCoins:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    margin: auto;
+    min-height: 26px;
+    font: bold 18px var(--sans);
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: var(--ink);
+  }
+  #intradaySettle.ss-sheet #intradayCoin:not([hidden]) {
+    display: block;
+    order: -8;
+    text-align: center;
+    margin: 0;
+  }
+  #intradaySettle.ss-sheet :is(#intradayCoinMsg, #intradaySettleRetry) {
+    order: -8;
+  }
+  #intradaySettle.ss-sheet .market-stage {
+    order: -6;
+    margin: 0;
+    padding: 0;
+    border: 0 !important;
+    border-image: none !important;
+    box-shadow: none;
+    background: none;
+  }
+  #resultScreen.ss-sheet .chart-header {
+    display: none;
+  }
+  #intradaySettle.ss-sheet .market-stage-header {
+    padding: 0;
+    min-height: 30px;
+    margin: 0;
+  }
+  #intradaySettle.ss-sheet .stage-title {
+    font-size: 15px;
+  }
+  #intradaySettle.ss-sheet .chart-stage {
+    padding: 0;
+    margin: 0;
+    min-height: 0;
+  }
+  #resultScreen.ss-sheet #result-kline-chart,
+  #intradaySettle.ss-sheet #intradaySettleChart,
+  #pvpResultScreen .ss-sheet #pvpResultChart,
+  #pvpResultScreen .ss-sheet .pvp-id-result-chart {
+    height: clamp(250px, 34dvh, 390px) !important;
+    min-height: 0 !important;
+    margin: 0;
+    width: 100%;
+    border: 0 !important;
+    box-shadow: none;
+  }
+  #resultScreen.ss-sheet .result-stats-grid,
+  #intradaySettle.ss-sheet .intraday-compare-grid {
+    order: -4;
+    margin: 0;
+    gap: 5px;
+  }
+  #resultScreen.ss-sheet .result-stats-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #resultScreen.ss-sheet .sg-backbar,
+  #intradayScreen.is-settled:has(.ss-sheet) #intradaySettleBack,
+  #pvpResultScreen .ss-sheet .sg-backbar {
+    order: 20;
+    margin: 8px 0;
+  }
+  #intradayScreen.is-settled:has(.ss-sheet) {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 84px;
+  }
+  #intradayScreen.is-settled #intradaySettle.ss-sheet {
+    padding-bottom: 0;
+  }
+  #pvpResultScreen .ss-sheet .pvp-score-row {
+    order: -9;
+    position: relative;
+    margin: 0;
+    padding: 4px 0 0;
+    border: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #pvpResultScreen .ss-sheet .pvp-score-row::after {
+    content: "VS";
+    position: absolute;
+    left: 50%;
+    top: 22%;
+    transform: translateX(-50%) rotate(-6deg);
+    font: bold italic 20px Georgia;
+    background: linear-gradient(transparent 60%, #ffca4770 60%);
+  }
+  #pvpResultScreen .ss-sheet .pvp-score-flat {
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+  }
+  #pvpResultScreen .ss-sheet .pvp-score-flat[data-outcome="win"] .pvp-seat::before {
+    content: "♛";
+    position: absolute;
+    transform: translate(-16px, -12px) rotate(-18deg);
+    color: #bc7e11;
+    font-size: 22px;
+    text-shadow: 0 1px #562d14;
+  }
+  #pvpResultScreen .ss-sheet .pvp-seat {
+    position: relative;
+  }
+  #pvpResultScreen .ss-sheet .pvp-score-value {
+    font: bold clamp(22px, 7vw, 35px) var(--sans);
+  }
+  #pvpResultScreen .ss-sheet :is(.pvp-score-label, .pvp-score-meta) {
+    display: none;
+  }
+  #pvpResultScreen .ss-sheet .ss-persona:not(:empty) {
+    display: inline-block;
+    align-self: center;
+    font-size: 18px;
+    margin-top: 2px;
+  }
+  #pvpResultScreen .ss-sheet .ss-note b {
+    display: block;
+    margin-top: 3px;
+  }
+  #pvpResultScreen .ss-sheet .ss-note p {
+    display: inline-block;
+    background: linear-gradient(transparent 56%, #f3c25455 56%);
+  }
+  #pvpResultScreen .ss-sheet :is(#pvpIntradayResult, #pvpResultChart, #pvpResultChartError) {
+    order: -6;
+  }
+  #pvpResultScreen .ss-sheet > .kline-zoom-bar {
+    order: -5;
+  }
+  #pvpResultScreen .ss-sheet #pvpIntradayResult:not([hidden]),
+  #pvpResultScreen .ss-sheet .pvp-id-extra {
+    display: contents;
+  }
+  #pvpResultScreen .ss-sheet .pvp-id-extra > .pvp-explain:first-child {
+    order: -6;
+    border: 0;
+    background: none;
+    padding: 0;
+    margin: 0;
+  }
+  #pvpResultScreen .ss-sheet .pvp-id-toggles {
+    justify-content: center;
+  }
+  #pvpResultScreen .ss-sheet .pvp-id-toggles button[aria-pressed="true"] {
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--ink);
+  }
+
+  #resultScreen.ss-sheet #ssCoins picture,
+  #resultScreen.ss-sheet #ssCoins img {
+    display: inline-block;
+  }
+  #intradaySettle.ss-sheet .final-return-block .final-return {
+    font-family: var(--sans);
+    font-weight: 700;
+  }
+  #intradaySettle.ss-sheet .grade-title,
+  #resultScreen.ss-sheet .grade-title {
+    text-align: left;
+  }
+  #intradaySettle.ss-sheet .intraday-settle-actions {
+    display: none;
+  }
+  #resultScreen.ss-sheet .chart-container {
+    display: contents;
+  }
+  #resultScreen.ss-sheet #result-kline-chart {
+    order: -6;
+  }
+  #resultScreen.ss-sheet .chart-container > .kline-zoom-bar {
+    order: -5;
+  }
+  #resultScreen.ss-sheet #pointNavigator {
+    order: -3;
+  }
+  #pvpResultScreen .ss-sheet .pvp-head {
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+  #pvpResultScreen .ss-sheet :is(#pvpResultIdentity, #pvpResultHeadline) {
+    display: none;
+  }
+  #pvpResultScreen .ss-sheet:not(:has(#pvpIntradayResult:not([hidden]))) .ss-legend {
+    display: flex;
+    justify-content: space-evenly;
+    order: -4;
+    font-size: 14px;
+  }
+  .ss-legend b {
+    color: var(--gain-color);
+  }
+  .ss-legend i {
+    color: var(--loss-color);
+    font-style: normal;
+  }
+  .ss-legend span + span b {
+    color: #326bc9;
+  }
+  .ss-legend span + span i {
+    color: #8850c3;
+  }
+  #pvpResultScreen .ss-sheet .pvp-score-row .pvp-seat strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #pvpResultScreen .ss-sheet .pvp-id-toggles button[aria-pressed="false"] {
+    opacity: 0.5;
+    text-decoration: line-through;
+  }
+}
+/* Carry the split marker and the paper stripes from the live duel into the final score. */
+#pvpRoomScreen.tf-duel:not(.tf-pre) .tf-balance {
+  --stripe: repeating-linear-gradient(135deg, #ffffff36 0 4px, transparent 4px 8px);
+}
+#pvpRoomScreen.tf-duel .tf-balance::before,
+#pvpRoomScreen.tf-duel .tf-balance i {
+  height: 10px;
+  top: 3px;
+  box-shadow: 0 0 0 1px var(--line);
+  background: var(--stripe), #628cbe;
+}
+#pvpRoomScreen.tf-duel .tf-balance i {
+  background: var(--stripe), #ca513f;
+}

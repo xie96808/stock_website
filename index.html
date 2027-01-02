@@ -75,6 +75,7 @@
     <link rel="stylesheet" href="css/stamp-actions.css">
     <link rel="stylesheet" href="css/office-dialogs.css">
     <link rel="stylesheet" href="css/trade-focus.css">
+    <link rel="stylesheet" href="css/settle-sheet.css">
     <!-- 签到转盘 cold open: fetch the lazy wheel module + its helper early (low priority, not executed until imported). -->
     <link rel="modulepreload" href="js/lucky-wheel.js">
     <link rel="modulepreload" href="js/lucky-wheel-pure.js">
@@ -1460,6 +1461,7 @@
                     <div class="final-return-block">
                         <div class="final-return-label">收益率</div>
                         <div class="final-return positive" id="finalReturn">+12.34%</div>
+                        <button type="button" id="ssCoins" hidden aria-haspopup="dialog"></button>
                     </div>
                     <div class="result-stats-grid">
                         <div class="result-stat">
