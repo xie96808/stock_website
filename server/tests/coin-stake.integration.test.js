@@ -5,6 +5,7 @@ import { prepareTestEnv, startTestServer } from "./helpers.js";
 prepareTestEnv();
 process.env.EVENT_PROTOCOL_ENABLED = "1";
 process.env.COIN_STAKE_ENABLED = "1";
+process.env.GAME_REVIEW_ENABLED = "1";
 process.env.GAME_REWIND_ENABLED = "1";
 
 const { openDb } = await import("../src/db/connection.js");
@@ -164,4 +165,31 @@ test("stake games cannot be rewound", async () => {
     body: { expectedRevision: 1, toDay: 1 },
   });
   assert.equal(r.status, 409, JSON.stringify(r.json));
+});
+
+test("韭币日 K 结算后可解锁路线、战绩重看、加购对照，复盘不改原结算", async () => {
+  const auth = await register(`rv${Date.now().toString(36)}`);
+  const id = (await create(auth, 100)).json.data.gameId;
+  const url = `/api/v1/games/${id}/review`;
+  const buy = (product) => api(url + "/unlock", { method: "POST", csrf: auth.csrfToken, body: { product } });
+  assert.equal((await buy("route")).status, 409);
+  await playOut(auth, id, ["buy", "hold", "sell"]);
+  const settled = (await finish(auth, id)).json.data;
+  const balance = getJiuCoinBalance(auth.user.id);
+  const preview = (await api(url)).json.data;
+  assert.equal(preview.eligible, true);
+  assert.equal(preview.review, undefined);
+  assert.equal(preview.teaser.yourReturnPct, Number(settled.returnPct));
+  assert.equal((await buy("hold")).status, 409);
+  assert.equal((await buy("route")).status, 200);
+  assert.equal((await buy("route")).status, 409);
+  assert.equal(getJiuCoinBalance(auth.user.id), balance - 30);
+  const list = (await api("/api/v1/me/games?limit=10")).json.data.items;
+  assert.deepEqual(list.find(g => g.gameId === id).review, { supported: true, owned: { route: true, hold: false } });
+  assert.equal((await api(url)).json.data.review.mine.returnPct, Number(settled.returnPct));
+  assert.equal((await buy("hold")).status, 200);
+  assert.ok((await api(url)).json.data.review.hold);
+  assert.deepEqual((await finish(auth, id)).json.data.stake, settled.stake);
+  assert.equal(getJiuCoinBalance(auth.user.id), balance - 40);
+  assert.equal(ledger(auth.user.id, "review_purchase").length, 2);
 });

@@ -151,13 +151,20 @@ export function reviewChartOverlay(play) {
   };
 }
 
-function currentSim(play) {
-  const review = play.review;
-  return simulateMovedTrade({
+function reviewInput(play) {
+  return {
     bars: play.bars,
     prevCloseCents: play.pos.prevCloseCents,
     stake: play.stake,
     trades: play.pos.trades,
+    allowDebt: play.allowDebt === true,
+  };
+}
+
+function currentSim(play) {
+  const review = play.review;
+  return simulateMovedTrade({
+    ...reviewInput(play),
     tradeIndex: review.tradeIndex,
     newBarIndex: review.barIndex,
   });
@@ -230,9 +237,7 @@ export function paintIntradaySuggest(play, { root } = {}) {
   if (!box || !play) return;
   const auth = getAuthState();
   const commentary = intradayReviewCommentary({
-    bars: play.bars,
-    prevCloseCents: play.pos.prevCloseCents,
-    trades: play.pos.trades,
+    ...reviewInput(play),
     playerNickname: play.playerNickname || (auth && auth.user && auth.user.nickname),
     guest: play.guest != null ? play.guest : !(auth && auth.user),
   });
@@ -246,10 +251,7 @@ export function paintIntradaySuggest(play, { root } = {}) {
   let html = `<p class="intraday-suggest-head">${esc(commentary.header)}</p><div class="intraday-guba-thread">${floors}</div>`;
   if (unlocked) {
     const pro = intradayReviewProBreakdown({
-      bars: play.bars,
-      prevCloseCents: play.pos.prevCloseCents,
-      stake: play.stake,
-      trades: play.pos.trades,
+      ...reviewInput(play),
       tradeIndex: play.review.tradeIndex,
     });
     html += `<div class="intraday-suggest-pro"><p>${esc(pro.planText)}</p><p>${esc(pro.captureText)}</p><p>${esc(pro.vwapText)}</p></div>`;
@@ -305,12 +307,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim, root, unlockUrl } 
         if (getPlay() !== play) return;
         play.review = play.review || {};
         play.review.unlocked = true;
-        const input = {
-          bars: play.bars,
-          prevCloseCents: play.pos.prevCloseCents,
-          stake: play.stake,
-          trades: play.pos.trades,
-        };
+        const input = reviewInput(play);
         play.review.tradeIndex = pickDefaultReviewTrade(input);
         play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
         paintIntradayReview(play, { onChart, onSim, root });
@@ -334,9 +331,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim, root, unlockUrl } 
       const play = getPlay();
       if (!play || !play.review || !play.review.unlocked) return;
       const legal = legalReviewIndices({
-        bars: play.bars,
-        prevCloseCents: play.pos.prevCloseCents,
-        trades: play.pos.trades,
+        ...reviewInput(play),
         tradeIndex: play.review.tradeIndex,
       });
       play.review.barIndex = snapReviewIndex(Number(slider.value), legal);
@@ -365,10 +360,7 @@ export function bindIntradayReview({ getPlay, onChart, onSim, root, unlockUrl } 
       const play = getPlay();
       if (!play || !play.review || !play.review.unlocked) return;
       const best = findBestTradeIndex({
-        bars: play.bars,
-        prevCloseCents: play.pos.prevCloseCents,
-        stake: play.stake,
-        trades: play.pos.trades,
+        ...reviewInput(play),
         tradeIndex: play.review.tradeIndex,
       });
       if (best == null) return;
@@ -386,12 +378,7 @@ export function resetIntradayReview(play, { root } = {}) {
 export function ensureReviewUnlocked(play) {
   if (!play || !play.review || !play.review.unlocked) return;
   if (Number.isInteger(play.review.tradeIndex) && play.pos.trades[play.review.tradeIndex]) return;
-  const input = {
-    bars: play.bars,
-    prevCloseCents: play.pos.prevCloseCents,
-    stake: play.stake,
-    trades: play.pos.trades,
-  };
+  const input = reviewInput(play);
   play.review.tradeIndex = pickDefaultReviewTrade(input);
   play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
 }
