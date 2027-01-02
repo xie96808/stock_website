@@ -351,3 +351,25 @@ test("paid breakdown names the optimal wave and never prints NaN", () => {
   assert.equal(reviewGradeJump(0.0001, 0.005), "C → S");
   assert.equal(reviewGradeJump(0.005, 0.005), "S 级");
 });
+
+test("分时对战透支成交可原样回放、移动和寻优；单人仍受现金约束", async () => {
+  const { playFromIntradayView } = await import("../js/pvp/intraday-result.js");
+  const { replayIntradayPosition } = await import("../shared/pvpIntraday.js");
+  const bars = [[5300, 1], [5607, 1], [5200, 1], [5700, 1]];
+  const prevCloseCents = 5097;
+  const actual = replayIntradayPosition(prevCloseCents, bars, [{ index: 1, side: "buy" }]);
+  assert.equal(actual.pos.cashCents, -510);
+  const play = playFromIntradayView({
+    matchId: "duel", status: "settled", market: { bars, prevCloseCents },
+    me: { trades: actual.trades }, deepReview: { unlocked: true },
+  });
+  const solo = { bars, prevCloseCents, stake: 200, trades: actual.trades, tradeIndex: 0 };
+  assert.equal(simulateMovedTrade({ ...solo, newBarIndex: 1 }).reason, "cash");
+  const duel = { ...solo, allowDebt: play.allowDebt };
+  assert.deepEqual(legalReviewIndices(duel), [0, 1, 2, 3]);
+  assert.equal(simulateMovedTrade({ ...duel, newBarIndex: 1 }).originalResult.tReturn, actual.tReturn);
+  assert.equal(findBestTradeIndex(duel), 2);
+  assert.equal(intradayReviewProBreakdown(duel).plan.buy, 2);
+  assert.equal(simulateMovedTrade({ ...duel, newBarIndex: 2 }).priceCents, 5200);
+  assert.equal(simulateMovedTrade({ ...duel, trades: [...actual.trades, { index: 3, side: "buy" }] }).reason, "full");
+});

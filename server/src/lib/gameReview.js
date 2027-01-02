@@ -12,8 +12,10 @@ import { windowFromSessionRow } from "./gameWindowDto.js";
 import { getChallengeById } from "./dailyChallenge.js";
 import { buildReview, reviewTeaser } from "../../../shared/reviewEngine.js";
 import { oneshotLimits } from "../../../shared/oneshot.js";
-import { GAME_KIND_CLASSIC, GAME_KIND_ONESHOT, GAME_KIND_DAILY } from "../../../shared/protocol.js";
+import { GAME_KIND_CLASSIC, GAME_KIND_ONESHOT, GAME_KIND_DAILY, GAME_KIND_STAKE } from "../../../shared/protocol.js";
 import { GAME_DAYS, DECISION_DAYS } from "../../../shared/rules.js";
+
+const supportedKinds = new Set([GAME_KIND_CLASSIC, GAME_KIND_ONESHOT, GAME_KIND_DAILY, GAME_KIND_STAKE]);
 
 export const REVIEW_PRODUCTS = Object.freeze({
   route: Object.freeze({ id: "route", name: "最优路线重演", price: 30, desc: "同一段行情重走一遍，走到最优买卖点自动停下告诉你为什么" }),
@@ -44,7 +46,7 @@ export function loadReviewable(db, userId, gameId, { now = Date.now() } = {}) {
   if (!row || row.user_id !== userId) return { error: { status: 404, code: "NOT_FOUND", message: "对局不存在" } };
   if (row.status !== "settled") return { error: { status: 409, code: "NOT_SETTLED", message: "对局还没结算" } };
   const kind = row.game_kind || GAME_KIND_CLASSIC;
-  if (![GAME_KIND_CLASSIC, GAME_KIND_ONESHOT, GAME_KIND_DAILY].includes(kind)) {
+  if (!supportedKinds.has(kind)) {
     return { error: { status: 422, code: "REVIEW_UNSUPPORTED", message: "这个玩法暂不支持复盘" } };
   }
   if (kind === GAME_KIND_DAILY) {
@@ -83,7 +85,6 @@ export function annotateReviews(userId, items) {
       owned.set(r.game_id, o);
     }
   }
-  const supportedKinds = new Set([GAME_KIND_CLASSIC, GAME_KIND_ONESHOT, GAME_KIND_DAILY]);
   return items.map((g) => ({
     ...g,
     review: {

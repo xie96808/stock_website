@@ -1,7 +1,7 @@
 /**
  * 分时局「深度复盘」— 纯模拟，不改结算。
  * 把某一笔已成交的买卖挪到另一分钟，按 shared/intraday.js 重放整条买卖链，
- * 只保留现金 / 持仓（0..2 份、T+0）全程合法的分钟。
+ * 按对应模式重放：单人检查现金，双人允许透支，两者都限制持仓为 0..2 份。
  */
 
 import {
@@ -27,7 +27,7 @@ function cloneTrade(trade, bars) {
   return { side: trade.side, index, priceCents };
 }
 
-export function replayIntradayTrades(prevCloseCents, bars, trades) {
+export function replayIntradayTrades(prevCloseCents, bars, trades, allowDebt = false) {
   if (!Number.isInteger(prevCloseCents) || prevCloseCents <= 0) {
     return { ok: false, reason: "prev" };
   }
@@ -43,7 +43,7 @@ export function replayIntradayTrades(prevCloseCents, bars, trades) {
       return { ok: false, reason: "order" };
     }
     const priceCents = barCloseCents(bars, raw.index);
-    const next = applyTrade(pos, { side: raw.side, priceCents, index: raw.index });
+    const next = applyTrade(pos, { side: raw.side, priceCents, index: raw.index, allowDebt });
     if (!next.ok) return { ok: false, reason: next.reason, pos };
     pos = next.pos;
     filled.push({ side: raw.side, index: raw.index, priceCents });
@@ -80,7 +80,7 @@ function withMovedTrade(trades, tradeIndex, newBarIndex, bars) {
  * window is non-empty, always keeping the original minute, then filtered by a
  * full applyTrade replay.
  */
-export function legalReviewIndices({ bars, prevCloseCents, trades, tradeIndex }) {
+export function legalReviewIndices({ bars, prevCloseCents, trades, tradeIndex, allowDebt = false }) {
   const list = Array.isArray(trades) ? trades : [];
   if (!list.length || !Number.isInteger(tradeIndex) || tradeIndex < 0 || tradeIndex >= list.length) {
     return [];
@@ -99,7 +99,7 @@ export function legalReviewIndices({ bars, prevCloseCents, trades, tradeIndex })
   for (const index of [...candidates].sort((a, b) => a - b)) {
     if (index < 0 || index >= barCount) continue;
     const moved = withMovedTrade(list, tradeIndex, index, bars);
-    const replayed = replayIntradayTrades(prevCloseCents, bars, moved);
+    const replayed = replayIntradayTrades(prevCloseCents, bars, moved, allowDebt);
     if (replayed.ok) legal.push(index);
   }
   return legal;
@@ -136,14 +136,15 @@ export function simulateMovedTrade({
   trades,
   tradeIndex,
   newBarIndex,
+  allowDebt = false,
 }) {
-  const original = replayIntradayTrades(prevCloseCents, bars, trades);
+  const original = replayIntradayTrades(prevCloseCents, bars, trades, allowDebt);
   if (!original.ok) return { ok: false, reason: original.reason };
-  const legal = legalReviewIndices({ bars, prevCloseCents, trades, tradeIndex });
+  const legal = legalReviewIndices({ bars, prevCloseCents, trades, tradeIndex, allowDebt });
   const snapped = snapReviewIndex(newBarIndex, legal);
   if (snapped == null) return { ok: false, reason: "illegal" };
   const moved = withMovedTrade(trades, tradeIndex, snapped, bars);
-  const simulated = replayIntradayTrades(prevCloseCents, bars, moved);
+  const simulated = replayIntradayTrades(prevCloseCents, bars, moved, allowDebt);
   if (!simulated.ok) return { ok: false, reason: simulated.reason };
   const origMoney = moneyOf(stake, original.result.tReturn);
   const simMoney = moneyOf(stake, simulated.result.tReturn);
@@ -167,13 +168,13 @@ export function simulateMovedTrade({
 
 function bestUpsideForTrade(input, tradeIndex) {
   const legal = legalReviewIndices({ ...input, tradeIndex });
-  const original = replayIntradayTrades(input.prevCloseCents, input.bars, input.trades);
+  const original = replayIntradayTrades(input.prevCloseCents, input.bars, input.trades, input.allowDebt);
   if (!original.ok) return { upside: -Infinity, bestIndex: null };
   let best = original.result.tReturn;
   let bestIndex = input.trades[tradeIndex].index;
   for (const index of legal) {
     const moved = withMovedTrade(input.trades, tradeIndex, index, input.bars);
-    const simulated = replayIntradayTrades(input.prevCloseCents, input.bars, moved);
+    const simulated = replayIntradayTrades(input.prevCloseCents, input.bars, moved, input.allowDebt);
     if (!simulated.ok) continue;
     if (simulated.result.tReturn > best) {
       best = simulated.result.tReturn;
@@ -320,13 +321,13 @@ function filledTrades(bars, trades) {
   }));
 }
 
-function sessionMetrics(bars, prevCloseCents, trades) {
+function sessionMetrics(bars, prevCloseCents, trades, allowDebt = false) {
   const prices = (bars || []).map(barPrice);
   const vols = (bars || []).map(barVolume);
   const vwap = intradayDayVwapCents(bars);
   const pattern = classifyIntradayPattern(bars);
   const filled = filledTrades(bars, trades);
-  const replayed = replayIntradayTrades(prevCloseCents, bars, filled);
+  const replayed = replayIntradayTrades(prevCloseCents, bars, filled, allowDebt);
   const close = prices[prices.length - 1];
   const hold = settleIntraday(createPosition(prevCloseCents), close);
   const result = replayed.ok ? replayed.result : hold;
@@ -400,8 +401,8 @@ function textbookTape(m) {
   return cheapBuy || highSell || m.filled.length === 0;
 }
 
-export function classifyReviewDaoqian(bars, prevCloseCents, trades) {
-  const m = sessionMetrics(bars, prevCloseCents, trades);
+export function classifyReviewDaoqian(bars, prevCloseCents, trades, allowDebt = false) {
+  const m = sessionMetrics(bars, prevCloseCents, trades, allowDebt);
   const n = m.filled.length;
   if (n === 0) {
     if (m.pattern === "单边阴跌" || m.close < m.open || m.hold.holdReturn < 0) return "hold-drop";
@@ -549,18 +550,18 @@ function fillFacts(text, facts) {
  * Free-zone settlement commentary. Forum voice, no optimal minute / price / capture spoilers.
  */
 export function intradayReviewCommentary({
-  bars, prevCloseCents, trades, playerNickname, guest = false,
+  bars, prevCloseCents, trades, playerNickname, guest = false, allowDebt = false,
 } = {}) {
   const list = Array.isArray(bars) ? bars : [];
   const filled = Array.isArray(trades) ? trades : [];
   const pattern = classifyIntradayPattern(list);
-  const kind = classifyReviewDaoqian(list, prevCloseCents, filled);
+  const kind = classifyReviewDaoqian(list, prevCloseCents, filled, allowDebt);
   const seed = hashSeed(list, filled);
   const tag = DAOQIAN_TAGS[kind] || DAOQIAN_TAGS["near-miss"];
   const player = resolveReviewPlayerNickname(playerNickname, { guest });
   let copyKey = kind;
   if (kind === "sold-early") {
-    const metrics = sessionMetrics(list, prevCloseCents, filled);
+    const metrics = sessionMetrics(list, prevCloseCents, filled, allowDebt);
     const bounceAt = soldEarlyBounceIndex(metrics);
     if (bounceIsMorning(list, bounceAt)) copyKey = "sold-early-morning";
   }
@@ -591,28 +592,27 @@ export function intradayReviewCommentary({
 }
 
 /** Highest-return legal minute for one existing trade. */
-export function findBestTradeIndex({ bars, prevCloseCents, stake, trades, tradeIndex }) {
-  const legal = legalReviewIndices({ bars, prevCloseCents, trades, tradeIndex });
-  if (!legal.length) return null;
-  let bestIndex = legal[0];
+export function findBestTradeIndex(input) {
+  const { bars, prevCloseCents, trades, tradeIndex, allowDebt } = input;
+  const legal = legalReviewIndices(input);
+  let bestIndex = null;
   let bestReturn = -Infinity;
+  // Candidates are already legal. Do not enumerate the whole window again per minute.
   for (const index of legal) {
-    const sim = simulateMovedTrade({
-      bars, prevCloseCents, stake, trades, tradeIndex, newBarIndex: index,
-    });
-    if (!sim.ok) continue;
-    if (sim.simulatedResult.tReturn > bestReturn) {
-      bestReturn = sim.simulatedResult.tReturn;
+    const moved = withMovedTrade(trades, tradeIndex, index, bars);
+    const sim = replayIntradayTrades(prevCloseCents, bars, moved, allowDebt);
+    if (sim.ok && sim.result.tReturn > bestReturn) {
+      bestReturn = sim.result.tReturn;
       bestIndex = index;
     }
   }
   return bestIndex;
 }
 
-function optimalTReturn(bars, prevCloseCents) {
+function optimalTReturn(bars, prevCloseCents, allowDebt) {
   const close = barPrice(bars[bars.length - 1]);
   const hold = settleIntraday(createPosition(prevCloseCents), close);
-  const plan = intradayBestRoundTrip(bars, prevCloseCents, false);
+  const plan = intradayBestRoundTrip(bars, prevCloseCents, allowDebt);
   if (!plan || plan.kind === "hold" || !(plan.extra > 0)) {
     return { plan, tReturn: hold.holdReturn, hold: true };
   }
@@ -674,24 +674,24 @@ function vwapVolumeCopy(m) {
 
 /** Paid-zone hard numbers. Safe to show exact minutes and prices. */
 export function intradayReviewProBreakdown({
-  bars, prevCloseCents, stake, trades, tradeIndex,
+  bars, prevCloseCents, stake, trades, tradeIndex, allowDebt = false,
 } = {}) {
   const list = Array.isArray(bars) ? bars : [];
   const filled = Array.isArray(trades) ? trades : [];
   if (!list.length) {
     return { planText: "", captureText: "", vwapText: "" };
   }
-  const m = sessionMetrics(list, prevCloseCents, filled);
-  const optimal = optimalTReturn(list, prevCloseCents);
+  const m = sessionMetrics(list, prevCloseCents, filled, allowDebt);
+  const optimal = optimalTReturn(list, prevCloseCents, allowDebt);
   const actualPct = capturePct(m.result.tReturn, optimal.tReturn);
   let bestReturn = m.result.tReturn;
   if (filled.length && Number.isInteger(tradeIndex)) {
     const bestIdx = findBestTradeIndex({
-      bars: list, prevCloseCents, stake, trades: filled, tradeIndex,
+      bars: list, prevCloseCents, stake, trades: filled, tradeIndex, allowDebt,
     });
     if (bestIdx != null) {
       const sim = simulateMovedTrade({
-        bars: list, prevCloseCents, stake, trades: filled, tradeIndex, newBarIndex: bestIdx,
+        bars: list, prevCloseCents, stake, trades: filled, tradeIndex, allowDebt, newBarIndex: bestIdx,
       });
       if (sim.ok) bestReturn = sim.simulatedResult.tReturn;
     }

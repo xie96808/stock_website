@@ -50,6 +50,7 @@ function ensureUnlockedReview(play) {
     prevCloseCents: play.pos.prevCloseCents,
     stake: play.stake,
     trades: play.pos.trades,
+    allowDebt: play.allowDebt,
   };
   play.review.tradeIndex = pickDefaultReviewTrade(input);
   play.review.barIndex = play.pos.trades[play.review.tradeIndex].index;
@@ -65,6 +66,7 @@ export function playFromIntradayView(view, prevPlay = null) {
     matchId: view?.matchId || "",
     bars,
     stake: INTRADAY_BASE_STAKE,
+    allowDebt: true, // Matches PvP order validation, including archived matches.
     phase: view?.status === "settled" ? "settled" : "",
     settleError: "",
     playerNickname: view?.me?.nickname || "",
