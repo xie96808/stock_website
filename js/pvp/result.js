@@ -1,3 +1,4 @@
+import { focusPlayedDays, duelSheet } from "../settle-sheet.js";
 import { setArchiveParent } from "../nav-back.js";
 import { setPvpAvatar } from "./bot-art.js";
 import { displayAvatarUrl, getAuthState, openAuthModal, showToast } from "../auth.js";
@@ -247,6 +248,7 @@ async function paintChart(view, bestPoints) {
       showDataZoomSlider: false,
       resetDataZoom: true,
     });
+    focusPlayedDays(node, option, market.historyLength || 0, bars.length);
     chart.setOption(option, { replaceMerge: ["series"] });
     relaxPvpMarkers(chart, option.series?.[0]?.markPoint?.data);
     bindKlineZoomBar(node, chart, { minSpan: 2 });
@@ -589,6 +591,7 @@ function paintResultBody(view, { celebrate = false } = {}) {
         .catch(() => {});
     };
   }
+  duelSheet(view);
   wireShareImage();
   wireShareFriend();
   if (!intraday) paintChart(view, bestPoints).catch(() => {});

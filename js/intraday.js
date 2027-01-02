@@ -1,3 +1,4 @@
+import { soloSheet, minuteProfile } from "./settle-sheet.js";
 import { soloHud, soloTradeState } from "./trade-focus.js";
 import { unitIconsHtml, coinAmountHtml } from "./unit-icons.js";
 import { setArchiveParent } from "./nav-back.js";
@@ -496,6 +497,7 @@ async function paintSettlement() {
   paintStat("intradayHoldReturn", result.holdReturn);
   paintStat("intradayAlphaReturn", result.alpha);
   paintCoins();
+  soloSheet("minute", minuteProfile(play.bars, play.pos.prevCloseCents, play.pos.trades, result.alpha));
   paintIntradaySuggest(play);
   syncIndicatorChrome();
   if (chart) {

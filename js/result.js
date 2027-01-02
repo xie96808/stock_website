@@ -1,3 +1,4 @@
+import { focusPlayedDays, soloSheet } from "./settle-sheet.js";
 // ========== RESULT SCREEN ==========
 import { chartRefs } from './state.js';
 import { ticketChip } from './rewind-tickets-pure.js';
@@ -263,7 +264,7 @@ export function endGame() {
     // chart draw / kline copy / cloud puzzle finish (progress + stars).
     const runResultStep = (label, fn) => {
         try {
-            fn();
+            return fn();
         } catch (err) {
             console.error(`[endGame] ${label} failed`, err);
         }
@@ -337,7 +338,10 @@ export function endGame() {
     updateShareRankHint();
     hideReviewEntry();
     // 遗憾值 + 炒股性格：本机用复盘引擎算，只在经典局出现；出错只隐藏卡片，不影响结算页。
-    runResultStep('regretCard', () => paintRegretCard());
+    const regret = runResultStep('regretCard', () => paintRegretCard());
+    runResultStep('summary', () => soloSheet(view.gameKind, regret && {
+        ...regret.persona, capture: regret.capturePct,
+    }));
     if (shouldPersistCloudSettle(settled)) {
         // Single settle→persist hook (use-case); HTTP/retry remain in game-sync.
         persistSettledCloudGame({ finishCloud: finishCloudGame }).then(async (res) => {
@@ -500,6 +504,7 @@ export async function drawResultChart() {
     // Keep settlement copy/UI responsive; paint chart next frame.
     requestAnimationFrame(function () {
         if (!chartRefs.resultChart) return;
+        focusPlayedDays(chartDom, option, histLen, fullData.length);
         chartRefs.resultChart.setOption(option);
         applyChartTheme(chartRefs.resultChart, getTheme());
         resultOption = option;

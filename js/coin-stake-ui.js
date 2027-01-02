@@ -62,6 +62,8 @@ export function paintStakeResult() {
   wireOnce();
   const btn = document.getElementById('stakeInfoBtn');
   const s = getSession();
+  const coins = document.getElementById('ssCoins');
+  if (coins) coins.hidden = true;
   if (s.gameKind !== 'stake') {
     box.hidden = true;
     box.innerHTML = '';
@@ -82,6 +84,12 @@ export function paintStakeResult() {
     return;
   }
   const tone = view.net > 0 ? 'up' : view.net < 0 ? 'down' : '';
+  if (coins) {
+    coins.innerHTML = coinIconHtml({ size: 16 }) + ' ' + (view.net > 0 ? '+' : '') + view.net;
+    coins.setAttribute('aria-label', '韭币净收益 ' + view.net + '，查看明细');
+    coins.hidden = false;
+    coins.onclick = openStakeResultModal;
+  }
   const rows = view.rows
     .map(
       (r) =>
